@@ -34,8 +34,11 @@ BROWSER = REPO_ROOT / "browser"
 # camoucore.camoufox (the release camoucore, or the camoucore source
 # ci/driver-ref selects); the `camoufox` package is only the wrapper's stubs.
 # Its TypeScript twin is held to the same rules by camoucore's own tests.
-_SPEC = importlib.util.find_spec("camoucore")
-PACKAGE = Path(next(iter(_SPEC.submodule_search_locations))) / "camoufox" if _SPEC else None
+# camoucore.camoufox is found as itself, not as camoucore's folder plus
+# camoufox/: an editable install of a camoucore checkout maps it from
+# python/camoufox/src.
+_SPEC = importlib.util.find_spec("camoucore.camoufox") if importlib.util.find_spec("camoucore") else None
+PACKAGE = Path(next(iter(_SPEC.submodule_search_locations))) if _SPEC else None
 
 RULES_PATH = REPO_ROOT / "ci" / "tribal-rules.yml"
 
@@ -403,7 +406,7 @@ def test_no_third_party_camoufox_distribution_is_installed():
     That is `camoufox` from PyPI (this repository's release wrapper) or the
     package it pins, `camoucore` (whose camoucore.camoufox is the launcher),
     optionally with extras and a version, or camoucore's source (an editable
-    python/camoucore). The root pyproject.toml's dependency lines are checked
+    install of a camoucore checkout's python/ folder). The root pyproject.toml's dependency lines are checked
     like any requirement, quotes and trailing commas aside.
 
     build-tester generates the fingerprints it grades with, so whichever
@@ -425,7 +428,7 @@ def test_no_third_party_camoufox_distribution_is_installed():
             if official.fullmatch(line):
                 continue
             # camoucore's source of the same package.
-            if line.startswith("-e ") and Path(line[3:].strip()).as_posix().endswith("python/camoucore"):
+            if line.startswith("-e ") and Path(line[3:].strip()).name == "python":
                 continue
             # A console script into camoucore's launcher is not a dependency.
             if re.fullmatch(r'[\w-]+\s*=\s*"camoucore\.camoufox[.:][\w.:]*"', line):

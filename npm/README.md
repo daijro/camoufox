@@ -18,8 +18,8 @@ one exact camoucore version, plus the browser release it was tested with
 (`camoufox/camoufox_pin/browser-pin.json`). `npx camoufox mcp` serves the
 browser over MCP.
 
-- Usage and launch options: [camoucore's camoufox docs](https://github.com/CamouBrowser/camoucore/blob/main/typescript/camoucore/docs/camoufox.md)
-- MCP server: [docs/mcp.md](https://github.com/CamouBrowser/camoucore/blob/main/typescript/camoucore/docs/mcp.md)
+- Usage and launch options: [camoucore's camoufox docs](https://github.com/CamouBrowser/camoucore/blob/main/typescript/camoufox/docs/README.md)
+- MCP server: [docs/mcp.md](https://github.com/CamouBrowser/camoucore/blob/main/typescript/core/docs/mcp.md)
 - The browser: [daijro/camoufox](https://github.com/daijro/camoufox)
 
 Launcher bugs and pull requests go to camoucore; browser ones to

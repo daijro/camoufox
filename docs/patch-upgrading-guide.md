@@ -452,7 +452,7 @@ python3 browser/tests/playwright/patches/stock-gpu-parity.py --binary <camoufox-
 For each failure, find in the Firefox source why the value changed and whether
 it holds on every device of that backend, then follow it where the launchers
 convert a recording (`to_config` in camoucore's
-`python/camoucore/src/camoucore/camoufox/webgl.py` and `typescript/camoucore/src/camoufox/webgl.ts`).
+`python/camoufox/src/webgl.py` and `typescript/camoufox/src/webgl.ts`).
 
 ---
 
