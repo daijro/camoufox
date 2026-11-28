@@ -1,4 +1,6 @@
-<img src="https://camoufox.com/static/banner.svg" align="center">
+<p align="center">
+  <img src="browser/assets/CamoufoxLogo.svg" alt="Camoufox" width="160">
+</p>
 
 <h1 align="center">Camoufox</h1>
 
