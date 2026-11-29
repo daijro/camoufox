@@ -23,7 +23,7 @@ enables it, so a rebuild after a small change takes about 5 minutes instead of
 
 | Change | Repository |
 |---|---|
-| The launchers, Python and TypeScript: launch options, fingerprint generation and its data files, geoip, `camoufox fetch` and the rest of the CLI, the MCP server | [CamouBrowser/camoucore](https://github.com/CamouBrowser/camoucore), where they ship in the one `camoucore` package as `camoucore.camoufox` (npm: `camoucore/camoufox`). Code, tests and issues go there ([Python](https://github.com/CamouBrowser/camoucore/blob/main/python/camoucore/docs/camoufox.md#development), [TypeScript](https://github.com/CamouBrowser/camoucore/blob/main/typescript/camoucore/docs/camoufox.md#development)). |
+| The launchers, Python and TypeScript: launch options, fingerprint generation and its data files, geoip, `camoufox fetch` and the rest of the CLI, the MCP server | [CamouBrowser/camoucore](https://github.com/CamouBrowser/camoucore), where they ship in the one `camoucore` package as `camoucore.camoufox` (npm: `camoucore/camoufox`). Code, tests and issues go there ([Python](https://github.com/CamouBrowser/camoucore/blob/main/python/camoufox/docs/README.md#development), [TypeScript](https://github.com/CamouBrowser/camoucore/blob/main/typescript/camoufox/docs/README.md#development)). |
 | The browser: patches, settings, fonts, the build, its tests and CI | Here. |
 | The `camoufox` release wrapper (`pyproject.toml`, `camoufox/`, `camoufox_pin/`, `npm/`): camoucore's launcher under the `camoufox` name, an exact `camoucore` pin and the browser pin | Here, but it holds no launcher code: only alias stubs and version pins. |
 

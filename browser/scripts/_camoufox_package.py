@@ -3,7 +3,7 @@
 fonts.json, font-groups.json, font-bases.json, essential-fonts.json,
 font-prefs.json and launcher-constants.json ship inside the launcher,
 camoucore.camoufox (the `camoucore` package), whose source is
-python/camoucore/src/camoucore/camoufox in
+python/camoufox/src in
 https://github.com/CamouBrowser/camoucore. This repository does not carry
 them (its `camoufox` package is only the release wrapper's stubs).
 
@@ -33,17 +33,34 @@ def package_dir() -> Path:
     override = os.environ.get("CAMOUFOX_PACKAGE_DIR")
     if override:
         return Path(override).resolve()
-    # find_spec locates camoucore without importing it, so this works before
-    # its own dependencies are installed. The launcher's data is in
-    # camoucore/camoufox/; the `camoufox` package is the release wrapper's
-    # stubs, which carry none.
-    spec = importlib.util.find_spec("camoucore")
-    if spec is None or not spec.submodule_search_locations:
+    # The launcher's data is in camoucore.camoufox; the `camoufox` package is
+    # the release wrapper's stubs, which carry none.
+    found = launcher_dir()
+    if found is None:
         raise SystemExit(
             "the camoufox driver (camoucore) is not installed; install it (see "
             "ci/README.md, 'The driver') or set CAMOUFOX_PACKAGE_DIR"
         )
-    return (Path(next(iter(spec.submodule_search_locations))) / "camoufox").resolve()
+    return found.resolve()
+
+
+def launcher_dir() -> Optional[Path]:
+    """camoucore.camoufox's folder, found without importing camoucore.
+
+    So this works before camoucore's own dependencies are installed. The
+    subpackage is not always inside camoucore's folder: an editable install of
+    a camoucore checkout maps it from python/camoufox/src, through setuptools'
+    import finder. Each finder on sys.meta_path is asked, as an import would.
+    """
+    parent = importlib.util.find_spec("camoucore")
+    if parent is None or not parent.submodule_search_locations:
+        return None
+    for finder in sys.meta_path:
+        find = getattr(finder, "find_spec", None)
+        spec = find("camoucore.camoufox", list(parent.submodule_search_locations)) if find else None
+        if spec is not None and spec.submodule_search_locations:
+            return Path(next(iter(spec.submodule_search_locations)))
+    return None
 
 
 def _camoucore_arg() -> Optional[str]:

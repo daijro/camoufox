@@ -80,7 +80,7 @@ PIP=".venv/bin/pip"
 # The launcher is camoucore.camoufox, published from CamouBrowser/camoucore;
 # `camoufox` is the release wrapper over it. CAMOUFOX_DRIVER picks another
 # one: a version ("camoufox==0.6.0") or a camoucore checkout
-# ("<camoucore>/python/camoucore"), which gets this repository's wrapper on
+# ("<camoucore>/python"), which gets this repository's wrapper on
 # top (without deps, so the checkout stays).
 DRIVER="${CAMOUFOX_DRIVER:-camoufox}"
 echo "==> Installing the camoufox driver ($DRIVER)..."
