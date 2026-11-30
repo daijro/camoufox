@@ -660,6 +660,15 @@ def test_per_frame_state_reset_on_navigation_is_also_released_on_dispose():
     )
 
 
+def test_network_patch_clears_the_accept_language_dirty_flag_on_override():
+    patch = (BROWSER / "patches" / "network-patches.patch").read_text(encoding="utf-8")
+    override = patch.index('MaskConfig::GetString("headers.Accept-Language")')
+    dirty_flag = patch.index("mAcceptLanguagesIsDirty = false;")
+    assert dirty_flag < override, (
+        "The Accept-Language override returns early; clear the dirty flag before it does."
+    )
+
+
 def test_locale_override_reads_config_once_into_stable_storage():
     # One function-local static, initialised once (thread-safe in C++11): the
     # old static std::string was reassigned on every call, so a caller on
