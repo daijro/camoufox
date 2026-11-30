@@ -660,6 +660,15 @@ def test_per_frame_state_reset_on_navigation_is_also_released_on_dispose():
     )
 
 
+def test_locale_override_reads_config_once_into_stable_storage():
+    # One function-local static, initialised once (thread-safe in C++11): the
+    # old static std::string was reassigned on every call, so a caller on
+    # another thread could hold c_str() of a string being rewritten.
+    patch = (BROWSER / "patches" / "locale-spoofing.patch").read_text(encoding="utf-8")
+    assert "static std::string locale;" not in patch
+    assert "static const std::optional<std::string> sLocale" in patch
+
+
 def test_network_patch_reads_the_spoofed_user_agent_once():
     patch = (BROWSER / "patches" / "network-patches.patch").read_text(encoding="utf-8")
     assert "static const nsCString* MaskedUserAgent()" in patch
