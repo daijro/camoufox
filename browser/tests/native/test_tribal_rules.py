@@ -660,6 +660,17 @@ def test_per_frame_state_reset_on_navigation_is_also_released_on_dispose():
     )
 
 
+def test_network_patch_leaves_plain_http_its_own_accept_encoding():
+    # Firefox keeps three lists: plain http ("gzip, deflate"), https and
+    # dictionary. headers.Accept-Encoding stands for the https one, so plain
+    # http must not take it (it would claim br and zstd over http://).
+    patch = (BROWSER / "patches" / "network-patches.patch").read_text(encoding="utf-8")
+    override = patch.index('MaskConfig::GetString("headers.Accept-Encoding")')
+    condition = patch.index("value && (isSecure || isDictionary)", override)
+    assign = patch.index("encodingOverride.Assign", override)
+    assert condition < assign, "the Accept-Encoding override must skip the plain-http list"
+
+
 def test_network_patch_clears_the_accept_language_dirty_flag_on_override():
     patch = (BROWSER / "patches" / "network-patches.patch").read_text(encoding="utf-8")
     override = patch.index('MaskConfig::GetString("headers.Accept-Language")')
