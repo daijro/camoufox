@@ -1,5 +1,5 @@
 diff --git a/gfx/thebes/CoreTextFontList.cpp b/gfx/thebes/CoreTextFontList.cpp
-index b6696c70c4..57ce1586db 100644
+index b6696c7..3870db7 100644
 --- a/gfx/thebes/CoreTextFontList.cpp
 +++ b/gfx/thebes/CoreTextFontList.cpp
 @@ -6,6 +6,7 @@
@@ -10,21 +10,22 @@ index b6696c70c4..57ce1586db 100644
  #include "SharedFontList-impl.h"
  #include "gfxFontConstants.h"
  #include "gfxMacFont.h"
-@@ -1077,7 +1078,12 @@ CoreTextFontList::CoreTextFontList()
+@@ -1077,7 +1078,13 @@ CoreTextFontList::CoreTextFontList()
  #ifdef MOZ_BUNDLED_FONTS
    // We activate bundled fonts if the pref is > 0 (on) or < 0 (auto), only an
    // explicit value of 0 (off) will disable them.
 -  if (StaticPrefs::gfx_bundled_fonts_activate_AtStartup() != 0) {
-+  // Camoufox: a native macOS identity uses the real system fonts only; the
-+  // bundle is for identities of other OSes (see font-hijacker.patch).
-+  const bool camouNativeIdentity =
-+      MaskConfig::GetSpoofedOS() == MaskConfig::SpoofedOS::MacOS;
++  // Bare launches use the host's fonts too. Otherwise text shaping can use a
++  // bundled font that WebRender cannot resolve in the GPU process.
++  const auto spoofedOS = MaskConfig::GetSpoofedOS();
++  const bool useHostFonts = spoofedOS == MaskConfig::SpoofedOS::None ||
++                            spoofedOS == MaskConfig::SpoofedOS::MacOS;
 +  if (StaticPrefs::gfx_bundled_fonts_activate_AtStartup() != 0 &&
-+      !camouNativeIdentity) {
++      !useHostFonts) {
      auto timerId = glean::fontlist::bundledfonts_activate.Start();
      ActivateBundledFonts();
      glean::fontlist::bundledfonts_activate.StopAndAccumulate(
-@@ -1136,6 +1142,26 @@ void CoreTextFontList::AddFamily(CFStringRef aFamily) {
+@@ -1136,6 +1143,26 @@ void CoreTextFontList::AddFamily(CFStringRef aFamily) {
    AddFamily(nameUtf8, GetVisibilityForFamily(nameUtf8));
  }
  
@@ -51,7 +52,7 @@ index b6696c70c4..57ce1586db 100644
  /* static */
  void CoreTextFontList::ActivateFontsFromDir(
      const nsACString& aDir, nsTHashSet<nsCStringHashKey>* aLoadedFamilies) {
-@@ -1165,14 +1191,14 @@ void CoreTextFontList::ActivateFontsFromDir(
+@@ -1165,14 +1192,14 @@ void CoreTextFontList::ActivateFontsFromDir(
      if (result != kCFURLEnumeratorSuccess) {
        continue;
      }
@@ -72,7 +73,7 @@ index b6696c70c4..57ce1586db 100644
        continue;
      }
      CTFontDescriptorRef desc =
-@@ -1545,6 +1571,11 @@ already_AddRefed<gfxFontEntry> CoreTextFontList::LookupLocalFont(
+@@ -1545,6 +1572,11 @@ already_AddRefed<gfxFontEntry> CoreTextFontList::LookupLocalFont(
    // Reset our string length to match the actual C string we got, which will
    // usually be much shorter than the maximal buffer we allocated.
    key.Truncate(strlen(key.get()));
@@ -84,7 +85,7 @@ index b6696c70c4..57ce1586db 100644
    ToLowerCase(key);
    // If the family can't be looked up, this font is not available for use.
    FontFamily family = FindFamily(aFontVisibilityProvider, key);
-@@ -1552,9 +1583,11 @@ already_AddRefed<gfxFontEntry> CoreTextFontList::LookupLocalFont(
+@@ -1552,9 +1584,11 @@ already_AddRefed<gfxFontEntry> CoreTextFontList::LookupLocalFont(
      return nullptr;
    }
  
