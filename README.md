@@ -308,7 +308,7 @@ Camoufox is intended to be used with rotating proxies (preferably residential IP
       🔥 <strong>Unlimited Residential Proxies — from $58/day</strong><br>
       <strong>🎁 Use PAY2 for 10% OFF all recharges!</strong><br>
       Also available: Rotating Residential and Mobile Proxies.<br>
-      👉 <a href="https://okkproxy.com/?utm_source=camoufox&utm_medium=camoufox&ref=camoufox">Visit NiuProxy<a>
+      👉 <a href="https://okkproxy.com/?utm_source=camoufox&utm_medium=camoufox&ref=camoufox">Visit OkkProxy<a>
     </td>
   </tr>
 </table>
