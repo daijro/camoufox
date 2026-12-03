@@ -71,6 +71,32 @@ def compile_objects(objects, objdir):
     run(f'make -f {wrapper} -k -j{os.cpu_count()} --output-sync=target')
 
 
+def shared_import_libraries(objdir):
+    """{installed path: directories} for every import library two directories install
+
+    Windows only (only a Windows backend installs import libraries). Two
+    directories installing the same path race when they build in parallel: a
+    cross build installs with `nsinstall -R`, which unlinks and symlinks, and
+    the loser fails with "cannot make symbolic link: File exists". So a shared
+    path fails here, every time, not only when the build's timing lines up
+    (v159.0-beta.44's Windows build; windows-import-lib-dist-subdir.patch).
+    make resolves each destination, DIST_SUBDIR included.
+    """
+    installs = defaultdict(list)
+    for backend in sorted(objdir.rglob('backend.mk')):
+        if 'IMPORT_LIB_FILES' not in backend.read_text(encoding='utf-8', errors='replace'):
+            continue
+        directory = backend.parent
+        out = subprocess.check_output(
+            ['make', '-s', '--no-print-directory', '-C', str(directory),
+             '--eval=preflight-import-lib: ; @echo $(IMPORT_LIB_DEST) $(notdir $(IMPORT_LIB_FILES))',
+             'preflight-import-lib'], text=True).split()
+        dest, names = out[0], out[1:]
+        for name in names:
+            installs[os.path.normpath(os.path.join(directory, dest, name))].append(directory.relative_to(objdir))
+    return {path: dirs for path, dirs in installs.items() if len(dirs) > 1}
+
+
 if __name__ == '__main__':
     browser = Path.cwd()
     tree = (browser / sys.argv[1]).resolve()
@@ -79,6 +105,10 @@ if __name__ == '__main__':
         # pre-compile generates the last headers the objects include
         run('./mach build pre-export export pre-compile')
         objdir = Path(json.loads(subprocess.check_output(['./mach', 'environment', '--format=json']))['topobjdir'])
+        shared = shared_import_libraries(objdir)
+        if shared:
+            sys.exit('error: directories that install the same import library, which race in a parallel build:\n' +
+                     '\n'.join(f'  {path}: {", ".join(map(str, dirs))}' for path, dirs in sorted(shared.items())))
         touched = touched_sources(browser)
         objects, built = objects_of(touched, tree, objdir)
         print(f'{len(touched)} sources are patched or added; this target builds {len(built)} of them, '
