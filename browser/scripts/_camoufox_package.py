@@ -25,7 +25,7 @@ from typing import Optional
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CAMOUCORE_ENV = "CAMOUCORE_DIR"
 # The driver package inside a camoucore checkout.
-DRIVER_SOURCE = Path("python") / "camoucore" / "src" / "camoucore" / "camoufox"
+DRIVER_SOURCE = Path("python") / "camoufox" / "src"
 
 
 def package_dir() -> Path:
