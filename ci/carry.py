@@ -17,6 +17,7 @@ run on main against it.
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from dataclasses import dataclass
 from typing import Callable, List, Optional
@@ -26,6 +27,8 @@ from ci.release import REPO_ROOT, repo_name
 
 API = "https://api.github.com"
 TREE_ARTIFACT = "tested-tree-"
+# The build job's evidence, named per attempt (older runs: without the suffix).
+BUILD_RESULTS = re.compile(r"results-build(-attempt\d+)?")
 
 
 @dataclass
@@ -60,7 +63,7 @@ def find(sha: str, tree: str, get: Callable[[str], object]) -> tuple[Optional[Ca
             continue
         if "camoufox-dist" not in artifacts:
             return None, f"run {wf['id']} of #{pr['number']} tested this tree, but its browser has expired"
-        return Carry(wf["id"], "results-build" in artifacts), f"run {wf['id']} of #{pr['number']} tested this tree"
+        return Carry(wf["id"], any(BUILD_RESULTS.fullmatch(a) for a in artifacts)), f"run {wf['id']} of #{pr['number']} tested this tree"
     return None, f"no passing run of #{pr['number']} tested this tree; main moved after it ran"
 
 
