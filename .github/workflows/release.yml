@@ -322,6 +322,33 @@ jobs:
           pattern: CamoufoxBuilds-*
           path: artifacts
 
+      # Every package's uBO gets the selfie its first run reads instead of
+      # compiling its lists while it holds the page's requests (4-7 s at
+      # launch; scripts/fetch-ubo.py seed). Only Linux can run its browser
+      # here, and what uBO compiles does not depend on the OS, so the Linux
+      # x86_64 build generates it and every package takes the same one. Before
+      # the attestation, which covers the packages as published.
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: ./.github/actions/driver
+        with:
+          extras: ""
+      - uses: ./.github/actions/fpgen-model
+      - name: Seed every package's uBlock Origin
+        run: |
+          set -euo pipefail
+          zip="$(ls artifacts/CamoufoxBuilds-linux-x86_64/camoufox-*-lin.x86_64.zip)"
+          src="$RUNNER_TEMP/seed-src"
+          rm -rf "$src" && mkdir -p "$src" && unzip -q "$zip" -d "$src"
+          bash browser/scripts/seed-ubo.sh "$src" "$RUNNER_TEMP"
+          for z in artifacts/CamoufoxBuilds-*/*.zip; do
+            python3 browser/scripts/fetch-ubo.py inject "$z" "$RUNNER_TEMP/camoufox-seed"
+          done
+          # The Linux package as shipped: unzipped afresh, its uBO starts from it.
+          rm -rf "$src" && mkdir -p "$src" && unzip -q "$zip" -d "$src"
+          python3 browser/tests/playwright/patches/ubo-seeded-start.py --binary "$src/camoufox-bin"
+
       - name: Attest where the builds came from
         # `gh attestation verify <zip> --repo daijro/camoufox` proves a download
         # was built by this workflow from this commit.
