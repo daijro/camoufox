@@ -1,26 +1,35 @@
 #!/usr/bin/env python3
 """
-On a Mac, fail if a bundled font stands in for the host's hidden UI font (#918).
+On a Mac, check that font registration follows the launch's OS.
 
 WebRender loads .SFNS-Regular by name and gets the host's copy, so a bundled copy
-in the parent draws the browser's UI with the wrong glyphs. CI has no Mac; run it
-by hand on one, with and without an identity:
+in the parent draws the browser's UI with the wrong glyphs (#918). A bare launch
+must also keep bundled fallback fonts like Roboto out of the font list. Run this
+on a Mac:
 
     python3 scripts/check-macos-hidden-fonts.py --binary Camoufox.app/Contents/MacOS/camoufox
 """
 
 import json
-import os
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tests" / "playwright" / "patches"))
-from helpers import Marionette, free_port, marionette_args, resolve_binary  # noqa: E402
+from helpers import Marionette, free_port, marionette_args, marionette_env, resolve_binary  # noqa: E402
 
-# The host must win the hidden name; SegoeUI from the bundle shows the bundle is on.
-EXPECT = {".SFNS-Regular": False, "SegoeUI": True}
+# SegoeUI is a marker for the bundle used by a Windows launch.
+HOST_FONTS = {".SFNS-Regular": False, "Roboto-Regular": False, "SegoeUI": False}
+LAUNCHES = (
+    ("no identity", None, HOST_FONTS),
+    ("macOS identity", {"navigator.platform": "MacIntel"}, HOST_FONTS),
+    (
+        "Windows identity",
+        {"navigator.platform": "Win32"},
+        {".SFNS-Regular": False, "SegoeUI": True},
+    ),
+)
 
 JS = """
 const { ctypes } = ChromeUtils.importESModule("resource://gre/modules/ctypes.sys.mjs");
@@ -45,8 +54,9 @@ return out;
 """
 
 
-def from_bundle(binary: Path, config) -> dict:
-    env = {k: v for k, v in os.environ.items() if k != "CAMOU_CONFIG"}
+def from_bundle(binary: Path, config, names) -> dict:
+    env = marionette_env()
+    env.pop("CAMOU_CONFIG", None)
     if config:
         env["CAMOU_CONFIG"] = json.dumps(config)
     port = free_port()
@@ -55,7 +65,7 @@ def from_bundle(binary: Path, config) -> dict:
         proc = subprocess.Popen([str(binary), "-headless", "-no-remote", "-profile", profile, *marionette_args()],
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
         try:
-            return Marionette(port).call("WebDriver:ExecuteScript", {"script": JS, "args": [list(EXPECT)]})["value"]
+            return Marionette(port).call("WebDriver:ExecuteScript", {"script": JS, "args": [list(names)]})["value"]
         finally:
             proc.kill()
             proc.wait()
@@ -64,12 +74,16 @@ def from_bundle(binary: Path, config) -> dict:
 def main() -> int:
     if sys.platform != "darwin":
         raise SystemExit("macOS only: the hidden system fonts are a Mac host's")
+    binary = resolve_binary()
     failed = False
-    for label, config in (("no identity", None), ("Windows identity", {"navigator.platform": "Win32"})):
-        for name, bundled in from_bundle(resolve_binary(), config).items():
-            ok = bundled == EXPECT[name]
+    for label, config, expected in LAUNCHES:
+        actual = from_bundle(binary, config, expected)
+        for name, wanted in expected.items():
+            bundled = actual[name]
+            ok = bundled == wanted
             failed |= not ok
-            print(f"{'ok  ' if ok else 'FAIL'} {label}: {name} {'from the bundle' if bundled else 'from the host'}")
+            source = "from the bundle" if bundled else "outside the bundle or unavailable"
+            print(f"{'ok  ' if ok else 'FAIL'} {label}: {name} {source}")
     return int(failed)
 
 
