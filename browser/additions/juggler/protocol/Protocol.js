@@ -54,6 +54,9 @@ browserTypes.Geolocation = {
 browserTypes.DownloadOptions = {
   behavior: t.Optional(t.Enum(['saveToDisk', 'cancel'])),
   downloadsDir: t.Optional(t.String),
+  // Playwright 1.65 sends it with every context. This Juggler has one download path, the
+  // interceptor the flag names, so either value selects it.
+  legacyInterceptor: t.Optional(t.Boolean),
 };
 
 const pageTypes = {};
