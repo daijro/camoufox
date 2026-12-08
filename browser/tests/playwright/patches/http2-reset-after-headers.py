@@ -151,15 +151,24 @@ class Pages(http.server.BaseHTTPRequestHandler):
         pass
 
 
-def post(page, failures, base, port):
-    """Submit the form to `port`: (whether the page landed where the redirect leads, how the POST failed)."""
-    failures.clear()
-    page.goto(f"{base}/form?{port}")
-    page.evaluate("document.forms[0].submit()")
-    deadline = time.monotonic() + 30
-    while page.url != f"{base}/landed" and not failures and time.monotonic() < deadline:
-        page.wait_for_timeout(100)
-    return page.url == f"{base}/landed", list(failures)
+def post(context, base, port):
+    """Submit the form to `port` from a page of its own: (whether the page landed where the redirect leads, how the
+    POST failed). Both ends are waited for: the landing page, or the browser's error page at the form's address with
+    the failure reported. The error page arrives after the failure, so a page shared by the cases would have it cut
+    into the next case's first load."""
+    page = context.new_page()
+    failures = []
+    page.on("requestfailed", lambda request: request.method == "POST" and failures.append(request.failure))
+    landed, failed = f"{base}/landed", f"https://127.0.0.1:{port}/"
+    try:
+        page.goto(f"{base}/form?{port}")
+        page.evaluate("document.forms[0].submit()")
+        deadline = time.monotonic() + 30
+        while page.url != landed and not (page.url == failed and failures) and time.monotonic() < deadline:
+            page.wait_for_timeout(100)
+        return page.url == landed, list(failures)
+    finally:
+        page.close()
 
 
 def main() -> int:
@@ -181,11 +190,8 @@ def main() -> int:
     results = {}
     with Camoufox(**launch_kwargs(i_know_what_im_doing=True)) as browser:
         context = browser.new_context(ignore_https_errors=True)
-        failures = []
-        context.on("requestfailed", lambda request: request.method == "POST" and failures.append(request.failure))
-        page = context.new_page()
         for case, server in servers.items():
-            results[case] = post(page, failures, base, server.port)
+            results[case] = post(context, base, server.port)
         context.close()
 
     failed = False
