@@ -272,6 +272,27 @@ def test_a_later_attempt_wins_whatever_order_the_files_sort_in(tmp_path, monkeyp
     assert results.load_all(tmp_path)["g"]["status"] == results.PASS
 
 
+def test_every_results_artifact_is_named_per_attempt():
+    """A failed-jobs rerun must reach the summary.
+
+    download-artifact keeps one artifact per name, the one with the highest
+    id, and ids do not follow attempts: run 46225253671's attempt 3 summary
+    took attempt 2's failed results-patch-guards-parity (id 15296661930)
+    over attempt 3's passing one (15296593910). With the attempt in the name
+    every attempt's evidence arrives, and load_all keeps the newest.
+    """
+    import yaml
+
+    names = []
+    for job in yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"].values():
+        for step in job.get("steps", []):
+            name = (step.get("with") or {}).get("name", "")
+            if str(step.get("uses", "")).startswith("actions/upload-artifact") and name.startswith("results-"):
+                names.append(name)
+    assert names
+    assert [n for n in names if not n.endswith("-attempt${{ github.run_attempt }}")] == []
+
+
 
 
 # ---------------------------------------------------------------------------

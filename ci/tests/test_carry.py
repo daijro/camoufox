@@ -34,6 +34,17 @@ def test_a_run_that_tested_mains_tree_is_carried(monkeypatch):
     assert found == carry.Carry(5, built=False)
 
 
+def test_a_built_run_is_recognised_by_its_per_attempt_results_name(monkeypatch):
+    # results-* artifacts carry the attempt that made them; build-tester's must
+    # not pass for the build's.
+    monkeypatch.setenv("GITHUB_REPOSITORY", "daijro/camoufox")
+    tested = [f"tested-tree-{TREE}", "camoufox-dist"]
+    found, _ = carry.find(SHA, TREE, _api([5], {5: tested + ["results-build-attempt2"]}))
+    assert found == carry.Carry(5, built=True)
+    found, _ = carry.find(SHA, TREE, _api([5], {5: tested + ["results-build-tester-attempt1"]}))
+    assert found == carry.Carry(5, built=False)
+
+
 def test_the_newest_run_with_mains_tree_is_carried(monkeypatch):
     monkeypatch.setenv("GITHUB_REPOSITORY", "daijro/camoufox")
     runs = {5: [f"tested-tree-{TREE}", "camoufox-dist"], 9: ["tested-tree-other", "camoufox-dist"],
