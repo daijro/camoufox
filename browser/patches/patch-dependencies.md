@@ -141,6 +141,20 @@ per-context proxy filter then picks that context's proxy. The SOCKS5 control
 connection (`WebrtcUdpAssociation`) runs in the socket process, so the relay
 sees the control connection and the datagrams come from the same address.
 
+## HTTP/2
+
+`http2-rst-no-error-after-headers.patch` stands alone, and it is the one place
+the network stack answers differently from stock Firefox. A stream the server
+resets with `NO_ERROR` after a whole response header block and before any body
+ends as an empty response, as in Chromium (`SpdyStream::OnClose`); Firefox
+fails it with `NS_ERROR_NET_INTERRUPT` and loses a redirect the headers
+carried. Some balancers answer a large upload that way, so the page behind
+them never loads. Firefox's main branch does the same for a response that had
+already ended ([Bug 2089558](https://bugzilla.mozilla.org/show_bug.cgi?id=2089558));
+this is the case it leaves. A reset before any headers, a `CANCEL`, and a reset
+after body bytes end as they do in Firefox. Drop the patch when Firefox ends
+such a stream cleanly itself.
+
 ## Backports
 
 These patches carry upstream Firefox changes that `browser/upstream.sh`'s
