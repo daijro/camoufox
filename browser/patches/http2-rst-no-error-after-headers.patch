@@ -1,0 +1,20 @@
+diff --git a/netwerk/protocol/http/Http2Session.cpp b/netwerk/protocol/http/Http2Session.cpp
+index 92fe550..867d6dc 100644
+--- a/netwerk/protocol/http/Http2Session.cpp
++++ b/netwerk/protocol/http/Http2Session.cpp
+@@ -3153,6 +3153,15 @@ nsresult Http2Session::WriteSegmentsAgain(nsAHttpSegmentWriter* writer,
+       mInputFrameDataStream->DisableSpdy();
+       // actually allow restart by unsticking
+       mInputFrameDataStream->MakeNonSticky();
++    } else if (mDownstreamRstReason == NO_HTTP_ERROR &&
++               mInputFrameDataStream->AllHeadersReceived() &&
++               !mInputFrameDataStream->RecvdData()) {
++      // Camoufox: the server closed the stream without an error after a whole
++      // response header block and before any body. Take it as an empty
++      // response, as Chromium does (SpdyStream::OnClose): some balancers
++      // answer a redirect to a large upload this way, and failing the stream
++      // here loses the redirect (NS_ERROR_NET_INTERRUPT).
++      streamCleanupCode = NS_OK;
+     } else if (mDownstreamRstReason == CANCEL_ERROR ||
+                mDownstreamRstReason == NO_HTTP_ERROR) {
+       // The server cancelled or gracefully closed this stream; do not retry.

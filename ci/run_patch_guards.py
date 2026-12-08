@@ -123,6 +123,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "getter-cost-parity",
         "gfx-probes-packaged",
         "headless-software-webgl",
+        "http2-reset-after-headers",
         "juggler-initial-blank-context",
         "juggler-input-gate",
         "nimbus-without-normandy",
