@@ -12,16 +12,18 @@ their way to the channel, so the redirect was lost and the page was "The
 connection was interrupted".
 
 http2-rst-no-error-after-headers.patch ends a stream reset with NO_ERROR after
-a whole header block and before any body as an empty response.
+a whole header block and before any body as if END_STREAM had come there: an
+empty response.
 
 The guard posts an 80 KB form to a local HTTP/2 server that writes each answer
 in one piece, as the balancer does, once the request has ended.
 
 What PASS means: a 302 sent whole is followed (the guard's own control); a 302
-followed by RST_STREAM(NO_ERROR) is followed; RST_STREAM(NO_ERROR) with no
-headers, and a 302 followed by RST_STREAM(CANCEL), fail the load with
-NS_ERROR_NET_INTERRUPT, as in stock Firefox. In every case the server receives
-the form once: no answer makes the browser post it again.
+followed by RST_STREAM(NO_ERROR) is followed; and the rest is stock Firefox's:
+RST_STREAM(NO_ERROR) with no headers and a 302 followed by RST_STREAM(CANCEL)
+fail the load with NS_ERROR_NET_INTERRUPT, and a 200 reset with NO_ERROR after
+some of its body fails it with NS_ERROR_NET_PARTIAL_TRANSFER. In every case
+the server receives the form once: no answer makes the browser post it again.
 
     python browser/tests/playwright/patches/http2-reset-after-headers.py
 """
@@ -47,14 +49,19 @@ NO_ERROR, CANCEL = 0, 8
 WINDOW = 1 << 20  # the whole body fits the stream's and the connection's window
 BODY = 80_000
 
-# case: (the frames after the request, whether the redirect is followed)
+# case: (the frames after the request, how the load is to fail; None: the redirect is followed)
 CASES = {
-    "302 with END_STREAM": (lambda block: [(HEADERS, END_HEADERS | END_STREAM, block)], True),
+    "302 with END_STREAM": (lambda found, ok: [(HEADERS, END_HEADERS | END_STREAM, found)], None),
     "302, then RST_STREAM(NO_ERROR)": (
-        lambda block: [(HEADERS, END_HEADERS, block), (RST_STREAM, 0, struct.pack(">I", NO_ERROR))], True),
-    "RST_STREAM(NO_ERROR), no headers": (lambda block: [(RST_STREAM, 0, struct.pack(">I", NO_ERROR))], False),
+        lambda found, ok: [(HEADERS, END_HEADERS, found), (RST_STREAM, 0, struct.pack(">I", NO_ERROR))], None),
+    "RST_STREAM(NO_ERROR), no headers": (
+        lambda found, ok: [(RST_STREAM, 0, struct.pack(">I", NO_ERROR))], "NS_ERROR_NET_INTERRUPT"),
     "302, then RST_STREAM(CANCEL)": (
-        lambda block: [(HEADERS, END_HEADERS, block), (RST_STREAM, 0, struct.pack(">I", CANCEL))], False),
+        lambda found, ok: [(HEADERS, END_HEADERS, found), (RST_STREAM, 0, struct.pack(">I", CANCEL))],
+        "NS_ERROR_NET_INTERRUPT"),
+    "200, 10 bytes of DATA, then RST_STREAM(NO_ERROR)": (
+        lambda found, ok: [(HEADERS, END_HEADERS, ok), (DATA, 0, b"<p>ten</p>"),
+                           (RST_STREAM, 0, struct.pack(">I", NO_ERROR))], "NS_ERROR_NET_PARTIAL_TRANSFER"),
 }
 
 
@@ -83,7 +90,8 @@ class ResetServer:
 
     def __init__(self, tls, answer, location):
         self.answer, self.bodies = answer, []
-        self.block = literal(b":status", b"302") + literal(b"location", location.encode())
+        self.found = literal(b":status", b"302") + literal(b"location", location.encode())
+        self.ok = b"\x88" + literal(b"content-type", b"text/html")  # :status 200 is the static table's entry 8
         self.sock = socket.socket()
         self.sock.bind(("127.0.0.1", 0))
         self.sock.listen()
@@ -124,7 +132,7 @@ class ResetServer:
                     if stream in ending and (kind == DATA or flags & END_HEADERS):
                         ending.discard(stream)
                         self.bodies.append(sizes.pop(stream, 0))
-                        conn.sendall(b"".join(frame(k, f, stream, p) for k, f, p in self.answer(self.block)))
+                        conn.sendall(b"".join(frame(k, f, stream, p) for k, f, p in self.answer(self.found, self.ok)))
         except (OSError, EOFError):
             pass
         finally:
@@ -196,13 +204,15 @@ def main() -> int:
 
     failed = False
     for case, (landed, failures) in results.items():
-        followed = CASES[case][1]
-        bodies = servers[case].bodies
-        once = len(bodies) == 1 and bodies[0] > BODY  # sent whole, and never a second time
-        ok = once and (landed and not failures if followed else not landed and failures == ["NS_ERROR_NET_INTERRUPT"])
+        failure = CASES[case][1]
+        # The form, sent whole and never a second time. A request without a body is the browser asking for the icon
+        # of a document it was given.
+        posts = [size for size in servers[case].bodies if size]
+        once = len(posts) == 1 and posts[0] > BODY
+        ok = once and (landed and not failures if failure is None else not landed and failures == [failure])
         failed |= not ok
-        print(f"  {case}: request bodies={bodies}, redirect followed={landed}, failures={failures}; "
-              f"expected followed={followed}{'' if ok else '  <-- wrong'}")
+        print(f"  {case}: form posts={posts}, redirect followed={landed}, failures={failures}; "
+              f"expected {'followed' if failure is None else failure}{'' if ok else '  <-- wrong'}")
     print("FAIL" if failed else "PASS")
     return 1 if failed else 0
 

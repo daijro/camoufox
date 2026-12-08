@@ -144,16 +144,19 @@ sees the control connection and the datagrams come from the same address.
 ## HTTP/2
 
 `http2-rst-no-error-after-headers.patch` stands alone, and it makes the browser
-read one answer of a server differently from stock Firefox, on purpose. A stream the server
-resets with `NO_ERROR` after a whole response header block and before any body
-ends as an empty response, as in Chromium (`SpdyStream::OnClose`); Firefox
-fails it with `NS_ERROR_NET_INTERRUPT` and loses a redirect the headers
-carried. Some balancers answer a large upload that way, so the page behind
-them never loads. Firefox's main branch does the same for a response that had
-already ended ([Bug 2089558](https://bugzilla.mozilla.org/show_bug.cgi?id=2089558));
-this is the case it leaves. A reset before any headers, a `CANCEL`, and a reset
-after body bytes end as they do in Firefox. Drop the patch when Firefox ends
-such a stream cleanly itself.
+read one answer of a server differently from stock Firefox, on purpose. A
+stream the server resets with `NO_ERROR` after a whole response header block
+and before any body ends as if `END_STREAM` had come there: an empty response,
+as in Chromium (`SpdyStream::OnClose`). Firefox fails it with
+`NS_ERROR_NET_INTERRUPT` and loses a redirect the headers carried; some
+balancers answer a large upload that way, so the page behind them never loads.
+What the response is from there on is Firefox's own: a `content-length` it
+promised is not held against it, exactly as when `END_STREAM` ends it.
+Firefox's main branch does the same for a response that had already ended
+([Bug 2089558](https://bugzilla.mozilla.org/show_bug.cgi?id=2089558)); this is
+the case it leaves. A reset before any headers, a `CANCEL`, and a reset after
+body bytes end as they do in Firefox. Drop the patch when Firefox ends such a
+stream cleanly itself.
 
 ## Backports
 
