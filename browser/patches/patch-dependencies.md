@@ -143,8 +143,8 @@ sees the control connection and the datagrams come from the same address.
 
 ## HTTP/2
 
-`http2-rst-no-error-after-headers.patch` stands alone, and it is the one place
-the network stack answers differently from stock Firefox. A stream the server
+`http2-rst-no-error-after-headers.patch` stands alone, and it makes the browser
+read one answer of a server differently from stock Firefox, on purpose. A stream the server
 resets with `NO_ERROR` after a whole response header block and before any body
 ends as an empty response, as in Chromium (`SpdyStream::OnClose`); Firefox
 fails it with `NS_ERROR_NET_INTERRUPT` and loses a redirect the headers
