@@ -644,6 +644,50 @@ class Frame {
         enumerable: false,
       });
     }
+    // Camoufox: let Playwright's selector engine pierce closed shadow roots
+    // in named worlds when `forceScopeAccess` is on (#1030).
+    //
+    // Locators run the injected selector engine in a named (utility) world,
+    // which is created here without `useMaster`, so it has no privileged
+    // principal and the chrome-gated `shadowRootUnl` is unreachable from it.
+    // The engine pierces via the spec `.shadowRoot` accessor, which upstream
+    // returns null for a closed root, so a locator inside one matched nothing
+    // even though evaluate() in the master sandbox could read it.
+    //
+    // Redefining the accessor on the sandbox-side `Element.prototype` lands
+    // on that Xray wrapper's expando: this world's view of the property only,
+    // never the page's own prototype, which page script reads exactly as
+    // stock. The default world is deliberately excluded -- evaluate()'s spec
+    // `.shadowRoot` must stay null for a closed root. The exported getter
+    // runs in the chrome compartment, waives Xrays and reads
+    // `shadowRootUnl`, falling back to the stock getter; the setter forwards
+    // to the stock setter. Named-world sandboxes are created fresh per call,
+    // so the accessor is installed once at creation.
+    if (name && ChromeUtils.camouGetBool('forceScopeAccess', false)) {
+      Cu.exportFunction(
+        target => {
+          const element = Cu.waiveXrays(target);
+          return element.shadowRootUnl ?? element.shadowRoot;
+        },
+        sandbox,
+        {defineAs: '__camoufoxWaivedShadowRoot'},
+      );
+      Cu.evalInSandbox(`
+        (() => {
+          const waive = globalThis.__camoufoxWaivedShadowRoot;
+          delete globalThis.__camoufoxWaivedShadowRoot;
+          const stock = Object.getOwnPropertyDescriptor(Element.prototype, 'shadowRoot');
+          if (stock?.get) {
+            Object.defineProperty(Element.prototype, 'shadowRoot', {
+              get() { return waive(this); },
+              set(value) { stock.set?.call(this, value); },
+              configurable: stock.configurable,
+              enumerable: stock.enumerable,
+            });
+          }
+        })();
+      `, sandbox);
+    }
     const world = this._runtime.createExecutionContext(this.domWindow(), sandbox, {
       frameId: this.id(),
       name,
