@@ -37,7 +37,7 @@ index 88956ccea8..296b168ded 100644
 +# DOM Mask
 +LOCAL_INCLUDES += ["/camoucfg"]
 diff --git a/dom/media/platforms/PDMFactory.cpp b/dom/media/platforms/PDMFactory.cpp
-index a886e9fe82..b6b9a22c59 100644
+index a886e9fe82..552806c628 100644
 --- a/dom/media/platforms/PDMFactory.cpp
 +++ b/dom/media/platforms/PDMFactory.cpp
 @@ -522,7 +522,8 @@ RefPtr<PDMSupportsDecoderPromise> PDMFactory::SupportsAsync(
@@ -50,12 +50,10 @@ index a886e9fe82..b6b9a22c59 100644
        ->Then(
            GetCurrentSerialEventTarget(), __func__,
            [](AllocationWrapper::AllocateDecoderPromise::ResolveOrRejectValue&&
-@@ -553,7 +554,19 @@ RefPtr<PDMSupportsDecoderPromise> PDMFactory::StrictSupportsAsync(
-                   return PDMSupportsDecoderPromise::CreateAndResolve(support,
+@@ -554,6 +555,18 @@ RefPtr<PDMSupportsDecoderPromise> PDMFactory::StrictSupportsAsync(
                                                                       __func__);
                  });
--          });
-+          };
+           });
 +
 +  // Camoufox: while the codec-support cache is off this strict probe is
 +  // what MediaCapabilities answers decodingInfo() from, discarding the
