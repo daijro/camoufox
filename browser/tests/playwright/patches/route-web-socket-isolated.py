@@ -94,12 +94,18 @@ async def _run_isolated() -> bool:
             await page.evaluate("globalThis.guardAddOne(41)"),
             42,
         )
-        await page.add_init_script("window.__guardInit = 'present';")
-        await page.set_content("<!doctype html><title>probe2</title>")
+        # A navigation, not set_content(): init scripts run on a new document,
+        # and set_content() reuses the current one, so the script would never
+        # run there. Context-level add_init_script + new page is also the
+        # Browser.setInitScripts path that just refused the WebSocket route,
+        # so this proves that path still accepts ordinary scripts afterwards.
+        await context.add_init_script("window.__guardInit = 'present';")
+        probe = await context.new_page()
+        await probe.goto("about:blank")
         _check(
             results,
             "ordinary init script still lands",
-            await page.evaluate("window.__guardInit"),
+            await probe.evaluate("window.__guardInit"),
             "present",
         )
     return all(results.values())
