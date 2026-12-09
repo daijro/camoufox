@@ -9,14 +9,17 @@ world, which FrameTree.js creates without the master sandbox, and it pierces
 shadow roots through the spec `.shadowRoot` accessor -- which is null for a
 closed root, so a locator inside one matched nothing even with the flag on.
 
-FrameTree.js therefore installs a `shadowRoot` accessor on the named world's
-`Element.prototype` (its Xray expando) when the flag is on: the getter returns
-the waived `shadowRootUnl`, falling back to the stock getter, and the setter
-forwards to the stock setter. The page's own prototypes and the default world
-are untouched, so page script still cannot see the closed root or the
-privileged property. This is a separate guard from `force-scope-access.py`
-because the two behaviours run in different worlds through different
-accessors; a failure in one says nothing about the other.
+FrameTree.js therefore gives a named world its own system-principal sandbox
+when the flag is on -- `shadowRootUnl`'s gate reads the subject principal of
+the realm the Xray traps enter, so a page-principal sandbox cannot reach it
+even through a waived chrome accessor -- and installs a `shadowRoot`
+accessor on that sandbox's `Element.prototype` (its Xray expando): the
+getter returns `shadowRootUnl`, falling back to the stock getter, and the
+setter forwards to the stock setter. The page's own prototypes and the
+default world are untouched, so page script still cannot see the closed root
+or the privileged property. This is a separate guard from
+`force-scope-access.py` because the two behaviours run in different worlds
+through different accessors; a failure in one says nothing about the other.
 
 Run against a specific build:
     CAMOUFOX_EXECUTABLE_PATH=/path/to/camoufox-bin python browser/tests/playwright/patches/force-scope-access-locators.py

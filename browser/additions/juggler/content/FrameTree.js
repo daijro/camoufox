@@ -597,8 +597,25 @@ class Frame {
       return world;
     }
     let sandbox;
-    if (useMaster && ChromeUtils.camouGetBool('forceScopeAccess', false)) {
+    const forceScopeAccess = ChromeUtils.camouGetBool('forceScopeAccess', false);
+    if (useMaster && forceScopeAccess) {
       sandbox = this._getMasterSandbox();
+    } else if (name && forceScopeAccess) {
+      // Camoufox: a named world under `forceScopeAccess` gets its own
+      // system-principal sandbox, built like the master sandbox but fresh
+      // per call -- the default world and a named world must not share one
+      // global. See the accessor installed below for why the principal has
+      // to be the sandbox's own (#1030).
+      sandbox = Cu.Sandbox(
+        Services.scriptSecurityManager.getSystemPrincipal(),
+        {
+          sandboxPrototype: this.domWindow(),
+          wantComponents: false,
+          wantExportHelpers: false,
+          wantXrays: true,
+          freshCompartment: true,
+        }
+      );
     } else {
       const principal = [this.domWindow()]; // extended principal
       sandbox = Cu.Sandbox(principal, {
@@ -649,42 +666,39 @@ class Frame {
     //
     // Locators run the injected selector engine in a named (utility) world,
     // which is created here without `useMaster`, so it has no privileged
-    // principal and the chrome-gated `shadowRootUnl` is unreachable from it.
-    // The engine pierces via the spec `.shadowRoot` accessor, which upstream
-    // returns null for a closed root, so a locator inside one matched nothing
-    // even though evaluate() in the master sandbox could read it.
+    // principal. The engine pierces via the spec `.shadowRoot` accessor,
+    // which upstream returns null for a closed root, so a locator inside one
+    // matched nothing even though evaluate() in the master sandbox could
+    // read `shadowRootUnl`.
     //
     // Redefining the accessor on the sandbox-side `Element.prototype` lands
     // on that Xray wrapper's expando: this world's view of the property only,
     // never the page's own prototype, which page script reads exactly as
     // stock. The default world is deliberately excluded -- evaluate()'s spec
-    // `.shadowRoot` must stay null for a closed root. The exported getter
-    // runs in the chrome compartment, waives Xrays and reads
-    // `shadowRootUnl`, falling back to the stock getter; the setter forwards
-    // to the stock setter. Named-world sandboxes are created fresh per call,
-    // so the accessor is installed once at creation.
-    if (name && ChromeUtils.camouGetBool('forceScopeAccess', false)) {
-      Cu.exportFunction(
-        target => {
-          const element = Cu.waiveXrays(target);
-          return element.shadowRootUnl ?? element.shadowRoot;
-        },
-        sandbox,
-        {defineAs: '__camoufoxWaivedShadowRoot'},
-      );
+    // `.shadowRoot` must stay null for a closed root.
+    //
+    // The getter reads `shadowRootUnl` from code in this sandbox itself, not
+    // through a chrome function waiving Xrays: `shadowRootUnl`'s gate
+    // (`Document::IsCallerChromeOrAddon`) reads the subject principal of the
+    // realm the Xray traps enter -- the wrapper's compartment -- so a waived
+    // access dispatched from a page-principal sandbox presents the page
+    // principal and the property stays undefined. That is why the sandbox
+    // above carries the system principal under the flag, as the master
+    // sandbox does for evaluate(); this world's injected engine code then
+    // runs privileged exactly as evaluated code does, which is the flag's
+    // opt-in risk. The setter forwards to the stock setter. Named-world
+    // sandboxes are created fresh per call, so the accessor is installed
+    // once at creation.
+    if (name && forceScopeAccess) {
       Cu.evalInSandbox(`
         (() => {
-          const waive = globalThis.__camoufoxWaivedShadowRoot;
-          delete globalThis.__camoufoxWaivedShadowRoot;
           const stock = Object.getOwnPropertyDescriptor(Element.prototype, 'shadowRoot');
-          if (stock?.get) {
-            Object.defineProperty(Element.prototype, 'shadowRoot', {
-              get() { return waive(this); },
-              set(value) { stock.set?.call(this, value); },
-              configurable: stock.configurable,
-              enumerable: stock.enumerable,
-            });
-          }
+          Object.defineProperty(Element.prototype, 'shadowRoot', {
+            get() { return this.shadowRootUnl ?? stock?.get?.call(this) ?? null; },
+            set(value) { stock?.set?.call(this, value); },
+            configurable: stock?.configurable ?? true,
+            enumerable: stock?.enumerable ?? true,
+          });
         })();
       `, sandbox);
     }
