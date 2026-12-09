@@ -716,6 +716,46 @@ def test_spoofed_voices_complete_without_a_config_switch():
     )
 
 
+def test_media_codec_spoofing_answers_decoding_info():
+    """decodingInfo() must agree with canPlayType() under media:spoof_codecs (#895).
+
+    The browser guard (media-codec-decoding-info.py) cannot prove this on a
+    host with a system H.264 decoder: there the real decoder answers first
+    and the guard passes with the hook gone. This check holds the hook in
+    media-codec-spoofing.patch itself, so neutering it fails everywhere.
+    """
+    patch = (BROWSER / "patches" / "media-codec-spoofing.patch").read_text(encoding="utf-8")
+    why = "decodingInfo() must answer from media:spoof_codecs like canPlayType() does (#895)"
+    # The support layer decodingInfo() actually asks: PDMFactorySupport's
+    # synchronous and asynchronous queries, plus the strict decoder probe
+    # that replaces the async answer while the codec-support cache is off
+    # (its StaticPrefList default). All three fall back to the one scoped
+    # answer, defined in PDMFactorySupport.cpp.
+    for target in (
+        "dom/media/platforms/PDMFactorySupport.cpp",
+        "dom/media/platforms/PDMFactorySupport.h",
+        "dom/media/platforms/PDMFactory.cpp",
+        "dom/media/platforms/moz.build",
+    ):
+        assert f"diff --git a/{target} b/{target}" in patch, f"the patch does not hook {target}: {why}"
+    definition = patch.index("media::DecodeSupportSet PDMFactorySupport::SpoofedDecodeSupport(")
+    assert 'MaskConfig::GetBool("media:spoof_codecs")' in patch[definition:definition + 2000], why
+    for mime in ('"video/avc"', '"video/hevc"', '"audio/mp4a-latm"'):
+        assert mime in patch, f"{mime} dropped from the spoofed codec scope: {why}"
+    assert "DecodeSupport::SoftwareDecode" in patch, why
+    # Fallback only: the real answer is computed (and kept) before the
+    # spoofed one is consulted, in the synchronous query.
+    is_supported = patch.index("media::DecodeSupportSet PDMFactorySupport::IsSupported(")
+    assert patch.index("SpoofedDecodeSupport(", is_supported) > is_supported, why
+    # The strict probe (cache off) consults the same scoped answer.
+    strict = patch.index("PDMFactory::StrictSupportsAsync(")
+    assert patch.index("SpoofedDecodeSupport(", strict) > strict, why
+    # The browser guard that exercises the built browser is registered.
+    guards = (REPO_ROOT / "ci" / "run_patch_guards.py").read_text(encoding="utf-8")
+    assert '"media-codec-decoding-info"' in guards, why
+    assert (BROWSER / "tests" / "playwright" / "patches" / "media-codec-decoding-info.py").exists(), why
+
+
 def _live_properties() -> set:
     """Declared keys, less those marked removed (kept only for older libraries)."""
     return {

@@ -36,6 +36,152 @@ index 88956ccea8..296b168ded 100644
 +
 +# DOM Mask
 +LOCAL_INCLUDES += ["/camoucfg"]
+diff --git a/dom/media/platforms/PDMFactory.cpp b/dom/media/platforms/PDMFactory.cpp
+index a886e9fe82..b6b9a22c59 100644
+--- a/dom/media/platforms/PDMFactory.cpp
++++ b/dom/media/platforms/PDMFactory.cpp
+@@ -522,7 +522,8 @@ RefPtr<PDMSupportsDecoderPromise> PDMFactory::SupportsAsync(
+ /* static */
+ RefPtr<PDMSupportsDecoderPromise> PDMFactory::StrictSupportsAsync(
+     const CreateDecoderParams& aParams, AllocPolicy* aPolicy) {
+-  return AllocationWrapper::CreateDecoder(aParams, aPolicy)
++  RefPtr<PDMSupportsDecoderPromise> promise =
++      AllocationWrapper::CreateDecoder(aParams, aPolicy)
+       ->Then(
+           GetCurrentSerialEventTarget(), __func__,
+           [](AllocationWrapper::AllocateDecoderPromise::ResolveOrRejectValue&&
+@@ -553,7 +554,19 @@ RefPtr<PDMSupportsDecoderPromise> PDMFactory::StrictSupportsAsync(
+                   return PDMSupportsDecoderPromise::CreateAndResolve(support,
+                                                                      __func__);
+                 });
+-          });
++          };
++
++  // Camoufox: while the codec-support cache is off this strict probe is
++  // what MediaCapabilities answers decodingInfo() from, discarding the
++  // PDMFactorySupport result. Where no decoder could be created, fall
++  // back to the media:spoof_codecs answer for in-scope codec types.
++  return promise->Map(
++      GetCurrentSerialEventTarget(), __func__,
++      [mimeType = aParams.mConfig.mMimeType](DecodeSupportSet&& aSupport) {
++        return aSupport.isEmpty()
++                   ? PDMFactorySupport::SpoofedDecodeSupport(mimeType)
++                   : aSupport;
++      });
+ }
+ 
+ /* static */
+diff --git a/dom/media/platforms/PDMFactorySupport.cpp b/dom/media/platforms/PDMFactorySupport.cpp
+index 209a5a1535..e0f3ae41ef 100644
+--- a/dom/media/platforms/PDMFactorySupport.cpp
++++ b/dom/media/platforms/PDMFactorySupport.cpp
+@@ -6,11 +6,13 @@
+ 
+ #include <mutex>
+ 
++#include "MaskConfig.hpp"
+ #include "mozilla/AppShutdown.h"
+ #include "mozilla/Atomics.h"
+ #include "mozilla/ClearOnShutdown.h"
+ #include "mozilla/Preferences.h"
+ #include "mozilla/StaticMutex.h"
++#include "mozilla/StaticPrefs_media.h"
+ #include "mozilla/StaticPtr.h"
+ #include "mozilla/SyncRunnable.h"
+ #include "mozilla/gfx/gfxVars.h"
+@@ -112,7 +114,13 @@ media::DecodeSupportSet PDMFactorySupport::IsSupported(
+     // Past `AppShutdownConfirmed`; report unsupported.
+     return media::DecodeSupportSet{};
+   }
+-  return support->Supports(aParams, aDiagnostics);
++  media::DecodeSupportSet result = support->Supports(aParams, aDiagnostics);
++  if (!result.isEmpty()) {
++    return result;
++  }
++  // Camoufox: no real decoder answered, so stand in with the
++  // media:spoof_codecs answer where the type is in scope.
++  return SpoofedDecodeSupport(aParams.MimeType());
+ }
+ 
+ /* static */
+@@ -124,7 +132,45 @@ RefPtr<PDMSupportsDecoderPromise> PDMFactorySupport::IsSupportedAsync(
+     return PDMSupportsDecoderPromise::CreateAndResolve(
+         media::DecodeSupportSet{}, __func__);
+   }
+-  return support->SupportsAsync(aParams);
++  // Camoufox: fall back to the media:spoof_codecs answer only where no
++  // real decoder answered.
++  return support->SupportsAsync(aParams)->Map(
++      GetCurrentSerialEventTarget(), __func__,
++      [mimeType = aParams.MimeType()](media::DecodeSupportSet&& aSupport) {
++        return aSupport.isEmpty() ? SpoofedDecodeSupport(mimeType) : aSupport;
++      });
++}
++
++/* static */
++media::DecodeSupportSet PDMFactorySupport::SpoofedDecodeSupport(
++    const nsACString& aMimeType) {
++  if (!MaskConfig::GetBool("media:spoof_codecs")) {
++    return media::DecodeSupportSet{};
++  }
++
++  // The codec MIME types MP4Decoder::GetTracksInfo and
++  // MatroskaDecoder::GetTracksInfo already claim for media:spoof_codecs,
++  // with their HEVC/AV1 pref gates. The container is not available at
++  // this layer, so the codec type is the scope.
++  const bool hevc = aMimeType.EqualsLiteral("video/hevc");
++  const bool av1 = aMimeType.EqualsLiteral("video/av1");
++  if ((hevc && !StaticPrefs::media_hevc_enabled()) ||
++      (av1 && !StaticPrefs::media_av1_enabled())) {
++    return media::DecodeSupportSet{};
++  }
++  const bool scoped =
++      aMimeType.EqualsLiteral("video/avc") || hevc || av1 ||
++      aMimeType.EqualsLiteral("video/vp8") ||
++      aMimeType.EqualsLiteral("video/vp9") ||
++      aMimeType.EqualsLiteral("audio/mp4a-latm") ||
++      aMimeType.EqualsLiteral("audio/mpeg") ||
++      aMimeType.EqualsLiteral("audio/opus") ||
++      aMimeType.EqualsLiteral("audio/flac") ||
++      aMimeType.EqualsLiteral("audio/vorbis");
++  if (!scoped) {
++    return media::DecodeSupportSet{};
++  }
++  return media::DecodeSupport::SoftwareDecode;
+ }
+ 
+ /* static */
+diff --git a/dom/media/platforms/PDMFactorySupport.h b/dom/media/platforms/PDMFactorySupport.h
+index a5ab4e73cb..20ffb40bfd 100644
+--- a/dom/media/platforms/PDMFactorySupport.h
++++ b/dom/media/platforms/PDMFactorySupport.h
+@@ -54,6 +54,15 @@ class PDMFactorySupport final {
+   static RefPtr<PDMSupportsDecoderPromise> IsSupportedAsync(
+       const SupportDecoderParams& aParams);
+ 
++  // Camoufox: the software-decoding answer media:spoof_codecs stands in
++  // with for a codec MIME type, empty when the key is unset or the type is
++  // outside the scope media-codec-spoofing.patch already claims. The
++  // support queries above and PDMFactory::StrictSupportsAsync consult it
++  // only when no real decoder answered, so a decoder that is present
++  // always wins.
++  static media::DecodeSupportSet SpoofedDecodeSupport(
++      const nsACString& aMimeType);
++
+   // Singleton accessor. Thread-safe; lazily builds the cached factory on
+   // first call. Returns null after `AppShutdownConfirmed`. Prefer the static
+   // query methods above for query-only call sites; `Instance()` is exposed
+diff --git a/dom/media/platforms/moz.build b/dom/media/platforms/moz.build
+index c7c5d9e1c2..f7ba164567 100644
+--- a/dom/media/platforms/moz.build
++++ b/dom/media/platforms/moz.build
+@@ -137,3 +137,6 @@ FINAL_LIBRARY = "xul"
+ 
+ # Add libFuzzer configuration directives
+ include("/tools/fuzzing/libfuzzer-config.mozbuild")
++
++# DOM Mask
++LOCAL_INCLUDES += ["/camoucfg"]
 diff --git a/dom/media/webm/MatroskaDecoder.cpp b/dom/media/webm/MatroskaDecoder.cpp
 index ca63eb884a..a2b99cfdcb 100644
 --- a/dom/media/webm/MatroskaDecoder.cpp
