@@ -144,6 +144,142 @@ def test_the_gpu_subset_without_a_card_is_an_error(monkeypatch, tmp_path):
     assert json.loads(record.read_text())["status"] == "error"
 
 
+def _native_rules_run(monkeypatch, tmp_path, cases):
+    """Run `--subset rules` against a fabricated junit.
+
+    `cases` is a list of (name, outcome, reason); outcome is pass|fail|skip.
+    Returns (exit code, saved result record).
+    """
+    from xml.sax.saxutils import quoteattr
+
+    from ci import run_native
+    from ci._util import Result
+
+    def fake_run_pytest(**kw):
+        body = ""
+        for name, outcome, reason in cases:
+            if outcome == "skip":
+                body += (
+                    f'<testcase classname="test_tribal_rules" name="{name}">'
+                    f"<skipped message={quoteattr(reason or '')}/></testcase>"
+                )
+            elif outcome == "fail":
+                body += (
+                    f'<testcase classname="test_tribal_rules" name="{name}"><failure/></testcase>'
+                )
+            else:
+                body += f'<testcase classname="test_tribal_rules" name="{name}"/>'
+        junit = kw["junit"]
+        junit.parent.mkdir(parents=True, exist_ok=True)
+        junit.write_text(f"<testsuites><testsuite>{body}</testsuite></testsuites>", encoding="utf-8")
+        return Result(0, "", "")
+
+    monkeypatch.setattr(run_native, "run_pytest", fake_run_pytest)
+    monkeypatch.setattr(run_native, "WORK_DIR", tmp_path)
+    results_dir = tmp_path / "results"
+    code = run_native.main(["--subset", "rules", "--results-dir", str(results_dir)])
+    (record,) = results_dir.glob("*.json")
+    return code, json.loads(record.read_text(encoding="utf-8"))
+
+
+def test_a_skip_outside_the_allowlist_fails_the_native_gate(monkeypatch, tmp_path):
+    """A missing Xvfb must not read as green -- AGENTS.md: a missing prerequisite
+    fails in CI, it never passes as a skip."""
+    code, record = _native_rules_run(
+        monkeypatch,
+        tmp_path,
+        [("test_ok", "pass", None), ("test_needs_xvfb", "skip", "Xvfb is not installed")],
+    )
+    assert code == 1
+    assert record["status"] == "fail"
+    assert record["tests"]["test_tribal_rules.py::test_needs_xvfb"] == "skip"
+    assert any(
+        "test_needs_xvfb" in note and "Xvfb is not installed" in note for note in record["notes"]
+    ), record["notes"]
+
+
+def test_an_allowlisted_skip_passes_the_native_gate(monkeypatch, tmp_path):
+    """The tribal-rules cached-sandbox skip judges nothing on this version of
+    FrameTree.js, so the rules subset -- whose one legitimate skip is this --
+    stays green."""
+    code, record = _native_rules_run(
+        monkeypatch,
+        tmp_path,
+        [
+            ("test_ok", "pass", None),
+            ("test_sandbox", "skip", "no cached sandbox in this version of FrameTree.js"),
+        ],
+    )
+    assert code == 0
+    assert record["status"] == "pass"
+    assert record["tests"]["test_tribal_rules.py::test_sandbox"] == "skip"
+
+
+def test_a_skip_without_a_reason_fails_the_native_gate(monkeypatch, tmp_path):
+    """Fail closed: no reason in junit means nothing matched the allowlist."""
+    code, record = _native_rules_run(monkeypatch, tmp_path, [("test_quiet", "skip", "")])
+    assert code == 1
+    assert record["status"] == "fail"
+
+
+@pytest.mark.parametrize(
+    "reason",
+    [
+        "the browser was launched directly; there is no separate driver to kill",
+        "no RDD Process process in this build's tree",
+        "no WebExtensions process in this build's tree",
+        "canvas: growth stayed under the noise floor (1.0 MB at n=150, 2.0 MB at n=600); "
+        "nothing to measure a slope against",
+        "no cached sandbox in this version of FrameTree.js",
+        "virtual display tests disabled for this run",
+    ],
+)
+def test_allowlisted_skip_reasons(reason):
+    from ci.run_native import skip_is_allowed
+
+    assert skip_is_allowed(reason), reason
+
+
+@pytest.mark.parametrize(
+    "reason",
+    [
+        "Xvfb is not installed",
+        "Xvfb unavailable: Please install Xvfb to use headless mode.",
+        "could not import 'psutil': No module named 'psutil'",
+        "needs a GPU: set CAMOUFOX_GPU to the card under test, e.g. CAMOUFOX_GPU=01:00.0",
+        "",
+    ],
+)
+def test_unallowlisted_skip_reasons_fail_closed(reason):
+    from ci.run_native import skip_is_allowed
+
+    assert not skip_is_allowed(reason), reason
+
+
+def test_skip_reasons_come_from_junit_without_reversing_a_pass(tmp_path):
+    """A retried test that finally passed is not a skip the gate must judge."""
+    from ci._pytest import parse_junit, parse_junit_skip_reasons
+
+    path = tmp_path / "junit.xml"
+    path.write_text(
+        "<testsuites><testsuite>"
+        '<testcase classname="test_tribal_rules" name="test_lonely">'
+        '<skipped message="no cached sandbox in this version of FrameTree.js"/></testcase>'
+        '<testcase classname="test_tribal_rules" name="test_retried">'
+        '<skipped message="Xvfb is not installed"/></testcase>'
+        '<testcase classname="test_tribal_rules" name="test_retried"/>'
+        "</testsuite></testsuites>",
+        encoding="utf-8",
+    )
+    assert parse_junit(path) == {
+        "test_tribal_rules.py::test_lonely": "skip",
+        "test_tribal_rules.py::test_retried": "pass",
+    }
+    assert parse_junit_skip_reasons(path) == {
+        "test_tribal_rules.py::test_lonely": "no cached sandbox in this version of FrameTree.js",
+    }
+
+
 # ---------------------------------------------------------------------------
 # sundial's score-only payload, with cross-OS split out
 # ---------------------------------------------------------------------------

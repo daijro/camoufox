@@ -262,7 +262,7 @@ async def test_xvfb_sigkill_under_a_virtual_display(binary, psutil_mod, leak_che
     the number for every later process on the machine, not just this one.
     """
     if not _virtual_display_supported():
-        pytest.skip("Xvfb is not installed")
+        pytest.fail("Xvfb is not installed")
 
     manager, browser = await open_browser(binary, headless="virtual")
     await a_page(browser)
@@ -293,7 +293,7 @@ async def test_browser_crash_under_a_virtual_display_does_not_leak_xvfb(binary, 
     close path, so a browser that never reaches it can strand its Xvfb.
     """
     if not _virtual_display_supported():
-        pytest.skip("Xvfb is not installed")
+        pytest.fail("Xvfb is not installed")
 
     manager, browser = await open_browser(binary, headless="virtual")
     await a_page(browser)
@@ -392,7 +392,7 @@ async def test_a_stale_x11_lock_does_not_block_the_next_display(psutil_mod):
     still succeed -- if it did not, one bad crash would poison the host.
     """
     if not _virtual_display_supported():
-        pytest.skip("Xvfb is not installed")
+        pytest.fail("Xvfb is not installed")
 
     from camoucore.camoufox.product import PRODUCT
     from camoucore.virtdisplay import VirtualDisplay
