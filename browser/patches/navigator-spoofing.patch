@@ -1,5 +1,5 @@
 diff --git a/dom/base/Navigator.cpp b/dom/base/Navigator.cpp
-index f05c5b0b95..058f3d374f 100644
+index 1170c12c8d..8621204da2 100644
 --- a/dom/base/Navigator.cpp
 +++ b/dom/base/Navigator.cpp
 @@ -4,6 +4,9 @@
@@ -12,7 +12,7 @@ index f05c5b0b95..058f3d374f 100644
  
  #include "Geolocation.h"
  #include "base/basictypes.h"
-@@ -271,6 +274,16 @@ void Navigator::Invalidate() {
+@@ -271,6 +274,22 @@ void Navigator::Invalidate() {
  
  void Navigator::GetUserAgent(nsACString& aUserAgent, CallerType aCallerType,
                               ErrorResult& aRv) const {
@@ -26,10 +26,16 @@ index f05c5b0b95..058f3d374f 100644
 +      return;
 +    }
 +  }
++  // Camoufox: global config fallback, as the worker getter and the HTTP
++  // header already do, so the window cannot report the stock value (#1170).
++  if (auto value = MaskConfig::GetString("navigator.userAgent")) {
++    aUserAgent.Assign(value.value().c_str());
++    return;
++  }
    if (nsIDocShell* docshell = mWindow->GetDocShell()) {
      docshell->GetBrowsingContext()->GetCustomUserAgent(aUserAgent);
      if (!aUserAgent.IsEmpty()) {
-@@ -309,6 +322,21 @@ void Navigator::GetAppCodeName(nsAString& aAppCodeName, ErrorResult& aRv) {
+@@ -309,6 +328,21 @@ void Navigator::GetAppCodeName(nsAString& aAppCodeName, ErrorResult& aRv) {
  
  void Navigator::GetAppVersion(nsAString& aAppVersion, CallerType aCallerType,
                                ErrorResult& aRv) const {
@@ -51,7 +57,7 @@ index f05c5b0b95..058f3d374f 100644
    nsCOMPtr<Document> doc = mWindow->GetExtantDoc();
  
    nsresult rv = GetAppVersion(
-@@ -424,6 +452,21 @@ void Navigator::GetLanguages(nsTArray<nsString>& aLanguages) {
+@@ -424,6 +458,21 @@ void Navigator::GetLanguages(nsTArray<nsString>& aLanguages) {
  
  void Navigator::GetPlatform(nsAString& aPlatform, CallerType aCallerType,
                              ErrorResult& aRv) const {
@@ -73,7 +79,7 @@ index f05c5b0b95..058f3d374f 100644
    if (mWindow) {
      BrowsingContext* bc = mWindow->GetBrowsingContext();
      nsString customPlatform;
-@@ -449,6 +492,21 @@ void Navigator::GetPlatform(nsAString& aPlatform, CallerType aCallerType,
+@@ -449,6 +498,21 @@ void Navigator::GetPlatform(nsAString& aPlatform, CallerType aCallerType,
  
  void Navigator::GetOscpu(nsAString& aOSCPU, CallerType aCallerType,
                           ErrorResult& aRv) const {
@@ -95,7 +101,7 @@ index f05c5b0b95..058f3d374f 100644
    if (aCallerType != CallerType::System) {
      // If fingerprinting resistance is on, we will spoof this value. See
      // nsRFPService.h for details about spoofed values.
-@@ -677,6 +735,15 @@ void Navigator::GetDoNotTrack(nsAString& aResult) {
+@@ -677,6 +741,15 @@ void Navigator::GetDoNotTrack(nsAString& aResult) {
  }
  
  bool Navigator::GlobalPrivacyControl() {
@@ -111,7 +117,7 @@ index f05c5b0b95..058f3d374f 100644
    bool gpcStatus = StaticPrefs::privacy_globalprivacycontrol_enabled();
    if (!gpcStatus) {
      nsCOMPtr<nsILoadContext> loadContext = do_GetInterface(mWindow);
-@@ -687,6 +754,19 @@ bool Navigator::GlobalPrivacyControl() {
+@@ -687,6 +760,19 @@ bool Navigator::GlobalPrivacyControl() {
  }
  
  uint64_t Navigator::HardwareConcurrency() {
@@ -296,10 +302,10 @@ index 0000000000..d46baea18b
 +
 +#endif  // mozilla_dom_NavigatorManager_h
 diff --git a/dom/base/moz.build b/dom/base/moz.build
-index 8f8c58ed1c..97ea29a739 100644
+index 7ac2ff4458..42a3a59df0 100644
 --- a/dom/base/moz.build
 +++ b/dom/base/moz.build
-@@ -223,6 +223,7 @@ EXPORTS.mozilla.dom += [
+@@ -222,6 +222,7 @@ EXPORTS.mozilla.dom += [
      "MutationObservers.h",
      "NameSpaceConstants.h",
      "Navigator.h",
@@ -307,7 +313,7 @@ index 8f8c58ed1c..97ea29a739 100644
      "NodeInfo.h",
      "NodeInfoInlines.h",
      "NodeIterator.h",
-@@ -562,6 +563,10 @@ SOURCES += [
+@@ -558,6 +559,10 @@ SOURCES += [
      "nsPluginArray.cpp",
  ]
  
@@ -319,7 +325,7 @@ index 8f8c58ed1c..97ea29a739 100644
  SOURCES += ["FontListManager.cpp"]
  
 diff --git a/dom/base/nsGlobalWindowInner.cpp b/dom/base/nsGlobalWindowInner.cpp
-index 310550e80d..3ac199cd45 100644
+index df2c2063d0..760654b82f 100644
 --- a/dom/base/nsGlobalWindowInner.cpp
 +++ b/dom/base/nsGlobalWindowInner.cpp
 @@ -4,6 +4,7 @@
@@ -330,7 +336,7 @@ index 310550e80d..3ac199cd45 100644
  
  #include <inttypes.h>
  #include <stdio.h>
-@@ -7806,6 +7807,43 @@ void nsGlobalWindowInner::SetFontList(const nsAString& aFontList,
+@@ -7842,6 +7843,43 @@ void nsGlobalWindowInner::SetFontList(const nsAString& aFontList,
    RoverfoxStorageManager::RemoveSetter("setFontList");
  }
  
@@ -375,10 +381,10 @@ index 310550e80d..3ac199cd45 100644
      bool aGranted) {
    // Invalidate cached StorageAllowed field so that calls to GetLocalStorage
 diff --git a/dom/base/nsGlobalWindowInner.h b/dom/base/nsGlobalWindowInner.h
-index d83ed2d810..a40af75a7a 100644
+index 6e89ef20d8..c9415ed404 100644
 --- a/dom/base/nsGlobalWindowInner.h
 +++ b/dom/base/nsGlobalWindowInner.h
-@@ -698,6 +698,16 @@ class nsGlobalWindowInner final : public mozilla::dom::EventTarget,
+@@ -703,6 +703,16 @@ class nsGlobalWindowInner final : public mozilla::dom::EventTarget,
    // Per-context font list spoofing
    void SetFontList(const nsAString& aFontList, mozilla::ErrorResult& aRv);
  
@@ -396,10 +402,10 @@ index d83ed2d810..a40af75a7a 100644
    void Alert(nsIPrincipal& aSubjectPrincipal, mozilla::ErrorResult& aError);
    void Alert(const nsAString& aMessage, nsIPrincipal& aSubjectPrincipal,
 diff --git a/dom/webidl/Window.webidl b/dom/webidl/Window.webidl
-index 2a0a98685a..1588368858 100644
+index 3a44627ba4..645f421385 100644
 --- a/dom/webidl/Window.webidl
 +++ b/dom/webidl/Window.webidl
-@@ -962,6 +962,36 @@ partial interface Window {
+@@ -956,6 +956,36 @@ partial interface Window {
                             optional boolean onHorizontalScrollbar = false);
  };
  
