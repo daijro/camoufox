@@ -1,0 +1,115 @@
+diff --git a/dom/webauthn/PublicKeyCredential.cpp b/dom/webauthn/PublicKeyCredential.cpp
+index a5c4ebb..3397357 100644
+--- a/dom/webauthn/PublicKeyCredential.cpp
++++ b/dom/webauthn/PublicKeyCredential.cpp
+@@ -4,6 +4,7 @@
+ 
+ #include "mozilla/dom/PublicKeyCredential.h"
+ 
++#include "MaskConfig.hpp"
+ #include "mozilla/Base64.h"
+ #include "mozilla/Preferences.h"
+ #include "mozilla/StaticPrefs_security.h"
+@@ -11,6 +12,7 @@
+ #include "mozilla/dom/ChromeUtils.h"
+ #include "mozilla/dom/CredentialsContainer.h"
+ #include "mozilla/dom/Navigator.h"
++#include "mozilla/dom/NavigatorManager.h"
+ #include "mozilla/dom/Promise.h"
+ #include "mozilla/dom/WebAuthenticationBinding.h"
+ #include "mozilla/dom/WebAuthnHandler.h"
+@@ -142,6 +144,34 @@ already_AddRefed<Promise> PublicKeyCredential::GetClientCapabilities(
+   //    identifier. The associated value for each implemented extension SHOULD
+   //    be true.
+   //
++  // Camoufox: four keys below are compiled in from the build's OS
++  // (XP_WIN / XP_MACOSX). Answer them from the OS this page's context
++  // presents instead, as stock on that OS does, so a Windows or macOS
++  // identity on a Linux host does not read false beside its user agent
++  // (daijro/camoufox#1124). With no presented OS, keep the build's answer.
++  // The other keys keep upstream's platform answers.
++  nsCOMPtr<nsPIDOMWindowInner> window =
++      do_QueryInterface(aGlobal.GetAsSupports());
++  const auto spoofedOS = NavigatorManager::GetSpoofedOS(
++      RoverfoxStorageManager::UserContextId(window.get()));
++  bool platformCapabilities;
++  switch (spoofedOS) {
++    case MaskConfig::SpoofedOS::Windows:
++    case MaskConfig::SpoofedOS::MacOS:
++      platformCapabilities = true;
++      break;
++    case MaskConfig::SpoofedOS::Linux:
++      platformCapabilities = false;
++      break;
++    default:
++#if defined(XP_MACOSX) || defined(XP_WIN) || defined(MOZ_WIDGET_ANDROID)
++      platformCapabilities = true;
++#else
++      platformCapabilities = false;
++#endif
++      break;
++  }
++
+   Record<nsString, bool> capabilities;
+ 
+   auto entry = capabilities.Entries().AppendElement();
+@@ -201,11 +231,7 @@ already_AddRefed<Promise> PublicKeyCredential::GetClientCapabilities(
+ 
+   entry = capabilities.Entries().AppendElement();
+   entry->mKey = u"extension:largeBlob"_ns;
+-#if defined(XP_MACOSX) || defined(XP_WIN) || defined(MOZ_WIDGET_ANDROID)
+-  entry->mValue = true;
+-#else
+-  entry->mValue = false;
+-#endif
++  entry->mValue = platformCapabilities;
+ 
+   entry = capabilities.Entries().AppendElement();
+   entry->mKey = u"extension:minPinLength"_ns;
+@@ -217,19 +243,11 @@ already_AddRefed<Promise> PublicKeyCredential::GetClientCapabilities(
+ 
+   entry = capabilities.Entries().AppendElement();
+   entry->mKey = u"hybridTransport"_ns;
+-#if defined(XP_MACOSX) || defined(XP_WIN) || defined(MOZ_WIDGET_ANDROID)
+-  entry->mValue = true;
+-#else
+-  entry->mValue = false;
+-#endif
++  entry->mValue = platformCapabilities;
+ 
+   entry = capabilities.Entries().AppendElement();
+   entry->mKey = u"passkeyPlatformAuthenticator"_ns;
+-#if defined(XP_MACOSX) || defined(XP_WIN) || defined(MOZ_WIDGET_ANDROID)
+-  entry->mValue = true;
+-#else
+-  entry->mValue = false;
+-#endif
++  entry->mValue = platformCapabilities;
+ 
+   entry = capabilities.Entries().AppendElement();
+   entry->mKey = u"relatedOrigins"_ns;
+@@ -249,11 +267,7 @@ already_AddRefed<Promise> PublicKeyCredential::GetClientCapabilities(
+ 
+   entry = capabilities.Entries().AppendElement();
+   entry->mKey = u"userVerifyingPlatformAuthenticator"_ns;
+-#if defined(XP_MACOSX) || defined(XP_WIN) || defined(MOZ_WIDGET_ANDROID)
+-  entry->mValue = true;
+-#else
+-  entry->mValue = false;
+-#endif
++  entry->mValue = platformCapabilities;
+ 
+   promise->MaybeResolve(capabilities);
+   return promise.forget();
+diff --git a/dom/webauthn/moz.build b/dom/webauthn/moz.build
+index 2067123..5554954 100644
+--- a/dom/webauthn/moz.build
++++ b/dom/webauthn/moz.build
+@@ -64,6 +64,7 @@ include("/ipc/chromium/chromium-config.mozbuild")
+ FINAL_LIBRARY = "xul"
+ 
+ LOCAL_INCLUDES += [
++    "/camoucfg",
+     "/dom/base",
+     "/dom/crypto",
+     "/js/xpconnect/src",
