@@ -9,13 +9,17 @@ world, which FrameTree.js creates without the master sandbox, and it pierces
 shadow roots through the spec `.shadowRoot` accessor -- which is null for a
 closed root, so a locator inside one matched nothing even with the flag on.
 
-FrameTree.js therefore gives a named world its own system-principal sandbox
-when the flag is on -- `shadowRootUnl`'s gate reads the subject principal of
-the realm the Xray traps enter, so a page-principal sandbox cannot reach it
-even through a waived chrome accessor -- and installs a `shadowRoot`
-accessor on that sandbox's `Element.prototype` (its Xray expando): the
-getter returns `shadowRootUnl`, falling back to the stock getter, and the
-setter forwards to the stock setter. The page's own prototypes and the
+FrameTree.js therefore installs a `shadowRoot` accessor on a named world's
+`Element.prototype` (its Xray expando) when the flag is on: the getter returns
+`shadowRootUnl`, falling back to the stock getter, and the setter forwards to
+the stock setter. The named sandbox itself keeps the extended page
+principal -- the utility world's injected code needs it (`set_content`'s
+`document` writes throw "The operation is insecure" from a system sandbox) --
+so the getter reaches `shadowRootUnl` by calling its native getter,
+extracted in the master sandbox, directly from chrome code: `shadowRootUnl`'s
+gate reads the subject principal of the realm the Xray traps enter, so a
+waived property access from a page-principal sandbox presents the page
+principal and the property stays undefined. The page's own prototypes and the
 default world are untouched, so page script still cannot see the closed root
 or the privileged property. This is a separate guard from
 `force-scope-access.py` because the two behaviours run in different worlds

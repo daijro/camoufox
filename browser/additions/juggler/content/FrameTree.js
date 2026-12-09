@@ -600,22 +600,6 @@ class Frame {
     const forceScopeAccess = ChromeUtils.camouGetBool('forceScopeAccess', false);
     if (useMaster && forceScopeAccess) {
       sandbox = this._getMasterSandbox();
-    } else if (name && forceScopeAccess) {
-      // Camoufox: a named world under `forceScopeAccess` gets its own
-      // system-principal sandbox, built like the master sandbox but fresh
-      // per call -- the default world and a named world must not share one
-      // global. See the accessor installed below for why the principal has
-      // to be the sandbox's own (#1030).
-      sandbox = Cu.Sandbox(
-        Services.scriptSecurityManager.getSystemPrincipal(),
-        {
-          sandboxPrototype: this.domWindow(),
-          wantComponents: false,
-          wantExportHelpers: false,
-          wantXrays: true,
-          freshCompartment: true,
-        }
-      );
     } else {
       const principal = [this.domWindow()]; // extended principal
       sandbox = Cu.Sandbox(principal, {
@@ -677,24 +661,46 @@ class Frame {
     // stock. The default world is deliberately excluded -- evaluate()'s spec
     // `.shadowRoot` must stay null for a closed root.
     //
-    // The getter reads `shadowRootUnl` from code in this sandbox itself, not
-    // through a chrome function waiving Xrays: `shadowRootUnl`'s gate
+    // The getter cannot simply read `this.shadowRootUnl` through a waived
+    // chrome function: `shadowRootUnl`'s gate
     // (`Document::IsCallerChromeOrAddon`) reads the subject principal of the
     // realm the Xray traps enter -- the wrapper's compartment -- so a waived
-    // access dispatched from a page-principal sandbox presents the page
-    // principal and the property stays undefined. That is why the sandbox
-    // above carries the system principal under the flag, as the master
-    // sandbox does for evaluate(); this world's injected engine code then
-    // runs privileged exactly as evaluated code does, which is the flag's
-    // opt-in risk. The setter forwards to the stock setter. Named-world
-    // sandboxes are created fresh per call, so the accessor is installed
-    // once at creation.
+    // access dispatched from this page-principal sandbox presents the page
+    // principal and the property stays undefined (as does resolving its
+    // descriptor on the waived prototype chain, where the same gate decides
+    // whether the property exists at all). Nor can this sandbox carry the
+    // system principal instead: the utility world's own injected code must
+    // keep the extended page principal, or operations like the `document`
+    // writes behind `set_content` throw "The operation is insecure".
+    //
+    // So the exported getter calls the native `shadowRootUnl` getter
+    // directly. That getter is extracted in the master sandbox -- the
+    // system-realm sandbox where evaluate() reads the property -- and a
+    // native WebIDL getter carries no home realm, so calling it from chrome
+    // code presents the system principal to the gate. It falls back to the
+    // spec accessor when the privileged getter yields nothing, and the
+    // setter forwards to the stock setter. Named-world sandboxes are
+    // created fresh per call, so the accessor is installed once at creation.
     if (name && forceScopeAccess) {
+      const shadowRootUnlGetter = Cu.evalInSandbox(
+        "Object.getOwnPropertyDescriptor(Element.prototype, 'shadowRootUnl')?.get",
+        this._getMasterSandbox(),
+      );
+      Cu.exportFunction(
+        target => {
+          const element = Cu.waiveXrays(target);
+          return shadowRootUnlGetter?.call(element) ?? element.shadowRoot;
+        },
+        sandbox,
+        {defineAs: '__camoufoxWaivedShadowRoot'},
+      );
       Cu.evalInSandbox(`
         (() => {
+          const waive = globalThis.__camoufoxWaivedShadowRoot;
+          delete globalThis.__camoufoxWaivedShadowRoot;
           const stock = Object.getOwnPropertyDescriptor(Element.prototype, 'shadowRoot');
           Object.defineProperty(Element.prototype, 'shadowRoot', {
-            get() { return this.shadowRootUnl ?? stock?.get?.call(this) ?? null; },
+            get() { return waive(this); },
             set(value) { stock?.set?.call(this, value); },
             configurable: stock?.configurable ?? true,
             enumerable: stock?.enumerable ?? true,
