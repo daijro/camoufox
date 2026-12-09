@@ -41,9 +41,11 @@ PROBE = """async () => {
       return `error:${e.name}`;
     }
   };
+  // One codec per contentType: a container codecs list with a comma is a
+  // TypeError in stock validation, before any support answer.
   const avcAac = {
     type: "media-source",
-    video: video('video/mp4; codecs="avc1.42E01E, mp4a.40.2"'),
+    video: video('video/mp4; codecs="avc1.42E01E"'),
     audio: {contentType: 'audio/mp4; codecs="mp4a.40.2"', bitrate: 128000},
   };
   return {
