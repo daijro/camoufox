@@ -188,7 +188,12 @@ world, so anything the page itself does never reaches it. In the sync API no
 timeout can stop such a hang cleanly. Those modules are listed in
 `ISOLATION_HANGS` in `ci/run_playwright.py` and run directly in the main world,
 counted as fallbacks. The `route_web_socket` gap is real for users too:
-[#775](https://github.com/daijro/camoufox/issues/775).
+[#775](https://github.com/daijro/camoufox/issues/775). Interim: under isolation
+`route_web_socket()` now raises a clear protocol error instead of silently
+doing nothing (guard `route-web-socket-isolated`); the upstream tests above
+still belong in `ISOLATION_HANGS`, because they assert working routing and so
+still need the main world to pass. Full isolation-compatible interception
+remains future work under [#775](https://github.com/daijro/camoufox/issues/775).
 
 ### The skiplist
 
