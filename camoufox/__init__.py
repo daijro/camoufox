@@ -1,17 +1,52 @@
-"""camoufox: the Camoufox launcher, under its own name.
+"""This launcher, from camoucore, under its own name.
 
-The `camoufox` release wrapper (https://github.com/daijro/camoufox) carries no
-launcher code: everything here is camoucore.camoufox from
-https://github.com/CamouBrowser/camoucore, at the one release pyproject.toml
-pins, so `import camoufox.sync_api` and `camoucore.camoufox.sync_api` are the
-same module. The layout follows camoucore's RELEASING.md, "The wrapper
-packages"; launcher changes go to camoucore.
+The launcher lives in https://github.com/CamouBrowser/camoucore; this package
+carries none of its code. `import <name>` is camoucore.<name>, and every
+`<name>.<module>` is camoucore.<name>.<module>, the same module object, so a
+module camoucore adds needs nothing here. The file is camoucore's
+browser-ci/src/camou_browser_ci/wrapper-init.py, byte for byte, in every
+browser repository (ci/check_no_driver.py checks); change it there.
 """
 
-import camoucore.camoufox as _impl
-from camoucore.camoufox import *  # noqa: F403
-from camoucore.camoufox import __all__  # noqa: F401
+import importlib
+import importlib.abc
+import importlib.util
+import sys
+
+_IMPL = "camoucore." + __name__
+_impl = importlib.import_module(_IMPL)
+__all__ = list(_impl.__all__)
+globals().update({name: getattr(_impl, name) for name in __all__})
 
 
 def __getattr__(name):
     return getattr(_impl, name)
+
+
+class _Alias(importlib.abc.MetaPathFinder, importlib.abc.Loader):
+    """Finds `<name>.<module>` as camoucore's module, never a second copy of it."""
+
+    camoucore_alias = __name__ + "."
+
+    def find_spec(self, fullname, path=None, target=None):
+        if not fullname.startswith(self.camoucore_alias):
+            return None
+        real = _IMPL + "." + fullname[len(self.camoucore_alias):]
+        if importlib.util.find_spec(real) is None:
+            raise ModuleNotFoundError(
+                f"No module named {fullname!r}: {_IMPL} has no such module (a camoucore "
+                "core module is imported from camoucore itself)",
+                name=fullname,
+            )
+        return importlib.util.spec_from_loader(fullname, self)
+
+    def create_module(self, spec):
+        return importlib.import_module(_IMPL + "." + spec.name[len(self.camoucore_alias):])
+
+    def exec_module(self, module):
+        pass
+
+
+# Last, so a real file in the package (__main__.py) is still found first.
+if not any(getattr(f, "camoucore_alias", None) == _Alias.camoucore_alias for f in sys.meta_path):
+    sys.meta_path.append(_Alias())

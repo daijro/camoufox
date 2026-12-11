@@ -25,12 +25,12 @@ enables it, so a rebuild after a small change takes about 5 minutes instead of
 |---|---|
 | The launchers, Python and TypeScript: launch options, fingerprint generation and its data files, geoip, `camoufox fetch` and the rest of the CLI, the MCP server | [CamouBrowser/camoucore](https://github.com/CamouBrowser/camoucore), where they ship in the one `camoucore` package as `camoucore.camoufox` (npm: `camoucore/camoufox`). Code, tests and issues go there ([Python](https://github.com/CamouBrowser/camoucore/blob/main/python/camoufox/docs/README.md#development), [TypeScript](https://github.com/CamouBrowser/camoucore/blob/main/typescript/camoufox/docs/README.md#development)). |
 | The browser: patches, settings, fonts, the build, its tests and CI | Here. |
-| The `camoufox` release wrapper (`pyproject.toml`, `camoufox/`, `camoufox_pin/`, `npm/`): camoucore's launcher under the `camoufox` name, an exact `camoucore` pin and the browser pin | Here, but it holds no launcher code: only alias stubs and version pins. |
+| The `camoufox` release wrapper (`pyproject.toml`, `camoufox/`, `camoufox_pin/`, `npm/`): camoucore's launcher under the `camoufox` name, an exact `camoucore` pin and the browser pin | Here, but it holds no launcher code: one alias `__init__.py` and version pins. |
 
 A change that needs both ships the browser first, then the launcher
 ([`ci/README.md`](ci/README.md#the-driver)). The static CI job fails a pull
 request here that adds launcher code (`python/`, `typescript/`, a
-`camoufox/` module that is more than an alias stub, or Python or TypeScript
+`camoufox/` module other than `__init__.py` and `__main__.py`, or Python or TypeScript
 outside `browser/`, `ci/` and `.github/`); open it against camoucore
 instead.
 

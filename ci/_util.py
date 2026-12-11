@@ -1,286 +1,106 @@
-"""Shared plumbing for the pipeline: paths, subprocess, JSON, hashing, logging.
+"""Which browser this pipeline is for, and the shared plumbing under its own name.
 
-Deliberately dependency-free (stdlib only) so the early steps can run on a bare
-runner before anything is installed.
+Registers Camoufox with camoucore's browser-ci (camou_browser_ci; see
+ci/__init__.py), then is camou_browser_ci.util: paths, subprocess, JSON,
+hashing, logging. What is Camoufox's own below is data and the three hooks the
+shared stages call back into: where the built binary is, how the Playwright
+suite's interpreter is completed, and how sundial is opened.
 """
 
 from __future__ import annotations
 
-import hashlib
-import hmac
-import json
-import os
-import re
-import shlex
-import signal
-import subprocess
+import shutil
 import sys
-import threading
-import time
-from dataclasses import dataclass
+from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, Dict, NoReturn, Optional, Sequence, Tuple
+from typing import Optional
+
+from camou_browser_ci import BEST, FIREFOX, Browser, SuiteSetup, configure
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-# The browser build: its Makefile, upstream.sh, and the generated Firefox tree.
-BROWSER_ROOT = REPO_ROOT / "browser"
-CI_DIR = REPO_ROOT / "ci"
-SKIPLIST_PATH = CI_DIR / "skiplist.yml"
-
-# Where a run scatters its intermediate state. Overridable so a local operator
-# can keep several runs side by side, and so a sharded CI job can hand each
-# shard its own directory.
-WORK_DIR = Path(os.environ.get("CI_WORK_DIR", os.environ.get("HARNESS_WORK_DIR", REPO_ROOT / ".ci-work")))
-RESULTS_DIR = Path(os.environ.get("CI_RESULTS_DIR", os.environ.get("HARNESS_EVIDENCE_DIR", WORK_DIR / "results")))
-
-# Kept under the old name so harness code and existing call sites read the same.
-EVIDENCE_DIR = RESULTS_DIR
-
-# Salt for the HMACs that stand in for sundial's private vector names. A repo
-# constant on purpose: inverting it still needs the private vector list.
-DEFAULT_ID_SALT = "camoufox-harness/v1"
 
 
-# --------------------------------------------------------------------------
-# logging
-# --------------------------------------------------------------------------
+def _require_binary(arg: Optional[Path]) -> Path:
+    if arg:
+        return Path(arg)
+    from ._pytest import require_binary
 
-_START = time.monotonic()
-
-
-def log(msg: str, *, level: str = "INFO") -> None:
-    # stderr, so a `--json` stdout stays machine-readable and every CLI here
-    # composes with a pipe. Actions shows both streams either way.
-    elapsed = time.monotonic() - _START
-    print(f"[{elapsed:7.1f}s] {level:<5} {msg}", file=sys.stderr, flush=True)
+    return require_binary()
 
 
-def die(msg: str, code: int = 1) -> NoReturn:
-    log(msg, level="FATAL")
-    sys.exit(code)
+def _copy_plugin(checkout: Path) -> None:
+    # The plugin travels with the checkout so the suite can be re-run by hand,
+    # and the shared skiplist code it imports with it.
+    import camou_browser_ci
+
+    shutil.copy2(REPO_ROOT / "ci" / "pw_camoufox_plugin.py", checkout / "pw_camoufox_plugin.py")
+    package = Path(camou_browser_ci.__file__).parent
+    shutil.rmtree(checkout / "camou_browser_ci", ignore_errors=True)
+    shutil.copytree(package, checkout / "camou_browser_ci", ignore=shutil.ignore_patterns("__pycache__"))
 
 
-def group(title: str) -> None:
-    """Open a collapsible section in the Actions log (a no-op elsewhere)."""
-    if os.environ.get("GITHUB_ACTIONS"):
-        print(f"::group::{title}", flush=True)
-    else:
-        log(f"--- {title} ---")
+@asynccontextmanager
+async def _sundial_session(*, binary: Path, os_name: str, headless: bool, host: str, collect_url: str):
+    from camoufox.async_api import AsyncCamoufox
+
+    del collect_url
+    # The report reaches the collector as a public page POSTing to loopback.
+    # From Firefox 156 that request is held for a Local Network Access prompt
+    # nobody can answer, so exempt sundial's own origin -- the permission state
+    # the page can read stays stock ("prompt").
+    async with AsyncCamoufox(
+        executable_path=str(binary),
+        headless=headless,
+        os=os_name,
+        firefox_user_prefs={"network.lna.skip-domains": host},
+        i_know_what_im_doing=True,
+    ) as browser:
+        context = await browser.new_context()
+        yield context
+        await context.close()
 
 
-def set_output(name: str, value: str) -> None:
-    """Publish a step output when running under Actions; echo otherwise."""
-    log(f"output {name}={value}")
-    path = os.environ.get("GITHUB_OUTPUT")
-    if not path:
-        return
-    # Multi-line values need the heredoc form.
-    with open(path, "a", encoding="utf-8") as fh:
-        if "\n" in value:
-            delim = f"__EOF_{hashlib.sha256(value.encode()).hexdigest()[:16]}__"
-            fh.write(f"{name}<<{delim}\n{value}\n{delim}\n")
-        else:
-            fh.write(f"{name}={value}\n")
+BROWSER = configure(Browser(
+    name="camoufox",
+    title="Camoufox",
+    engine=FIREFOX,
+    repo_root=REPO_ROOT,
+    # A constant on purpose: inverting it still needs the private vector list.
+    id_salt="camoufox-harness/v1",
+    require_binary=_require_binary,
+    # The Playwright runner re-runs what fails under world isolation in the
+    # main world; a test that passes there is a fallback, not a failure.
+    retried=BEST,
+    suite=SuiteSetup(
+        tests_dir=REPO_ROOT / "browser" / "tests" / "playwright" / "camoufox",
+        requirements=("PyYAML>=6.0",),
+        # Playwright refuses to start if its own browser registry is empty,
+        # even when every launch is redirected at our binary.
+        playwright_install=("firefox",),
+        prepared_hook=_copy_plugin,
+    ),
+    sundial_session=_sundial_session,
+    summary_order=(
+        "native_rules", "patches_apply", "build", "patch_guards",
+        "patch_guards_spoofing", "patch_guards_automation", "patch_guards_parity",
+        "skiplist_audit", "native_browser", "build_tester", "playwright",
+        "native_growth", "sundial",
+    ),
+    summary_footer=(
+        "<sub>The Playwright suite is upstream playwright-python at the tag above, "
+        "fetched fresh, with "
+        "[`browser/tests/playwright/camoufox/`](browser/tests/playwright/camoufox) "
+        "overlaid. It runs with "
+        "world isolation on — the configuration Camoufox ships — and only the failures "
+        "are re-run with it off; those count as passes and are reported above as "
+        "main-world fallbacks, which is the size of the isolated-world gap. Tests "
+        "Camoufox cannot pass by design are deselected via "
+        "[`ci/skiplist.yml`](ci/skiplist.yml) — each with a stated reason. The stealth "
+        "check reports a grade only; its per-vector detail is deliberately never "
+        "published.</sub>"
+    ),
+))
 
+from camou_browser_ci import util as _shared  # noqa: E402
 
-def summary(markdown: str) -> None:
-    """Append to the Actions job summary (the human-facing proof surface)."""
-    path = os.environ.get("GITHUB_STEP_SUMMARY")
-    if not path:
-        print(markdown, flush=True)
-        return
-    with open(path, "a", encoding="utf-8") as fh:
-        fh.write(markdown.rstrip() + "\n")
-
-
-# --------------------------------------------------------------------------
-# subprocess
-# --------------------------------------------------------------------------
-
-
-@dataclass
-class Result:
-    code: int
-    stdout: str
-    stderr: str
-
-    @property
-    def ok(self) -> bool:
-        return self.code == 0
-
-    def combined(self) -> str:
-        return (self.stdout or "") + (("\n" + self.stderr) if self.stderr else "")
-
-
-def _end_group(proc: subprocess.Popen) -> None:
-    # Even when the leader has exited: a child still holding its output open
-    # would keep the reader waiting.
-    try:
-        os.killpg(proc.pid, signal.SIGKILL)
-    except ProcessLookupError:
-        pass
-
-
-def run(
-    cmd: Sequence[str] | str,
-    *,
-    cwd: Optional[Path] = None,
-    env: Optional[Dict[str, str]] = None,
-    timeout: Optional[int] = None,
-    check: bool = False,
-    capture: bool = True,
-    tee: bool = False,
-    input: Optional[str] = None,
-) -> Result:
-    """Run a command. Never raises on a non-zero exit unless check=True.
-
-    capture=False leaves the output on the console. tee=True echoes the
-    captured output as it arrives, with stderr merged into stdout.
-    """
-    shell = isinstance(cmd, str)
-    printable = cmd if shell else " ".join(shlex.quote(c) for c in cmd)
-    log(f"$ {printable}" + (f"  (cwd={cwd})" if cwd else ""))
-
-    # Its own process group, so a timeout or an interrupt ends the command's
-    # children too, not just the command.
-    with subprocess.Popen(
-        cmd,
-        cwd=str(cwd) if cwd else None,
-        env={**os.environ, **(env or {})},
-        shell=shell,
-        stdin=subprocess.PIPE if input is not None else None,
-        stdout=subprocess.PIPE if capture else None,
-        stderr=(subprocess.STDOUT if tee else subprocess.PIPE) if capture else None,
-        text=True,
-        errors="replace",
-        start_new_session=True,
-    ) as proc:
-        expired = threading.Event()
-
-        def expire() -> None:
-            expired.set()
-            _end_group(proc)
-
-        timer = threading.Timer(timeout, expire) if timeout else None
-        if timer:
-            timer.start()
-        try:
-            if capture and tee:
-                if input is not None:
-                    proc.stdin.write(input)
-                    proc.stdin.close()
-                lines = []
-                for line in proc.stdout:
-                    print(line, end="", flush=True)
-                    lines.append(line)
-                proc.wait()
-                out, err = "".join(lines), ""
-            else:
-                out, err = proc.communicate(input)
-        except BaseException:
-            _end_group(proc)
-            raise
-        finally:
-            if timer:
-                timer.cancel()
-
-    if expired.is_set():
-        if check:
-            die(f"command timed out: {printable}")
-        return Result(124, out or "", (err or "") + f"\nTIMEOUT after {timeout}s")
-
-    res = Result(proc.returncode, out or "", err or "")
-    if check and not res.ok:
-        log(res.combined()[-4000:], level="ERROR")
-        die(f"command failed ({res.code}): {printable}")
-    return res
-
-
-# --------------------------------------------------------------------------
-# json / files
-# --------------------------------------------------------------------------
-
-
-def read_json(path: Path, default: Any = None) -> Any:
-    try:
-        with open(path, encoding="utf-8") as fh:
-            return json.load(fh)
-    except FileNotFoundError:
-        if default is not None:
-            return default
-        raise
-    except json.JSONDecodeError as exc:
-        die(f"{path} is not valid JSON: {exc}")
-
-
-def write_json(path: Path, obj: Any) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as fh:
-        json.dump(obj, fh, indent=2, sort_keys=True)
-        fh.write("\n")
-
-
-def gh_headers() -> Dict[str, str]:
-    """GitHub API auth from the job's token, when there is one."""
-    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
-    return {"Authorization": f"Bearer {token}"} if token else {}
-
-
-def http_json(url: str, *, timeout: int = 30, headers: Optional[Dict[str, str]] = None) -> Any:
-    """GET a URL and parse JSON. Stdlib only so this works pre-pip."""
-    import urllib.request
-
-    req = urllib.request.Request(url, headers={"User-Agent": "camoufox-harness", **(headers or {})})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
-        return json.loads(resp.read().decode("utf-8"))
-
-
-# --------------------------------------------------------------------------
-# identifiers
-# --------------------------------------------------------------------------
-
-
-def opaque_id(raw: str, *, salt: Optional[str] = None) -> str:
-    """Stable, non-invertible id for a private test vector.
-
-    Used for anything sourced from sundial. The repo is public; a vector name
-    in a committed baseline is a permanent leak, an HMAC is not.
-    """
-    key = (salt or os.environ.get("HARNESS_ID_SALT") or DEFAULT_ID_SALT).encode()
-    return hmac.new(key, raw.encode("utf-8"), hashlib.sha256).hexdigest()[:20]
-
-
-# --------------------------------------------------------------------------
-# versions
-# --------------------------------------------------------------------------
-
-_VER_RE = re.compile(r"^(\d+)(?:\.(\d+))?(?:\.(\d+))?")
-
-
-def parse_version(v: str) -> Tuple[int, int, int]:
-    m = _VER_RE.match(v.strip())
-    if not m:
-        raise ValueError(f"unparseable version: {v!r}")
-    return (int(m.group(1)), int(m.group(2) or 0), int(m.group(3) or 0))
-
-
-def major(v: str) -> int:
-    return parse_version(v)[0]
-
-
-# Stock Firefox's User-Agent; the groups are the rv: and Firefox/ majors.
-STOCK_UA = re.compile(r"^Mozilla/5\.0 \([^)]+; rv:(\d+)\.0\) Gecko/20100101 Firefox/(\d+)\.0$")
-
-
-def read_upstream_sh(path: Optional[Path] = None) -> Dict[str, str]:
-    """Parse upstream.sh into a dict. It is shell, but strictly key=value."""
-    path = path or (BROWSER_ROOT / "upstream.sh")
-    out: Dict[str, str] = {}
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, _, val = line.partition("=")
-        out[key.strip()] = val.strip().strip("'\"")
-    return out
-
+sys.modules[__name__] = _shared

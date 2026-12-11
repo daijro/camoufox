@@ -54,10 +54,10 @@ published there in the one `camoucore` package (PyPI and npm), as
 `camoucore.camoufox` (npm: `camoucore/camoufox`). Driver and launcher changes
 (Python and TypeScript, fingerprints, the CLI, the MCP server) go to camoucore:
 the static job's `python3 -m ci.check_no_driver` fails a pull request that adds
-`python/`, `typescript/`, a `camoufox/` module that is more than an alias stub,
-or Python or TypeScript outside `browser/`, `ci/` and `.github/`. It also fails
-a test that imports `camoufox.<module>` for a module the wrapper does not alias:
-core modules such as `virtdisplay`, `fpgen_model` and `_warnings` are
+`python/`, `typescript/`, any `camoufox/` module but its `__init__.py` (camoucore's
+`wrapper-init.py`, byte for byte) and `__main__.py`, or Python or TypeScript
+outside `browser/`, `ci/` and `.github/`. It also fails a test that imports
+`camoufox.<module>` for a module camoucore.camoufox does not have: core modules such as `virtdisplay`, `fpgen_model` and `_warnings` are
 `camoucore.<module>`.
 
 What this repository still releases is the `camoufox` package on PyPI and npm,
@@ -68,7 +68,7 @@ a **release wrapper** with no launcher code of its own, laid out as camoucore's
 | File | What it is |
 |---|---|
 | [`pyproject.toml`](../pyproject.toml) | `camoufox` on PyPI: depends on `camoucore==X.Y.Z` (and `camoucore[geoip]==X.Y.Z` for the `geoip` extra); the `camoufox` console script is `camoucore.camoufox.__main__:cli` |
-| [`camoufox/`](../camoufox) | `import camoufox` re-exports `camoucore.camoufox`; one stub per public submodule makes `camoufox.<m>` the same module as `camoucore.camoufox.<m>`; `__main__.py` makes `python -m camoufox` the CLI. A new camoucore module needs a stub here (`ci/check_wrapper.py` fails without one) |
+| [`camoufox/`](../camoufox) | `import camoufox` re-exports `camoucore.camoufox`, and `__init__.py` (camoucore's `browser-ci/src/camou_browser_ci/wrapper-init.py`, byte for byte) makes every `camoufox.<m>` the same module as `camoucore.camoufox.<m>`, so a new camoucore module needs nothing here; `__main__.py` makes `python -m camoufox` the CLI |
 | [`npm/`](../npm) | `camoufox` on npm (packed from `npm/`, so its LICENSE is the wrapper's): depends on `camoucore` `X.Y.Z` with a `playwright-core` peer; `index.js` re-exports `camoucore/camoufox` and the `camoufox` bin imports `camoucore/camoufox/cli.js` |
 | [`camoufox_pin/browser-pin.json`](../camoufox_pin/browser-pin.json) and `npm/camoufox_pin/browser-pin.json` | The browser release this wrapper was tested with, byte-identical copies. `{}` in the checkout; `release.yml` stamps both. The launcher reads it before its own as `importlib.resources.files("camoufox_pin") / "browser-pin.json"` (Python) or `camoufox/camoufox_pin/browser-pin.json` (npm) |
 | `camoufox/LICENSE`, `npm/LICENSE` | MIT, the wrapper's licence (camoucore's too). The browser sources stay under the root [LICENSE](../LICENSE) (MPL-2.0), which neither package ships |
