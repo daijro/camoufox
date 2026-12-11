@@ -31,7 +31,7 @@ runs:
     - name: Install browser runtime libraries
       shell: bash
       run: |
-        sudo apt-get update -qq
+        bash ci/apt-update.sh -qq
         # What a Firefox binary needs to actually start on a bare runner. Xvfb
         # because every browser job runs headless-with-a-display rather than
         # headless-mode: see ci/tribal-rules.yml on why.
