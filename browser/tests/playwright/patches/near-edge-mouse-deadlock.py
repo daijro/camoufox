@@ -49,7 +49,7 @@ too, by riding the y==0 row from its (0, 0) start; a driver that plans curves
 sends each point as its own move, so this covers it.)
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoufox-bin python3 browser/tests/playwright/patches/near-edge-mouse-deadlock.py
+    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python3 browser/tests/playwright/patches/near-edge-mouse-deadlock.py
 
 What PASS means:
     * a move onto the top edge completes on every spoofed OS, and the page
@@ -63,7 +63,7 @@ Before the fix the first direct move times out; after it, every move completes.
 import asyncio
 import sys
 
-from camoufox.async_api import AsyncCamoufox
+from camoucat.async_api import AsyncCamoucat
 from helpers import launch_kwargs
 
 # The chrome height, and so whether the top row rounds into chrome, depends on
@@ -93,7 +93,7 @@ async def _direct_moves() -> bool:
     """A plain move onto the top edge must complete and be seen by the page."""
     print("\n=== direct moves onto the top edge ===")
     for spoofed_os in SPOOFED_OSES:
-        async with AsyncCamoufox(**launch_kwargs(os=spoofed_os)) as browser:
+        async with AsyncCamoucat(**launch_kwargs(os=spoofed_os)) as browser:
             page = await browser.new_page()
             await page.set_content('<body style="margin:0;height:1200px"></body>')
             await page.evaluate(RECORDER)

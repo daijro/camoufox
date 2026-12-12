@@ -34,10 +34,10 @@ PROBE = """() => ({
 
 
 def probe(binary, display):
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     with hidden_display(display):
-        with Camoufox(executable_path=str(binary), headless=False, os="windows", config=CONFIG,
+        with Camoucat(executable_path=str(binary), headless=False, os="windows", config=CONFIG,
                       i_know_what_im_doing=True) as browser:
             page = browser.new_page()
             page.set_content("<body></body>")

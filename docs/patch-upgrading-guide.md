@@ -1,6 +1,6 @@
 # Firefox Patch Upgrading Guide
 
-How to update Camoufox's patches when `browser/upstream.sh` moves to a new Firefox
+How to update Camoucat's patches when `browser/upstream.sh` moves to a new Firefox
 version. Patches break because Firefox renames APIs, moves code and shifts line
 numbers; this guide covers finding and fixing those rejects.
 
@@ -65,8 +65,8 @@ every command in this guide that does not say otherwise, from `browser/`:
 | `make build` | `./mach build` (runs `make dir` first if the tree was never prepared). |
 | `make set-target` | Rewrites the mozconfig for `BUILD_TARGET`. The sources and every object directory are left as they are. |
 | `make preflight` | Checks that `BUILD_TARGET` builds without building it: configure, the export tiers, and the object of every source file a patch or an addition touches. |
-| `make run` | Runs the build with `debug` on in `CAMOU_CONFIG`; wipes `~/.camoufox`. `args="..."` passes arguments. |
-| `make path` | Prints the built `camoufox-bin`. |
+| `make run` | Runs the build with `debug` on in `CAMOU_CONFIG`; wipes `~/.camoucat`. `args="..."` passes arguments. |
+| `make path` | Prints the built `camoucat-bin`. |
 | `make stage-fonts` | Stages the font bundle into the unpackaged build, which tests through the launchers need. |
 | `make tests` | The Playwright suite against the build (`headful=true` for headed). |
 | `make help` | Lists every target. |
@@ -339,8 +339,8 @@ See [`per-context-patches.md`](per-context-patches.md) for the full list.
 ## Porting Playwright
 
 The two Playwright patches ([`browser/patches/playwright/`](../browser/patches/playwright/README.md))
-and Camoufox's Juggler (`browser/additions/juggler/`) both started from upstream
-Playwright and both carry Camoufox changes: fixes to Juggler's input and
+and Camoucat's Juggler (`browser/additions/juggler/`) both started from upstream
+Playwright and both carry Camoucat changes: fixes to Juggler's input and
 navigation paths, the isolated-world page agent, and the human cursor
 (`input/`). Port upstream changes into them; never copy upstream over them.
 
@@ -364,7 +364,7 @@ git clone https://github.com/microsoft/playwright.git /tmp/playwright
 diff -r additions/juggler/ /tmp/playwright/browser_patches/firefox/juggler/
 ```
 
-Port the upstream hunks one by one, keeping the Camoufox changes. Then check:
+Port the upstream hunks one by one, keeping the Camoucat changes. Then check:
 
 1. `components/Juggler.js` still exports `JugglerFactory`.
 2. `components/components.conf` registers it with `esModule` (Firefox no longer
@@ -379,7 +379,7 @@ Port the upstream hunks one by one, keeping the Camoufox changes. Then check:
 
 3. Every file upstream added or renamed is listed in `FINAL_TARGET_FILES` in
    `juggler/moz.build`, and every `ChromeUtils.importESModule()` path still
-   exists. Upstream registers a `juggler` chrome package in `jar.mn`; Camoufox
+   exists. Upstream registers a `juggler` chrome package in `jar.mn`; Camoucat
    does not, because a page can detect one (see `juggler/moz.build`), so
    upstream's `chrome://juggler/content/` paths become
    `resource://gre/modules/juggler/`.
@@ -413,7 +413,7 @@ After updating a patch, always verify:
 
 Run the suites that cover the patch (see [`ci/README.md`](../ci/README.md)).
 From the repository root,
-`python3 -m ci.run_patch_guards --binary <camoufox-bin>` is the most direct
+`python3 -m ci.run_patch_guards --binary <camoucat-bin>` is the most direct
 evidence that a patch which still applies was not neutered by the upgrade.
 
 ### Browser-Owned GPU Values
@@ -432,12 +432,12 @@ per device. It also adds `EXT_clip_control` and `EXT_texture_mirror_clamp_to_edg
 to both contexts on Linux desktop GL and on Windows (clip control from feature
 level 10_0), but not on macOS.
 The `stock-gpu-parity` guard finds them. It runs stock Firefox of the new version,
-stock Firefox of the release fpgen's model recorded, and Camoufox claiming the
-machine's GPU, and fails where the two stock releases differ and Camoufox does
+stock Firefox of the release fpgen's model recorded, and Camoucat claiming the
+machine's GPU, and fails where the two stock releases differ and Camoucat does
 not follow the new one. From the repository root:
 
 ```bash
-python3 -m ci.run_patch_guards --binary <camoufox-bin> --only stock-gpu-parity
+python3 -m ci.run_patch_guards --binary <camoucat-bin> --only stock-gpu-parity
 ```
 
 CI runs it on Linux with a software renderer. Run it on Windows and macOS too,
@@ -445,14 +445,14 @@ passing the stock binaries by hand, because each OS has its own graphics
 backend. From the repository root:
 
 ```bash
-python3 browser/tests/playwright/patches/stock-gpu-parity.py --binary <camoufox-bin> \
+python3 browser/tests/playwright/patches/stock-gpu-parity.py --binary <camoucat-bin> \
     --stock <Firefox of upstream.sh's version> --recorded-stock <Firefox of fpgen's release>
 ```
 
 For each failure, find in the Firefox source why the value changed and whether
 it holds on every device of that backend, then follow it where the launchers
 convert a recording (`to_config` in camoucore's
-`python/camoufox/src/webgl.py` and `typescript/camoufox/src/webgl.ts`).
+`python/camoucat/src/webgl.py` and `typescript/camoucat/src/webgl.ts`).
 
 ---
 

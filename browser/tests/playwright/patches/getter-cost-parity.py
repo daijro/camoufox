@@ -272,10 +272,10 @@ def stop_stock(profile, proc):
 def run_camoufox(binary, url, identity):
     """identity: "launch" (a plain page: every per-context lookup misses) or
     "context" (a per-context fingerprint: every lookup hits)."""
-    from camoufox.sync_api import Camoufox
-    from camoufox.fingerprints import generate_context_fingerprint
+    from camoucat.sync_api import Camoucat
+    from camoucat.fingerprints import generate_context_fingerprint
 
-    with Camoufox(os="windows", headless=True, executable_path=str(binary),
+    with Camoucat(os="windows", headless=True, executable_path=str(binary),
                   i_know_what_im_doing=True) as browser:
         if identity == "context":
             fp = generate_context_fingerprint(os="windows")
