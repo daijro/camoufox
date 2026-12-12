@@ -36,6 +36,23 @@ const helper = new Helper();
 
 const IDENTITY_NAME = 'JUGGLER ';
 
+// Each page's chrome window outlives its close until a full GC lets the cycle
+// collector free it, and a parent kept busy by a driver rarely runs one: 200
+// closed pages held ~1 GB (#1129). Upstream Juggler minimizes on every tenth
+// context close; counting pages also covers a long-lived context that closes
+// its pages. A minimize takes ~150 ms, hence every tenth and never two at once.
+let closedPageCount = 0;
+let minimizingMemory = false;
+
+function minimizeMemoryEveryTenthPage() {
+  if (++closedPageCount % 10 !== 0 || minimizingMemory)
+    return;
+  minimizingMemory = true;
+  Cc["@mozilla.org/memory-reporter-manager;1"]
+    .getService(Ci.nsIMemoryReporterManager)
+    .minimizeMemoryUsage(() => minimizingMemory = false);
+}
+
 // Camoufox: credentials for a SOCKS5 proxy (RFC 1929). Playwright's server
 // refuses a socks5 proxy that has a username, so the launchers send the proxy
 // without one and hand the credentials to Juggler apart from it:
@@ -1336,6 +1353,7 @@ export class PageTarget {
         dump(e.message + '\n' + e.stack + '\n');
     }
     this._registry.emit(TargetRegistry.Events.TargetDestroyed, this);
+    minimizeMemoryEveryTenthPage();
   }
 }
 

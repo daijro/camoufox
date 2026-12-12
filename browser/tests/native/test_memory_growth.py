@@ -63,6 +63,12 @@ MAX_SLOPE = 2.5
 # Below this, the numbers are allocator noise and the ratio is meaningless.
 NOISE_FLOOR_MB = 12.0
 
+# Pages opened and closed for the parent's measurement, and the growth under
+# which its ratio is noise: up to nine closed windows await the next minimize,
+# a few MB each. A retained window per page passes this within ~40 pages.
+PAGE_CYCLES = 40
+PAGE_GROWTH_FLOOR_MB = 150.0
+
 
 async def _churn(binary, server, mechanism: str, n: int, psutil_mod) -> float:
     """Run one churn page and return the content process's growth, in MB."""
@@ -125,6 +131,49 @@ async def test_mechanism_does_not_leak_per_iteration(binary, psutil_mod, mechani
         f"{large:.1f} MB at n={BASE_N * FACTOR} ({slope:.1f}x for {FACTOR}x the work). "
         "Bounded overhead does not scale like that -- something is retained per "
         "iteration. This is the shape daijro/camoufox#762 reaches on a real page."
+    )
+
+
+@pytest.mark.parametrize("closing", ["contexts", "pages"])
+async def test_the_parent_frees_closed_pages(binary, psutil_mod, closing):
+    """daijro/camoufox#1129: a server driving context after context grew the
+    parent to 4.9 GB.
+
+    Every page has its own chrome window, kept after the page closes until a
+    full GC lets the cycle collector free it; a parent busy serving a driver
+    rarely runs one on its own. Retained windows cost a few MB each, so growth
+    tracks the number of pages closed, whether each in its own context or all
+    in one long-lived context; bounded growth does not.
+    """
+    from camoufox.async_api import AsyncCamoufox
+
+    async def cycle(browser, shared, n: int) -> None:
+        for _ in range(n):
+            context = shared or await browser.new_context()
+            page = await context.new_page()
+            await page.goto("about:blank")
+            await page.close()
+            if not shared:
+                await context.close()
+
+    async with AsyncCamoufox(
+        executable_path=str(binary), headless=True, i_know_what_im_doing=True
+    ) as browser:
+        shared = await browser.new_context() if closing == "pages" else None
+        parent = wait_for_process(psutil_mod, BROWSER, timeout=60)[0]
+        # The first pages pay one-off costs (caches, the first window's
+        # scripts), which belong to neither measurement.
+        await cycle(browser, shared, 10)
+        baseline = parent.memory_info().rss
+        await cycle(browser, shared, PAGE_CYCLES)
+        small = (parent.memory_info().rss - baseline) / (1024 * 1024)
+        await cycle(browser, shared, PAGE_CYCLES * (FACTOR - 1))
+        large = (parent.memory_info().rss - baseline) / (1024 * 1024)
+
+    assert large <= max(small * MAX_SLOPE, PAGE_GROWTH_FLOOR_MB), (
+        f"the parent grows with every closed page ({closing} closed): {small:.0f} MB "
+        f"after {PAGE_CYCLES} pages, {large:.0f} MB after {PAGE_CYCLES * FACTOR}. "
+        "Closed pages' chrome windows are being retained (#1129)."
     )
 
 
