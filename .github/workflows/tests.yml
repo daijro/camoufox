@@ -599,6 +599,25 @@ jobs:
           r.finish(results.PASS).save()
           "
 
+      # The bundled uBO's selfie, as a release ships it (fetch-ubo.py seed):
+      # without it every suite runs a uBO that holds a fresh profile's requests
+      # for 4-7 s at launch, which no user's does. One step for the built and
+      # the restored browser alike, after the build, so installing the driver
+      # cannot reach the compile.
+      - uses: ./.github/actions/driver
+        with:
+          extras: ""
+      - uses: ./.github/actions/fpgen-model
+      - name: Seed the bundled uBlock Origin
+        run: |
+          set -euo pipefail
+          rm -rf seeded && mkdir seeded
+          zstd -d -c camoufox-dist.tar.zst | tar -C seeded -xf -
+          bash browser/scripts/seed-ubo.sh seeded/bin
+          tar -C seeded -cf - bin | zstd -3 -T0 -o camoufox-dist.tar.zst.new
+          mv -f camoufox-dist.tar.zst.new camoufox-dist.tar.zst
+          rm -rf seeded
+
       - uses: actions/upload-artifact@v4
         with:
           name: camoufox-dist
@@ -765,10 +784,13 @@ jobs:
           done
           mkdir -p pack/bin
           cp -a "$install_dir/." pack/bin/
-          # Releases from before uBlock Origin was bundled have none; give such
-          # a build this run's, as the build path does. A release that bundles
-          # one is tested with its own.
-          [ -e pack/bin/addons/UBO/manifest.json ] || python3 browser/scripts/fetch-ubo.py stage pack/bin
+          # Releases from before uBlock Origin was bundled, or before its
+          # selfie was (fetch-ubo.py seed), get this run's, seeded, as the build
+          # path does. A release that bundles a seeded one is tested with its own.
+          if [ ! -e pack/bin/addons/UBO/camoufox-seed/index.json ]; then
+            python3 browser/scripts/fetch-ubo.py stage pack/bin
+            bash browser/scripts/seed-ubo.sh pack/bin
+          fi
           tar -C pack -cf - bin | zstd -3 -T0 -o camoufox-dist.tar.zst
           ls -lh camoufox-dist.tar.zst
 
