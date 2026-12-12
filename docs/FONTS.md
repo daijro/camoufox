@@ -83,10 +83,12 @@ fonts actually available. What differs is how they are gated:
   `font-hijacker.patch` adds only the files directly in `fonts/` (Firefox's
   `TwemojiMozilla.ttf`), as stock does, never the group subdirectories.
   `browser/tests/playwright/patches/bare-launch-host-fonts.py` checks it.
-- **On a macOS host, a file holding a hidden system face (a PostScript name
-  starting with `.`) is never activated.** WebRender loads those by name and gets
-  the host's copy, so the UI drew wrong glyphs (#918). Check it on a Mac with
-  `browser/scripts/check-macos-hidden-fonts.py`.
+- **On macOS, bare launches and macOS identities use the host's font list.**
+  Loading bundled fallback fonts on a bare launch can cause WebRender to draw
+  glyphs from a different font in the GPU process. When the bundle is active,
+  files holding a hidden system face (a PostScript name starting with `.`) are
+  skipped because WebRender resolves those names to the host's copy (#918).
+  Check font registration on a Mac with `browser/scripts/check-macos-hidden-fonts.py`.
 
 This replaced the 455 `<glob>` duplicate-face rejects the Windows fontconfig used
 to carry. They were redundant under grouping and also unsound: 114 bundled
