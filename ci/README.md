@@ -119,7 +119,7 @@ interface and needs no driver change.
 A change that needs both the browser and the driver is one pull request here
 and one in camoucore. Each names the other and is tested on the other's head:
 `ci/driver-ref` here names the camoucore branch, and camoucore's
-`python/camoufox/browser-ref` names this pull request (`pull/<number>`), which
+`python/camoucat/browser-ref` names this pull request (`pull/<number>`), which
 makes camoucore's CI run the `camoufox-dist` build this pull request's `build`
 job uploaded. That build is kept for three days; camoucore's CI uses it only
 from a branch of this repository or of a fork its
