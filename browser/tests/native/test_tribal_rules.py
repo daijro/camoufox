@@ -395,8 +395,10 @@ def _dependency_files():
     out = []
     for pattern in ("**/requirements*.txt", "**/pyproject.toml", "**/setup.cfg"):
         for path in REPO_ROOT.glob(pattern):
-            parts = set(path.parts)
-            if "node_modules" in parts or ".venv" in parts or "venv" in parts or ".claude" in parts:
+            parts = set(path.relative_to(REPO_ROOT).parts)
+            # .ci-work holds CI's own checkouts, such as the camoucore that
+            # ci/driver-ref names, whose metadata is camoucore's, not ours.
+            if parts & {"node_modules", ".venv", "venv", ".claude", ".ci-work"}:
                 continue
             # Skip the generated Firefox tree and any fetched upstream checkout.
             if any(p.startswith("camoufox-1") or p.startswith("playwright-python-") for p in path.parts):
