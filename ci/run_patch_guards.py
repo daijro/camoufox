@@ -50,6 +50,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "fingerprint-setter-seal",
         "ipv4-only-network",
         "locale-explicit-names",
+        "media-codec-decoding-info",
         "media-devices-coherence",
         "native-line-break",
         "navigation-preconnect-proxied",
