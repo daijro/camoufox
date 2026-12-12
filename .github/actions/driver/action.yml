@@ -123,7 +123,7 @@ runs:
         SRC: ${{ steps.ref.outputs.src }}
         WRAPPER: ${{ inputs.wrapper }}
       run: |
-        "$GITHUB_WORKSPACE/.ci-work/camoucore/scripts/install-driver.sh" camoufox "$VENV" "$NPM_DIR" "$EXTRAS"
+        "$GITHUB_WORKSPACE/.ci-work/camoucore/scripts/install-driver.sh" "$WRAPPER" "$VENV" "$NPM_DIR" "$EXTRAS"
         # --no-deps: the camoucore just installed stands in for the release
         # the wrapper pins.
         "$VENV/bin/python" -m pip install --no-deps "$SRC"
