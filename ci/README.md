@@ -40,7 +40,7 @@ in full.
 | `build-tester` | `ci.run_build_tester` | The raw binary against the anti-detect checks ([README](../browser/tests/build-tester/README.md)) |
 | `playwright` | `ci.run_playwright --shard i/6` | Upstream playwright-python's suite, plus [`browser/tests/playwright/camoufox/`](../browser/tests/playwright/camoufox/README.md) |
 | `native` | `ci.run_native --subset browser` | Leaks, context isolation, crash recovery ([below](#camoucats-own-suite)) |
-| `growth` | `ci.run_native --subset growth --shard i/7` | Memory growth, one test per runner |
+| `growth` | `ci.run_native --subset growth --shard i/2` | Memory growth, in two shards |
 | `carry-browser` | | A carried push to `main`: the pull request run's browser, cached for `main` when it was built |
 | `sundial` | `ci.run_sundial` | The stealth grade ([below](#stealth-grade)) |
 | `summary` | `ci.summarize` | Folds every result into one table and a pull request comment |
@@ -247,7 +247,7 @@ authority on what fails; a local run is a hypothesis.
 | Leaks | Launching and killing browsers leaves no file descriptors, sockets, child processes or X11 lock files, and the cost does not grow with launch count |
 | Contexts versus browsers | Two contexts in one browser get different fingerprints; two pages in one context get the same one |
 | Crashes | Killing the browser, the X server, a content process or the driver mid-run leaves nothing behind, and the next launch works (`test_crash_recovery.py`) |
-| Memory growth | One mechanism (iframes, canvas readback, WebGL contexts, workers, script compilation, font measurement) driven N and 4N times grows by a bounded amount (`test_memory_growth.py`, the `growth` job) |
+| Memory growth | One mechanism (iframes, canvas readback, WebGL contexts, workers, script compilation, font measurement) driven N and 4N times, under each identity OS, retains a bounded amount once collected (`test_memory_growth.py`, the `growth` job) |
 | Settled decisions | Every mechanically checkable rule in [`ci/tribal-rules.yml`](tribal-rules.yml) (`test_tribal_rules.py`) |
 | GPU display | `headless="virtual-gpu"` renders on the card `CAMOUFOX_GPU` names, the identity claims that card, and the Xorg server exits with the browser (`test_gpu_display.py`). No runner has a GPU, so the `gpu` subset is run by hand and is not part of `all` |
 
@@ -416,7 +416,7 @@ Releases cut before manifests existed (up to `v156.0.1-beta.32`) pair by the tag
 | `python3 -m ci.run_playwright --binary <bin>` | yes | The Playwright suite; `--shard 3/6` for one shard |
 | `python3 -m ci.run_native --subset rules` | | Settled decisions |
 | `python3 -m ci.run_native --subset browser --binary <bin>` | yes | Leaks, contexts, crashes |
-| `python3 -m ci.run_native --subset growth --binary <bin>` | yes | Memory growth; `--shard 3/7` for one test |
+| `python3 -m ci.run_native --subset growth --binary <bin>` | yes | Memory growth; `--shard 1/2` for half |
 | `CAMOUFOX_GPU=<pci> python3 -m ci.run_native --subset gpu --binary <bin>` | yes | `headless="virtual-gpu"` on a real GPU |
 | `python3 -m ci.run_sundial --binary <bin>` | yes | The stealth grade (needs the credential) |
 | `python3 -m ci.summarize --results-dir .ci-work/results` | | The summary table |

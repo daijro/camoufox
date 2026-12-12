@@ -42,11 +42,16 @@ is not evidence that #762 is fixed, and this file should not be cited as such.
 from __future__ import annotations
 
 import asyncio
+import sys
+from pathlib import Path
 
 import pytest
 
 from _chaos import BROWSER, WEB_CONTENT, wait_for_process
 from _churn import BODIES, ChurnServer
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "playwright" / "patches"))
+from helpers import Marionette, free_port, marionette_args, marionette_env  # noqa: E402
 
 pytestmark = pytest.mark.asyncio
 
@@ -64,12 +69,45 @@ MAX_SLOPE = 2.5
 NOISE_FLOOR_MB = 12.0
 
 
-async def _churn(binary, server, mechanism: str, n: int, psutil_mod) -> float:
-    """Run one churn page and return the content process's growth, in MB."""
+# After a forced collection, the content process has settled when its RSS moves less
+# than SETTLED_MB across SETTLED_SAMPLES one-second samples.
+SETTLED_MB = 2.0
+SETTLED_SAMPLES = 5
+SETTLE_DEADLINE_S = 60
+
+
+async def _retained_rss(content, marionette) -> int:
+    """The content process's RSS once its garbage is collected.
+
+    Iframe documents are freed by a cycle collection that comes 10-20 s after the
+    churn; measured before it, 600 iframes look like a 400 MB leak that settles
+    to 37 MB. `child-mmu-request` is about:memory's "Minimize memory usage" for
+    every content process. It reports no completion, so RSS is polled until it
+    stops moving.
+    """
+    marionette.js('Services.obs.notifyObservers(null, "child-mmu-request"); return 0;')
+    samples = []
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + SETTLE_DEADLINE_S
+    while loop.time() < deadline:
+        samples.append(content.memory_info().rss)
+        recent = samples[-SETTLED_SAMPLES:]
+        if len(recent) == SETTLED_SAMPLES and (max(recent) - min(recent)) / 2**20 < SETTLED_MB:
+            return recent[-1]
+        await asyncio.sleep(1)
+    pytest.fail(f"the content process's RSS did not settle within {SETTLE_DEADLINE_S} s of a "
+                f"forced collection: {[round(r / 2**20) for r in samples[-SETTLED_SAMPLES:]]} MB")
+
+
+async def _churn(binary, server, mechanism: str, n: int, os: str, psutil_mod) -> float:
+    """Run one churn page and return the content process's retained growth, in MB."""
     from camoucat.async_api import AsyncCamoucat
 
+    port = free_port()
     async with AsyncCamoucat(
-        executable_path=str(binary), headless=True, i_know_what_im_doing=True
+        executable_path=str(binary), headless=True, os=os, args=marionette_args(),
+        env=marionette_env(), firefox_user_prefs={"marionette.port": port},
+        i_know_what_im_doing=True,
     ) as browser:
         context = await browser.new_context()
         page = await context.new_page()
@@ -79,38 +117,39 @@ async def _churn(binary, server, mechanism: str, n: int, psutil_mod) -> float:
         baseline = content.memory_info().rss
 
         await page.goto(server.url(mechanism, n), wait_until="load", timeout=120_000)
-
-        # The page sets window.__done when the loop finishes.
-        deadline = asyncio.get_running_loop().time() + 180
-        while asyncio.get_running_loop().time() < deadline:
-            try:
-                if await page.evaluate("window.__done"):
-                    break
-            except BaseException:
-                break
-            await asyncio.sleep(0.5)
-
-        # Let the collector run before measuring, so this is retained memory
-        # rather than garbage that simply has not been swept yet.
-        await asyncio.sleep(3)
         try:
-            peak = content.memory_info().rss
+            await page.wait_for_selector("html[data-done]", state="attached", timeout=180_000)
+        except Exception:
+            pytest.fail(f"the {mechanism} churn did not finish {n} iterations within 180 s")
+
+        marionette = Marionette(port)
+        try:
+            retained = await _retained_rss(content, marionette)
         except psutil_mod.NoSuchProcess:
             pytest.fail(
                 f"the content process died churning {mechanism} at n={n}. That is #762's "
                 "symptom, reached without an ad in sight."
             )
+        finally:
+            marionette.close()
         await context.close()
 
-    return (peak - baseline) / (1024 * 1024)
+    return (retained - baseline) / (1024 * 1024)
 
 
+# Each identity OS, set rather than drawn: another OS's identity renders with that
+# OS's bundled fonts and its own spoofed values, and #1198's runaway needed a
+# macOS identity on a Linux host.
+IDENTITY_OSES = ("linux", "macos", "windows")
+
+
+@pytest.mark.parametrize("os", IDENTITY_OSES)
 @pytest.mark.parametrize("mechanism", sorted(BODIES))
-async def test_mechanism_does_not_leak_per_iteration(binary, psutil_mod, mechanism):
+async def test_mechanism_does_not_leak_per_iteration(binary, psutil_mod, mechanism, os):
     """Growth must not scale with how many times the mechanism ran."""
     with ChurnServer() as server:
-        small = await _churn(binary, server, mechanism, BASE_N, psutil_mod)
-        large = await _churn(binary, server, mechanism, BASE_N * FACTOR, psutil_mod)
+        small = await _churn(binary, server, mechanism, BASE_N, os, psutil_mod)
+        large = await _churn(binary, server, mechanism, BASE_N * FACTOR, os, psutil_mod)
 
     if max(small, large) < NOISE_FLOOR_MB:
         pytest.skip(
