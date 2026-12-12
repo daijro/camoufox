@@ -91,8 +91,12 @@ Every job that drives the browser installs the driver the same way, through
 
 The file holds one ref; lines starting with `#` are ignored. Set it on a branch
 that needs unreleased driver code, and empty it again once that driver is
-published and pinned. While it is set, `release.yml` publishes no wrapper (a
-prerelease skips the libraries, a stable tag fails).
+published and pinned ([A paired change](#a-paired-change)). While it is set,
+`release.yml` publishes no wrapper (a prerelease skips the libraries, a stable
+tag fails). A pull request names a camoucore branch; `main` names a full
+commit, because the branch is deleted when its pull request merges and `main`
+would then fail on a change it never made. The `resolve` job's
+`python3 -m ci.check_driver_ref --on-main` fails `main` on anything else.
 
 The generators that write driver data (`browser/scripts/gen-fonts-json.py`,
 `gen-font-groups.py`) write into a camoucore checkout: `--camoucore <dir>`,
@@ -105,18 +109,42 @@ lands through a camoucore pull request. The drift checks here
 browser declares ([`browser/INTERFACE`](../browser/INTERFACE), copied into each
 release's `manifest.json`) and launches only builds inside its own
 `MIN_INTERFACE`..`INTERFACE` range. A change to what the browser reads or
-accepts from a launcher therefore lands in this order:
+accepts from a launcher bumps `browser/INTERFACE` here and raises the driver's
+`INTERFACE` in camoucore, as a pair of pull requests. A change that neither
+side reads (a patch fix, a new spoofed value inside an existing key) keeps the
+interface and needs no driver change.
 
-1. Bump `browser/INTERFACE` here, with the browser change, in a pull request
-   whose `ci/driver-ref` names the camoucore branch that speaks the new
-   interface. CI tests the browser against that driver.
-2. Release the browser (`release.yml`). Published drivers keep launching the
-   builds they already accept.
-3. Merge and release the driver in camoucore, raising its `INTERFACE`.
-4. Empty `ci/driver-ref` here, so CI follows the published driver again.
+### A paired change
 
-A change that neither side reads (a patch fix, a new spoofed value inside an
-existing key) keeps the interface and needs no driver change.
+A change that needs both the browser and the driver is one pull request here
+and one in camoucore. Each names the other and is tested on the other's head:
+`ci/driver-ref` here names the camoucore branch, and camoucore's
+`python/camoufox/browser-ref` names this pull request (`pull/<number>`), which
+makes camoucore's CI run the `camoufox-dist` build this pull request's `build`
+job uploaded. That build is kept for three days; camoucore's CI uses it only
+from a branch of this repository or of a fork its
+[`.github/browser-fork-owners`](https://github.com/CamouBrowser/camoucore/blob/main/.github/browser-fork-owners)
+lists.
+
+They land in this order, written once in camoucore's
+[RELEASING.md](https://github.com/CamouBrowser/camoucore/blob/main/RELEASING.md#a-paired-change).
+From a camoucore checkout, `scripts/pair.py <this pull request> <the camoucore
+one>` checks the pair and prints the next step; it never merges or pushes
+here.
+
+1. Open both, each naming the other, and work until both are green on each
+   other's head.
+2. Write the camoucore pull request's head commit to `ci/driver-ref`, so `main`
+   never names a branch. The camoucore branch is not force-pushed after this.
+3. Merge the pull request here.
+4. Release the browser (`release.yml`): with `ci/driver-ref` set, the browser
+   alone. Published drivers keep launching the builds they already accept.
+5. In camoucore, delete `browser-ref`, so its pull request is tested on that
+   release, and merge it.
+6. Release camoucore.
+7. Here, in one pull request, empty `ci/driver-ref` and pin the wrapper to that
+   camoucore (`pyproject.toml` and `npm/package.json`). The next release
+   publishes the wrapper.
 
 ## Which browser, which suite
 
@@ -398,6 +426,7 @@ Releases cut before manifests existed (up to `v156.0.1-beta.32`) pair by the tag
 | `<venv>/bin/python ci/check_wrapper.py [--launcher camoucat] [--npm-dir DIR]` | | An installed wrapper is camoucore's launcher (run outside the checkout) |
 | `python3 -m ci.release alias --name camoucat --out <dir>` | | The wrapper under the `camoucat` name, as `release.yml` publishes it |
 | `python3 -m ci.check_no_driver` | | No launcher code in this repository, and no import of an unaliased `camoufox.<module>` |
+| `python3 -m ci.check_driver_ref --on-main` | | `ci/driver-ref` is empty or a full camoucore commit, as `main` requires |
 | `python3 browser/scripts/fetch-ubo.py resolve` | | The uBlock Origin release a cut would bundle |
 | `make -C browser stage-ubo` | | Bundle it into your build tree's `dist/bin`, as packaging does |
 | `python3 -m pytest ci/tests -q` | | The pipeline's own tests |

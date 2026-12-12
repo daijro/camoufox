@@ -1900,6 +1900,23 @@ def test_every_job_that_imports_the_driver_installs_it_one_way():
         assert any(s.get("uses") == "./.github/actions/driver" for s in jobs[name]["steps"]), name
 
 
+def test_main_is_held_to_a_commit_in_driver_ref_before_the_driver_is_installed():
+    """A camoucore branch is deleted when its pull request merges, and a main
+    that names it then fails in the driver's checkout step. The check is in
+    `resolve`, the one job a carried push still runs."""
+    import yaml
+
+    steps = yaml.safe_load((CI_ROOT.parent / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8"))[
+        "jobs"]["resolve"]["steps"]
+    check = next(i for i, s in enumerate(steps) if "ci.check_driver_ref" in (s.get("run") or ""))
+    install = next(i for i, s in enumerate(steps) if s.get("uses") == "./.github/actions/driver")
+    assert check < install
+    # main, and the tags a release pushes onto main's commits; never a pull request.
+    run = steps[check]["run"]
+    assert "github.ref == 'refs/heads/main'" in run and "startsWith(github.ref, 'refs/tags/')" in run
+    assert "'--on-main' || ''" in run
+
+
 def test_pull_requests_verify_the_fonts():
     """verify-fonts.py ran only in the release, so a pull request that broke it
     merged green and the next release failed before building."""
