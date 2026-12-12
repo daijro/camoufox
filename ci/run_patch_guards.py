@@ -77,6 +77,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "closed-page-released",
         "context-process-isolation",
         "debug-logging-off",
+        "download-options-legacy-interceptor",
         "driver-stack-frames",
         "fonts-ready-driver",
         "force-scope-access",
