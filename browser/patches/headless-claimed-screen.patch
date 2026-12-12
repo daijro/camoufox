@@ -1,0 +1,60 @@
+diff --git a/widget/headless/HeadlessScreenHelper.cpp b/widget/headless/HeadlessScreenHelper.cpp
+index 02bd76ba38..e7cb5a6326 100644
+--- a/widget/headless/HeadlessScreenHelper.cpp
++++ b/widget/headless/HeadlessScreenHelper.cpp
+@@ -4,7 +4,10 @@
+ 
+ #include "HeadlessScreenHelper.h"
+ 
++#include "MaskConfig.hpp"
+ #include "mozilla/RefPtr.h"
++#include "mozilla/StaticPrefs_layout.h"
++#include "nsCoord.h"
+ #include "mozilla/dom/DOMTypes.h"
+ #include "nsTArray.h"
+ #include "prenv.h"
+@@ -30,8 +33,31 @@ LayoutDeviceIntRect HeadlessScreenHelper::GetScreenRect() {
+ HeadlessScreenHelper::HeadlessScreenHelper() {
+   AutoTArray<RefPtr<Screen>, 1> screenList;
+   LayoutDeviceIntRect rect = GetScreenRect();
++  LayoutDeviceIntRect availRect = rect;
++  // Camoufox: the screen is the one the identity claims, not the fixed
++  // 1366x768 above. Firefox keeps popups (a date picker next to its input),
++  // window.open and fullscreen inside this screen, and the window itself is
++  // placed at the identity's window.screenX/screenY, so a window placed past
++  // 1366 had its date picker pushed off its input. Device pixels, as in
++  // virtual-display-claimed-screen.patch.
++  auto width = MaskConfig::GetUint32("screen.width");
++  auto height = MaskConfig::GetUint32("screen.height");
++  if (width && *width && height && *height) {
++    const double prefScale = StaticPrefs::layout_css_devPixelsPerPx();
++    const double scale = prefScale > 0.0 ? prefScale : 1.0;
++    rect = LayoutDeviceIntRect(0, 0, NSToIntRound(*width * scale),
++                               NSToIntRound(*height * scale));
++    auto avail = MaskConfig::GetRect("screen.availLeft", "screen.availTop",
++                                     "screen.availWidth", "screen.availHeight");
++    availRect = avail ? LayoutDeviceIntRect(NSToIntRound((*avail)[0] * scale),
++                                            NSToIntRound((*avail)[1] * scale),
++                                            NSToIntRound((*avail)[2] * scale),
++                                            NSToIntRound((*avail)[3] * scale))
++                            .Intersect(rect)
++                      : rect;
++  }
+   auto ret = MakeRefPtr<Screen>(
+-      rect, rect, 24, 24, 0, DesktopToLayoutDeviceScale(),
++      rect, availRect, 24, 24, 0, DesktopToLayoutDeviceScale(),
+       CSSToLayoutDeviceScale(), 96.0f, Screen::IsPseudoDisplay::No,
+       Screen::IsHDR::No, 80.0f, 1000.0f);
+   screenList.AppendElement(ret.forget());
+diff --git a/widget/headless/moz.build b/widget/headless/moz.build
+index 7af6ff99d2..05efdcc3a6 100644
+--- a/widget/headless/moz.build
++++ b/widget/headless/moz.build
+@@ -8,6 +8,7 @@ with Files("**"):
+ DIRS += ["tests"]
+ 
+ LOCAL_INCLUDES += [
++    "/camoucfg",
+     "/widget",
+     "/widget/headless",
+ ]
