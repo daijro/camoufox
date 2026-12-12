@@ -1145,13 +1145,9 @@ jobs:
       # First, so a suite this run repeats replaces the carried result.
       - name: The carried run's results
         if: needs.resolve.outputs.carried != ''
-        uses: actions/download-artifact@v4
-        with:
-          pattern: results-*
-          merge-multiple: true
-          path: .ci-work/results
-          run-id: ${{ needs.resolve.outputs.carried }}
-          github-token: ${{ github.token }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -m ci.carry --results "${{ needs.resolve.outputs.carried }}" --into .ci-work/results
       - uses: actions/download-artifact@v4
         with:
           pattern: results-*
