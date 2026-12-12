@@ -72,6 +72,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "worker-config-reads",
     ),
     "automation": (
+        "about-pages-load",
         "addons-install-once",
         "closed-page-released",
         "context-process-isolation",

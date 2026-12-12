@@ -8,7 +8,9 @@
 // NOTE: since these have to exist in both Worker and main threads, and we do
 // not know a way to load ES Modules in worker threads, we have to use the loadSubScript
 // utility instead.
-Services.scriptloader.loadSubScript('resource://gre/modules/juggler/SimpleChannel.js');
+// The parent process, where about:config loads, already has it from components/Juggler.js.
+if (typeof SimpleChannel === 'undefined')
+  Services.scriptloader.loadSubScript('resource://gre/modules/juggler/SimpleChannel.js');
 Services.scriptloader.loadSubScript('resource://gre/modules/juggler/content/Runtime.js');
 
 const {Helper} = ChromeUtils.importESModule('resource://gre/modules/juggler/Helper.js');
