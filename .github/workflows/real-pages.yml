@@ -54,10 +54,14 @@ jobs:
           test -n "$TAG" || { echo "::error::no browser prerelease found"; exit 1; }
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*-lin.x86_64.zip' --dir "$RUNNER_TEMP"
           unzip -q "$RUNNER_TEMP"/*-lin.x86_64.zip -d "$RUNNER_TEMP/browser"
+          # camoucat-bin, or camoufox-bin in a release from before the rename.
+          bins=("$RUNNER_TEMP"/browser/camou*-bin)
+          [ ${#bins[@]} -eq 1 ] && [ -x "${bins[0]}" ] || { echo "::error::expected one camou*-bin in $TAG, found: ${bins[*]}"; exit 1; }
+          echo "BINARY=${bins[0]}" >> "$GITHUB_ENV"
           echo "TAG=$TAG" >> "$GITHUB_ENV"
 
       - id: check
-        run: xvfb-run -a python3 -m ci.run_real_pages --binary "$RUNNER_TEMP/browser/camoufox-bin" --report report.md
+        run: xvfb-run -a python3 -m ci.run_real_pages --binary "$BINARY" --report report.md
 
       - name: Report a breach
         if: failure() && steps.check.outputs.breached == 'true'

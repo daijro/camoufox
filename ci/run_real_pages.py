@@ -18,7 +18,7 @@ labels that `regression` to hold the train.
 
 Linux only: it reads /proc/<pid>/maps.
 
-    python3 -m ci.run_real_pages --binary path/to/camoufox-bin
+    python3 -m ci.run_real_pages --binary path/to/camoucat-bin
 """
 
 from __future__ import annotations
@@ -100,11 +100,11 @@ def _sample(psutil, outcome: Outcome) -> None:
 
 def visit(binary: Path, page: Page, os: str) -> Outcome:
     import psutil
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     outcome = Outcome(page.name, os)
     try:
-        with Camoufox(executable_path=str(binary), headless=True, os=os, i_know_what_im_doing=True) as browser:
+        with Camoucat(executable_path=str(binary), headless=True, os=os, i_know_what_im_doing=True) as browser:
             tab = browser.new_page()
             tab.goto(page.url, wait_until="load", timeout=60_000)
             if page.action:
