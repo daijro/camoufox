@@ -21,6 +21,11 @@ if (Services.appinfo.processType === Services.appinfo.PROCESS_TYPE_DEFAULT) {
   }, 'juggler-navigation-started-renderer');
 }
 
+// Sandboxes that already carry the adoptedStyleSheets accessor installed by
+// _createIsolatedContext(). Only the cached master sandbox can be offered
+// twice; every other sandbox is created fresh per call.
+const adoptedStyleSheetsWaiverInstalled = new WeakSet();
+
 // Camoufox: Playwright's InitScript constructor wraps every body it is given:
 //
 //   (() => {
@@ -660,6 +665,49 @@ class Frame {
         writable: true,
         enumerable: false,
       });
+    }
+    // Camoufox: make `adoptedStyleSheets` iterable in this world (#101).
+    //
+    // The property is an ObservableArray: a proxy living in the page's
+    // compartment. Through an Xray wrapper it presents as a plain,
+    // non-iterable object, so Playwright's snapshotter -- an init script in
+    // the default world, whose `for (const sheet of
+    // documentOrShadowRoot.adoptedStyleSheets)` throws on every frame --
+    // produces no frame snapshots at all. FrozenArray attributes do not have
+    // this problem (Xray answers them with a caller-realm copy), but an
+    // ObservableArray must stay live, so it cannot be copied.
+    //
+    // Redefining the accessor on the sandbox-side Document and ShadowRoot
+    // prototypes lands on those Xray wrappers' expando objects: the sandbox's
+    // view of the property only, never the page's own prototypes, which page
+    // script reads exactly as stock. The getter hands back the Xray-waived
+    // array -- the live proxy itself, so reads and writes through it keep
+    // their meaning -- and the setter forwards to the stock one. Every other
+    // property in this world keeps its Xray view, expandos included.
+    if (!adoptedStyleSheetsWaiverInstalled.has(sandbox)) {
+      adoptedStyleSheetsWaiverInstalled.add(sandbox);
+      Cu.exportFunction(
+        target => Cu.waiveXrays(target).adoptedStyleSheets,
+        sandbox,
+        { defineAs: '__camoufoxWaivedAdoptedStyleSheets' },
+      );
+      Cu.evalInSandbox(`
+        (() => {
+          const waive = globalThis.__camoufoxWaivedAdoptedStyleSheets;
+          delete globalThis.__camoufoxWaivedAdoptedStyleSheets;
+          for (const prototype of [Document.prototype, ShadowRoot.prototype]) {
+            const stock = Object.getOwnPropertyDescriptor(prototype, 'adoptedStyleSheets');
+            if (!stock?.get)
+              continue;
+            Object.defineProperty(prototype, 'adoptedStyleSheets', {
+              get() { return waive(this); },
+              set(value) { stock.set?.call(this, value); },
+              configurable: stock.configurable,
+              enumerable: stock.enumerable,
+            });
+          }
+        })();
+      `, sandbox);
     }
     const world = this._runtime.createExecutionContext(this.domWindow(), sandbox, {
       frameId: this.id(),
