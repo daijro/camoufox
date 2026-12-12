@@ -146,10 +146,10 @@ index 0000000000..9b394237c2
 +
 +#endif  // mozilla_dom_FontListManager_h
 diff --git a/dom/base/moz.build b/dom/base/moz.build
-index f9f88078bd..1d3de7cd82 100644
+index ac1d2ddbf4..7ac2ff4458 100644
 --- a/dom/base/moz.build
 +++ b/dom/base/moz.build
-@@ -556,6 +556,13 @@ SOURCES += [
+@@ -558,6 +558,13 @@ SOURCES += [
      "nsPluginArray.cpp",
  ]
  
@@ -164,7 +164,7 @@ index f9f88078bd..1d3de7cd82 100644
  # CharacterDataBuffer.cpp
  if CONFIG["INTEL_ARCHITECTURE"]:
 diff --git a/dom/base/nsGlobalWindowInner.cpp b/dom/base/nsGlobalWindowInner.cpp
-index 8f00bd4abc..8ef1612ffc 100644
+index bb0c62cd48..df2c2063d0 100644
 --- a/dom/base/nsGlobalWindowInner.cpp
 +++ b/dom/base/nsGlobalWindowInner.cpp
 @@ -21,6 +21,7 @@
@@ -175,7 +175,7 @@ index 8f00bd4abc..8ef1612ffc 100644
  #include "Units.h"
  #include "VRManagerChild.h"
  #include "WindowDestroyedEvent.h"
-@@ -7787,6 +7788,14 @@ void nsGlobalWindowInner::UpdateSharedWorkerTimezoneOverride(
+@@ -7833,6 +7834,14 @@ void nsGlobalWindowInner::UpdateSharedWorkerTimezoneOverride(
    }
  }
  
@@ -191,10 +191,10 @@ index 8f00bd4abc..8ef1612ffc 100644
      bool aGranted) {
    // Invalidate cached StorageAllowed field so that calls to GetLocalStorage
 diff --git a/dom/base/nsGlobalWindowInner.h b/dom/base/nsGlobalWindowInner.h
-index 3ce6fd2234..53f6621968 100644
+index e804afe5ba..6e89ef20d8 100644
 --- a/dom/base/nsGlobalWindowInner.h
 +++ b/dom/base/nsGlobalWindowInner.h
-@@ -692,6 +692,9 @@ class nsGlobalWindowInner final : public mozilla::dom::EventTarget,
+@@ -700,6 +700,9 @@ class nsGlobalWindowInner final : public mozilla::dom::EventTarget,
  
    void UpdateSharedWorkerTimezoneOverride(const nsAString& aTimezoneOverride);
  
@@ -205,7 +205,7 @@ index 3ce6fd2234..53f6621968 100644
    void Alert(nsIPrincipal& aSubjectPrincipal, mozilla::ErrorResult& aError);
    void Alert(const nsAString& aMessage, nsIPrincipal& aSubjectPrincipal,
 diff --git a/dom/webidl/Window.webidl b/dom/webidl/Window.webidl
-index a736c1d37a..9eb18c86ec 100644
+index 6d4116755b..3a44627ba4 100644
 --- a/dom/webidl/Window.webidl
 +++ b/dom/webidl/Window.webidl
 @@ -941,6 +941,12 @@ partial interface Window {
@@ -251,10 +251,10 @@ index 164c33448d..c2181d76c7 100644
    FontVisibility visibilityLevel =
        aFontVisibilityProvider ? aFontVisibilityProvider->GetFontVisibility()
 diff --git a/gfx/thebes/gfxTextRun.cpp b/gfx/thebes/gfxTextRun.cpp
-index 77699420a4..41e4bb973f 100644
+index 20a08075b9..ed4b968e52 100644
 --- a/gfx/thebes/gfxTextRun.cpp
 +++ b/gfx/thebes/gfxTextRun.cpp
-@@ -33,6 +33,7 @@
+@@ -34,6 +34,7 @@
  #include "nsStyleConsts.h"
  #include "nsStyleUtil.h"
  #include "nsUnicodeProperties.h"
@@ -262,7 +262,7 @@ index 77699420a4..41e4bb973f 100644
  #include "mozilla/dom/Document.h"
  #include "mozilla/dom/RoverfoxStorageManager.h"
  #include "mozilla/dom/WorkerPrivate.h"
-@@ -1933,6 +1934,8 @@ class DeferredClearResolvedFonts final : public nsIRunnable {
+@@ -1937,6 +1938,8 @@ class DeferredClearResolvedFonts final : public nsIRunnable {
  NS_IMPL_ISUPPORTS(DeferredClearResolvedFonts, nsIRunnable)
  
  void gfxFontGroup::EnsureFontList() {
@@ -271,8 +271,65 @@ index 77699420a4..41e4bb973f 100644
    // Ensure resolved font instances are valid; discard them if necessary.
    auto* pfl = gfxPlatformFontList::PlatformFontList();
    if (mFontListGeneration != pfl->GetGeneration()) {
+diff --git a/gfx/thebes/gfxUserFontSet.cpp b/gfx/thebes/gfxUserFontSet.cpp
+index ef04e92585..fa9e085c56 100644
+--- a/gfx/thebes/gfxUserFontSet.cpp
++++ b/gfx/thebes/gfxUserFontSet.cpp
+@@ -4,6 +4,7 @@
+ 
+ #include "gfxUserFontSet.h"
+ 
++#include "FontVisibilityProvider.h"
+ #include "gfxOTSUtils.h"
+ #include "gfxPlatform.h"
+ #include "gfxPlatformFontList.h"
+@@ -16,6 +17,7 @@
+ #include "mozilla/ServoStyleSet.h"
+ #include "mozilla/StaticPrefs_gfx.h"
+ #include "mozilla/dom/FontFaceSetImpl.h"
++#include "mozilla/dom/FontListManager.h"
+ #include "mozilla/dom/WorkerCommon.h"
+ #include "mozilla/gfx/2D.h"
+ #include "mozilla/glean/GfxMetrics.h"
+@@ -491,6 +493,36 @@ void gfxUserFontEntry::DoLoadNextSrc(bool aIsContinue) {
+             fe = nullptr;
+           }
+         }
++        // Camoufox per-context: the same resolved-family check against the
++        // context's font list that FindAndAddFamiliesLocked applies to
++        // measureText. The global check above passes every family when no
++        // CAMOU_CONFIG allowlist is set -- the per-context case -- so a
++        // local() face loaded from the host's real families while
++        // measureText hid them (daijro/camoufox#759). The thread-local
++        // context is the one FontFaceSet::Load/Check and
++        // gfxFontGroup::EnsureFontList set; a direct FontFace load sets
++        // neither, so fall back to this font set's document. Chrome is
++        // exempt, as in MaskedFontListAppliesTo: its UI fonts are the
++        // host's.
++        if (fe) {
++          FontVisibilityProvider* provider =
++              fontSet->GetFontVisibilityProvider();
++          const bool chrome = provider && provider->IsChrome();
++          uint32_t ctx = mozilla::dom::FontListManager::GetCurrentContext();
++          if (!chrome && ctx == 0 && provider && NS_IsMainThread()) {
++            ctx = mozilla::dom::RoverfoxStorageManager::UserContextId(
++                provider->GetDocument());
++          }
++          if (!chrome && ctx != 0 &&
++              mozilla::dom::FontListManager::HasFontList(ctx)) {
++            nsAutoCString familyKey(fe->FamilyName());
++            ToLowerCase(familyKey);
++            if (!mozilla::dom::FontListManager::IsFontAllowed(ctx,
++                                                              familyKey)) {
++              fe = nullptr;
++            }
++          }
++        }
+         // Note that we've attempted a local lookup, even if it failed,
+         // as this means we are dependent on any updates to the font list.
+         mSeenLocalSource = true;
 diff --git a/layout/style/FontFaceSet.cpp b/layout/style/FontFaceSet.cpp
-index 638454ab5e..d79060dd93 100644
+index a25930c9f1..aa8b0d72a0 100644
 --- a/layout/style/FontFaceSet.cpp
 +++ b/layout/style/FontFaceSet.cpp
 @@ -26,6 +26,9 @@

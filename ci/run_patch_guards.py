@@ -41,6 +41,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "audio-matches-stock",
         "baseline-protections",
         "context-app-version",
+        "context-font-local-routes",
         "context-http-user-agent",
         "context-lists-across-processes",
         "context-os-system-font",
