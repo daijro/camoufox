@@ -14,18 +14,25 @@ description: >-
   its dependencies, so a browser change that needs an unreleased camoucore
   can be tested before either ships. ci/check_wrapper.py then checks the
   install against camoucore's wrapper contract. See ci/README.md, "The driver".
+  With `wrapper: camoucat` the wrapper is the same one under the name
+  release.yml also publishes it as (`python3 -m ci.release alias`), which
+  needs ci/requirements.txt installed first.
 
   The Python driver goes into a virtualenv made with --system-site-packages
   (anything the job installed before stays importable), and the venv's bin/ is
   put first on PATH, so `python3` and `pip` in later steps are that venv's.
 
 inputs:
+  wrapper:
+    description: The wrapper to install, camoufox or an alias in ci/release.py's ALIASES
+    required: false
+    default: camoufox
   extras:
     description: Python extras to install, comma separated (empty for none)
     required: false
     default: geoip
   venv:
-    description: Where the Python driver's virtualenv goes (default <runner temp>/camoufox-driver)
+    description: Where the Python driver's virtualenv goes (default <runner temp>/<wrapper>-driver)
     required: false
     default: ""
   npm-dir:
@@ -45,14 +52,21 @@ runs:
       shell: bash
       env:
         VENV: ${{ inputs.venv }}
+        WRAPPER: ${{ inputs.wrapper }}
       run: |
+        src="$GITHUB_WORKSPACE"
+        if [ "$WRAPPER" != camoufox ]; then
+          src="$RUNNER_TEMP/$WRAPPER-wrapper"
+          (cd "$GITHUB_WORKSPACE" && python3 -m ci.release alias --name "$WRAPPER" --out "$src")
+        fi
         ref=""
         if [ -f "$GITHUB_WORKSPACE/ci/driver-ref" ]; then
           ref=$(grep -v '^[[:space:]]*#' "$GITHUB_WORKSPACE/ci/driver-ref" | tr -d '[:space:]' || true)
         fi
         {
           echo "ref=$ref"
-          echo "venv=${VENV:-$RUNNER_TEMP/camoufox-driver}"
+          echo "venv=${VENV:-$RUNNER_TEMP/$WRAPPER-driver}"
+          echo "src=$src"
           echo "source=${ref:-pinned}"
         } >> "$GITHUB_OUTPUT"
         if [ -n "$ref" ]; then
@@ -77,15 +91,17 @@ runs:
         VENV: ${{ steps.ref.outputs.venv }}
         EXTRAS: ${{ inputs.extras }}
         NPM_DIR: ${{ inputs.npm-dir }}
+        SRC: ${{ steps.ref.outputs.src }}
+        WRAPPER: ${{ inputs.wrapper }}
       run: |
-        spec="$GITHUB_WORKSPACE"
-        if [ -n "$EXTRAS" ]; then spec="${GITHUB_WORKSPACE}[${EXTRAS}]"; fi
+        spec="$SRC"
+        if [ -n "$EXTRAS" ]; then spec="${SRC}[${EXTRAS}]"; fi
         "$VENV/bin/python" -m pip install --upgrade "$spec"
         if [ -n "$NPM_DIR" ]; then
           mkdir -p "$NPM_DIR"
           pack=$(mktemp -d)
-          (cd "$GITHUB_WORKSPACE/npm" && npm pack --ignore-scripts --pack-destination "$pack" >/dev/null)
-          npm i --prefix "$NPM_DIR" --no-audit --no-fund "$pack"/camoufox-*.tgz
+          (cd "$SRC/npm" && npm pack --ignore-scripts --pack-destination "$pack" >/dev/null)
+          npm i --prefix "$NPM_DIR" --no-audit --no-fund "$pack"/"$WRAPPER"-*.tgz
         fi
 
     # Override: camoucore from the ref in ci/driver-ref, the wrapper on top.
@@ -104,17 +120,19 @@ runs:
         VENV: ${{ steps.ref.outputs.venv }}
         NPM_DIR: ${{ inputs.npm-dir }}
         EXTRAS: ${{ inputs.extras }}
+        SRC: ${{ steps.ref.outputs.src }}
+        WRAPPER: ${{ inputs.wrapper }}
       run: |
-        "$GITHUB_WORKSPACE/.ci-work/camoucore/scripts/install-driver.sh" camoufox "$VENV" "$NPM_DIR" "$EXTRAS"
+        "$GITHUB_WORKSPACE/.ci-work/camoucore/scripts/install-driver.sh" "$WRAPPER" "$VENV" "$NPM_DIR" "$EXTRAS"
         # --no-deps: the camoucore just installed stands in for the release
         # the wrapper pins.
-        "$VENV/bin/python" -m pip install --no-deps "$GITHUB_WORKSPACE"
+        "$VENV/bin/python" -m pip install --no-deps "$SRC"
         if [ -n "$NPM_DIR" ]; then
           pack=$(mktemp -d)
-          (cd "$GITHUB_WORKSPACE/npm" && npm pack --ignore-scripts --pack-destination "$pack" >/dev/null)
+          (cd "$SRC/npm" && npm pack --ignore-scripts --pack-destination "$pack" >/dev/null)
           # camoucore is already in NPM_DIR at the ref's version, which
           # satisfies the wrapper's pin while the two agree.
-          npm i --prefix "$NPM_DIR" --no-audit --no-fund "$pack"/camoufox-*.tgz
+          npm i --prefix "$NPM_DIR" --no-audit --no-fund "$pack"/"$WRAPPER"-*.tgz
         fi
 
     - name: Check the wrapper against camoucore's contract
@@ -123,8 +141,9 @@ runs:
         VENV: ${{ steps.ref.outputs.venv }}
         NPM_DIR: ${{ inputs.npm-dir }}
         REF: ${{ steps.ref.outputs.ref }}
+        WRAPPER: ${{ inputs.wrapper }}
       run: |
-        args=()
+        args=(--launcher "$WRAPPER")
         if [ -z "$REF" ]; then args+=(--exact-camoucore); fi
         if [ -n "$NPM_DIR" ]; then args+=(--npm-dir "$NPM_DIR"); fi
         # Out of the checkout, whose camoufox/ would shadow the installed one.

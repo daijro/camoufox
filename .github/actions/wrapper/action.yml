@@ -1,0 +1,148 @@
+name: Build a release wrapper
+description: >-
+  Build and check one release wrapper for release.yml: `camoufox` (the
+  checkout's pyproject.toml, camoufox/, camoufox_pin/ and npm/), or an alias
+  of it such as `camoucat` (written from the stamped checkout by
+  `ci.release alias`). The checkout is stamped with the release's versions and
+  browser pin, the Python and npm packages are built and installed into fresh
+  environments, ci/check_wrapper.py checks both against camoucore's wrapper
+  contract, `ci.release lib-diff` says which registries the release changes,
+  and the packages are uploaded as `<name>-python-dist` and `<name>-npm-dist`
+  for the publish jobs, which upload exactly those files.
+
+inputs:
+  name:
+    description: The package, camoufox or an alias in ci/release.py's ALIASES
+    required: true
+  browser-tag:
+    required: true
+  py-version:
+    required: true
+  npm-version:
+    required: true
+  channel:
+    description: prerelease or stable
+    required: true
+
+outputs:
+  publish_pypi:
+    value: ${{ steps.diff.outputs.publish_pypi }}
+  publish_npm:
+    value: ${{ steps.diff.outputs.publish_npm }}
+
+runs:
+  using: composite
+  steps:
+    # No checkout or Python here: the caller checks out the release's commit
+    # and sets up Python, as every local composite action expects.
+    - name: Install tools
+      shell: bash
+      run: |
+        python3 -m venv .venv
+        .venv/bin/pip install build twine -r ci/requirements.txt
+        echo "driver=$(.venv/bin/python -m ci.release driver)" >> "$GITHUB_ENV"
+
+    - name: Stamp the version and the paired browser
+      shell: bash
+      env:
+        NAME: ${{ inputs.name }}
+        BROWSER_TAG: ${{ inputs.browser-tag }}
+        PY_VERSION: ${{ inputs.py-version }}
+        NPM_VERSION: ${{ inputs.npm-version }}
+      run: |
+        .venv/bin/python -m ci.release stamp \
+          --browser-tag "$BROWSER_TAG" --py-version "$PY_VERSION" --npm-version "$NPM_VERSION"
+        cat camoufox_pin/browser-pin.json
+        cmp camoufox_pin/browser-pin.json npm/camoufox_pin/browser-pin.json
+        if [ "$NAME" = camoufox ]; then
+          src="$GITHUB_WORKSPACE"
+        else
+          src="$RUNNER_TEMP/$NAME-wrapper"
+          .venv/bin/python -m ci.release alias --name "$NAME" --out "$src"
+        fi
+        echo "WRAPPER_SRC=$src" >> "$GITHUB_ENV"
+
+    - name: Build the Python package
+      shell: bash
+      env:
+        NAME: ${{ inputs.name }}
+      run: |
+        .venv/bin/python -m build --outdir "$NAME-python-dist" "$WRAPPER_SRC"
+        .venv/bin/twine check "$NAME-python-dist"/*
+
+    - name: The wheel carries its browser pin and is camoucore's launcher
+      shell: bash
+      env:
+        NAME: ${{ inputs.name }}
+        BROWSER_TAG: ${{ inputs.browser-tag }}
+      run: |
+        .venv/bin/python - <<'EOF'
+        import glob, json, os, zipfile
+        name, tag = os.environ["NAME"], os.environ["BROWSER_TAG"]
+        wheel = glob.glob(f"{name}-python-dist/*.whl")[0]
+        z = zipfile.ZipFile(wheel)
+        pin = json.loads(z.read(f"{name}_pin/browser-pin.json"))
+        assert pin["tag"] == tag, pin
+        # The wrapper's licence (MIT), not the browser sources' (MPL-2.0).
+        assert [n for n in z.namelist() if "/licenses/" in n] == [
+            n for n in z.namelist() if n.endswith(f".dist-info/licenses/{name}/LICENSE")], z.namelist()
+        print(f"{wheel} pins {pin['tag']}")
+        EOF
+        python3 -m venv "$RUNNER_TEMP/smoke"
+        "$RUNNER_TEMP/smoke/bin/pip" install "$NAME-python-dist"/*.whl
+        test "$("$RUNNER_TEMP/smoke/bin/python" -c 'import importlib.metadata as m; print(m.version("camoucore"))')" \
+          = "$(echo "$driver" | sed 's/-beta\./b/')"
+        # Out of the checkout, whose camoufox/ would shadow the installed one.
+        (cd "$RUNNER_TEMP" && "$RUNNER_TEMP/smoke/bin/python" "$GITHUB_WORKSPACE/ci/check_wrapper.py" \
+          --launcher "$NAME" --exact-camoucore --pin-tag "$BROWSER_TAG")
+
+    - name: Set up Node
+      uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      with:
+        node-version: "24"
+
+    - name: Build the npm package
+      shell: bash
+      env:
+        NAME: ${{ inputs.name }}
+        BROWSER_TAG: ${{ inputs.browser-tag }}
+      run: |
+        tag=$(node -p "require(process.env.WRAPPER_SRC + '/npm/' + process.env.NAME + '_pin/browser-pin.json').tag")
+        test "$tag" = "$BROWSER_TAG" || {
+          echo "::error::${NAME}_pin pins '$tag', expected $BROWSER_TAG"; exit 1; }
+        mkdir "$NAME-npm-dist"
+        # Packed from npm/, so the tarball's LICENSE is npm/LICENSE (MIT):
+        # npm adds a package root's LICENSE whatever `files` says.
+        (cd "$WRAPPER_SRC/npm" && npm pack --ignore-scripts --pack-destination "$GITHUB_WORKSPACE/$NAME-npm-dist")
+        tar -xOzf "$NAME-npm-dist"/*.tgz package/LICENSE | grep -q "^MIT License"
+        # The wrapper resolves its camoucore, exports camoucore/<name>, runs
+        # the CLI and the MCP server, and its pin wins.
+        mkdir "$RUNNER_TEMP/npm-smoke"
+        npm i --prefix "$RUNNER_TEMP/npm-smoke" "$PWD/$NAME-npm-dist"/*.tgz
+        (cd "$RUNNER_TEMP" && "$RUNNER_TEMP/smoke/bin/python" "$GITHUB_WORKSPACE/ci/check_wrapper.py" \
+          --launcher "$NAME" --no-python --exact-camoucore --npm-dir "$RUNNER_TEMP/npm-smoke" \
+          --pin-tag "$BROWSER_TAG")
+
+    - id: diff
+      name: Which registries this release changes anything on
+      # A package identical to the newest one on its registry is not
+      # published again under a new number.
+      shell: bash
+      env:
+        NAME: ${{ inputs.name }}
+        CHANNEL: ${{ inputs.channel }}
+        PY_VERSION: ${{ inputs.py-version }}
+        NPM_VERSION: ${{ inputs.npm-version }}
+      run: |
+        .venv/bin/python -m ci.release lib-diff --package "$NAME" --channel "$CHANNEL" \
+          --wheel "$NAME-python-dist"/*.whl --tarball "$NAME-npm-dist"/*.tgz \
+          --py-version "$PY_VERSION" --npm-version "$NPM_VERSION"
+
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: ${{ inputs.name }}-python-dist
+        path: ${{ inputs.name }}-python-dist/
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: ${{ inputs.name }}-npm-dist
+        path: ${{ inputs.name }}-npm-dist/
