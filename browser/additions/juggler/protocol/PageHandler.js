@@ -38,6 +38,52 @@ function hashConsoleMessage(params) {
   return params.location.lineNumber + ':' + params.location.columnNumber + ':' + params.location.url;
 }
 
+// Camoufox: Playwright implements route_web_socket() by replacing
+// window.WebSocket from an init script and exposing a '__pwWebSocketBinding'
+// in the default world (#775). Under world isolation that world is a sandbox
+// the page cannot see, so the mock lands where page script never looks and
+// sockets opened by the page are silently never intercepted. Reject the
+// installation instead: a loud protocol error beats an API that reports
+// success and drops every frame. Intercepting below the DOM object remains
+// future work; this is only the interim failure. The markers are specific to
+// WebSocket routing -- other Playwright-internal bindings (__pwWebAuthnBinding,
+// __pw_fn_* evaluate callbacks, the recorder's) keep working under isolation.
+const kWebSocketRouteBinding = '__pwWebSocketBinding';
+const kWebSocketRouteDispatch = '__pwWebSocketDispatch';
+
+function rejectWebSocketRoute() {
+  let isolationDisabled = false;
+  try {
+    isolationDisabled = ChromeUtils.camouGetBool('disableWorldIsolation', false);
+  } catch (e) {
+    // No readable launch config: the shipped default is isolation on.
+  }
+  if (isolationDisabled)
+    return;
+  throw new Error("route_web_socket() is not supported under world isolation: " +
+    "Playwright installs its WebSocket mock and '__pwWebSocketBinding' in the isolated world, " +
+    'so WebSockets opened by page script would never be intercepted and routing would silently ' +
+    "do nothing (#775). Disable world isolation (launch config 'disableWorldIsolation': true) " +
+    'to use route_web_socket(), or remove the route.');
+}
+
+// Direct addBinding calls (older clients, raw Juggler clients) carry the
+// binding name as a parameter.
+export function rejectWebSocketRouteBinding(name) {
+  if (name === kWebSocketRouteBinding)
+    rejectWebSocketRoute();
+}
+
+// Current clients register each binding from an init script body
+// (`...addBinding("__pwWebSocketBinding", ...)`, via the bindings controller)
+// and install the WebSocket mock the same way, so the markers arrive inside
+// setInitScripts script sources rather than as a binding name.
+export function rejectWebSocketRouteInitScripts(scripts) {
+  if ((scripts || []).some(({script}) => script &&
+      (script.includes(kWebSocketRouteBinding) || script.includes(kWebSocketRouteDispatch))))
+    rejectWebSocketRoute();
+}
+
 class WorkerHandler {
   constructor(session, contentChannel, workerId) {
     this._session = session;
@@ -364,6 +410,7 @@ export class PageHandler {
   }
 
   async ['Page.addBinding']({ worldName, name, script }) {
+    rejectWebSocketRouteBinding(name);
     return await this._pageTarget.addBinding(worldName, name, script);
   }
 
@@ -575,6 +622,7 @@ export class PageHandler {
   }
 
   async ['Page.setInitScripts']({ scripts }) {
+    rejectWebSocketRouteInitScripts(scripts);
     return await this._pageTarget.setInitScripts(scripts);
   }
 
