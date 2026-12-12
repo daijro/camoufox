@@ -13,13 +13,15 @@ Run against a specific build:
 (without the env var it uses the camoufox-managed browser download.)
 
 What PASS means, for each page, each on a new page of one browser:
-    * goto() returns, with the page at that URL;
+    * goto() returns, with the page at that URL (whatever fragment the page
+      then gives itself: about:debugging routes to #/setup once it has loaded);
     * an evaluation in the page reads its document;
     * a web page opened afterwards in the same tab loads and evaluates.
 """
 
 import asyncio
 import sys
+from urllib.parse import urldefrag
 
 from camoufox.async_api import AsyncCamoufox
 from helpers import launch_kwargs
@@ -42,7 +44,7 @@ async def main() -> int:
                 await page.goto(url, timeout=TIMEOUT_MS)
                 href = await asyncio.wait_for(page.evaluate("document.documentURI"), TIMEOUT_MS / 1000)
                 print(f"{url}: loaded, document is {href!r}")
-                if page.url != url or href != url:
+                if urldefrag(page.url).url != url or urldefrag(href).url != url:
                     passed = False
                     print(f"  FAIL: expected {url!r}, page.url is {page.url!r}")
                 await page.goto(WEB_URL, timeout=TIMEOUT_MS)
