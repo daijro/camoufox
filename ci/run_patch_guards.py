@@ -204,7 +204,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 1
 
     env = {
-        # The guards drive the browser through the installed camoufox driver,
+        # The guards drive the browser through the installed camoucat driver,
         # which resolves the binary from this variable rather than a packaged install.
         "CAMOUFOX_EXECUTABLE_PATH": str(binary),
     }
