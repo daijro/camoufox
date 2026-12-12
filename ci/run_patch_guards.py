@@ -17,8 +17,8 @@ Every guard belongs to exactly one group (ci/tests checks this), so a new one
 cannot be left out of CI.
 
 Run:
-    python3 -m ci.run_patch_guards --binary /path/to/camoufox-bin
-    python3 -m ci.run_patch_guards --binary /path/to/camoufox-bin --group automation
+    python3 -m ci.run_patch_guards --binary /path/to/camoucat-bin
+    python3 -m ci.run_patch_guards --binary /path/to/camoucat-bin --group automation
 """
 
 from __future__ import annotations
@@ -72,6 +72,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "worker-config-reads",
     ),
     "automation": (
+        "about-pages-load",
         "addons-install-once",
         "closed-page-released",
         "context-process-isolation",
@@ -91,6 +92,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "noop-mousemove-deadlock",
         "occluded-window-active",
         "pointer-lock-offscreen",
+        "screencast-follows-scroll",
         "screenshot-canvas-release",
         "socks5-proxy-auth",
         "tab-switch-budget",
@@ -123,6 +125,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "getter-cost-parity",
         "gfx-probes-packaged",
         "headless-software-webgl",
+        "home-directory-hidden",
         "juggler-initial-blank-context",
         "juggler-input-gate",
         "nimbus-without-normandy",
@@ -201,7 +204,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 1
 
     env = {
-        # The guards drive the browser through the installed camoufox driver,
+        # The guards drive the browser through the installed camoucat driver,
         # which resolves the binary from this variable rather than a packaged install.
         "CAMOUFOX_EXECUTABLE_PATH": str(binary),
     }

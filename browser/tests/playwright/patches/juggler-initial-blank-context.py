@@ -52,13 +52,13 @@ class _Page(http.server.BaseHTTPRequestHandler):
 
 
 def main() -> int:
-    from camoufox.sync_api import Camoufox, NewContext
+    from camoucat.sync_api import Camoucat, NewContext
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Page)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_address[1]}/"
     failures = []
-    with Camoufox(**launch_kwargs(os="windows", canvas_noise=True, i_know_what_im_doing=True)) as browser:
+    with Camoucat(**launch_kwargs(os="windows", canvas_noise=True, i_know_what_im_doing=True)) as browser:
         for kwargs in CONTEXTS:
             name = kwargs["timezone_id"]
             context = NewContext(browser, **kwargs)

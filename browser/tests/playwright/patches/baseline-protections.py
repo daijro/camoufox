@@ -23,7 +23,7 @@ whose GPU is not the host's.
 
 Run from any venv that has playwright:
     python browser/tests/playwright/patches/baseline-protections.py
-    python browser/tests/playwright/patches/baseline-protections.py --binary /path/to/camoufox-bin
+    python browser/tests/playwright/patches/baseline-protections.py --binary /path/to/camoucat-bin
 
 Which binary is tested, in order of precedence:
     --binary <path> | $CAMOUFOX_EXECUTABLE_PATH | $CAMOUFOX_BINARY | the in-tree build
@@ -39,8 +39,8 @@ from typing import Any, Dict, List
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import resolve_binary  # noqa: E402
 
-from camoufox.host_rendering import add_canvas_placeholder, set_webgpu  # noqa: E402
-from camoufox.utils import get_pref_env_vars  # noqa: E402
+from camoucat.host_rendering import add_canvas_placeholder, set_webgpu  # noqa: E402
+from camoucat.utils import get_pref_env_vars  # noqa: E402
 
 SCREEN = {"screen.width": 1920, "screen.height": 1080}
 # A configured available rect that no platform's baseline protection reports.

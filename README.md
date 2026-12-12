@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="browser/assets/CamoufoxLogo.svg" alt="Camoufox" width="160">
+  <img src="browser/assets/CamoucatLogo.svg" alt="Camoucat" width="160">
 </p>
 
-<h1 align="center">Camoufox</h1>
+<h1 align="center">Camoucat</h1>
 
-<h4 align="center">Camoufox is an open source anti-detect browser built for webscraping & AI agents. 🦊</h4>
+<h4 align="center">Camoucat (formerly Camoufox) is an open source anti-detect browser built for webscraping & AI agents. 🐈</h4>
 
 <div align="center">
   <a href="https://trendshift.io/repositories/12224" target="_blank">
@@ -44,7 +44,7 @@
       • IP filtering: all proxies have fraud score <97%<br>
       • No KYC required<br>
       • Unique free tools: Proxy Bandwidth Checker, Meta Tag Checker, IP Lookup and others!<br>
-      <strong>Special codes for Camoufox users:</strong><br>
+      <strong>Special codes for Camoucat users:</strong><br>
       • <code>CAMOUFOX35</code> - 35% off to Mobile and Residential Proxies<br>
       • <code>CAMOUFOX40</code> - 40% off to ISP (Static) Proxies<br>
       • <code>CAMOUFOX2X</code> - 2X traffic for Black Friday<br>
@@ -58,8 +58,8 @@
       </a>
     </td>
     <td valign="middle">
-      <strong>Need proxies for Camoufox?</strong><br>
-      Use <strong><a href="https://node-proxy.com/?c=6P8Z23">Node Proxy</a></strong> — a provider of <strong>datacenter, residential and mobile proxies</strong> offering high speed, security and near-100% uptime. <strong>Fully tested and supported in Camoufox.</strong><br>
+      <strong>Need proxies for Camoucat?</strong><br>
+      Use <strong><a href="https://node-proxy.com/?c=6P8Z23">Node Proxy</a></strong> — a provider of <strong>datacenter, residential and mobile proxies</strong> offering high speed, security and near-100% uptime. <strong>Fully tested and supported in Camoucat.</strong><br>
       <strong>What sets them apart from other providers</strong><br>
       • 90+ IP score<br>
       • HTTP + SOCKS5 — multiprotocol support<br>
@@ -67,7 +67,7 @@
       • Full B2B support<br>
       • Ethically sourced IP addresses<br>
       • Special terms for Enterprise clients<br>
-     <strong>Want to support Camoufox?</strong><br>
+     <strong>Want to support Camoucat?</strong><br>
      Just use my promo code <strong><code>CAMOUFOX</code></strong> — it gets you a <strong>30% discount</strong> and supports the developer at the same time.<br>
      <strong><a href="https://node-proxy.com/?c=6P8Z23">Get started at node-proxy.com →</a></strong>
     </td>
@@ -94,7 +94,7 @@ Get 10% off Byteful Residential Bandwidth with the code: CAMOUFOX10
     </td>
     <td valign="middle">
       <strong><a href="https://layer3intel.com/?utm_source=github&utm_medium=sponsoring&utm_campaign=camoufox">Layer3 Intel</a> | See your proxies the way anti-bots see them</strong><br>
-      Camoufox hides your browser. Your proxy IP is the part it can't hide. Layer3 Intel is the residential proxy detection engine used to catch proxy traffic — check whether the IPs your provider sells you are clean, or already known and flagged.<br>
+      Camoucat hides your browser. Your proxy IP is the part it can't hide. Layer3 Intel is the residential proxy detection engine used to catch proxy traffic — check whether the IPs your provider sells you are clean, or already known and flagged.<br>
       • 🔍 Live threat score for any IP<br>
       • 🗂️ Proxy pool membership - identify IP resellers<br>
       • 📡 70M+ residential, mobile & ISP proxy IPs tracked across 200+ providers<br>
@@ -109,7 +109,7 @@ Get 10% off Byteful Residential Bandwidth with the code: CAMOUFOX10
       </a>
     </td>
     <td valign="middle">
-      🚀 <strong>NiuProxy — Exclusive Camoufox Offer | 20% OFF</strong><br>
+      🚀 <strong>NiuProxy — Exclusive Camoucat Offer | 20% OFF</strong><br>
       🔥 Special Prices with Code camoufox80:<br>
       • Static Native ISP — $4.80/IP<br>
       • Residential 1TB — $0.44/GB<br>
@@ -190,7 +190,7 @@ Get 10% off Byteful Residential Bandwidth with the code: CAMOUFOX10
 
 ## Proxy Providers
 
-Camoufox is intended to be used with rotating proxies (preferably residential IPs). Check out these providers:
+Camoucat is intended to be used with rotating proxies (preferably residential IPs). Check out these providers:
 
 <table>
   <tr>
@@ -227,7 +227,7 @@ Camoufox is intended to be used with rotating proxies (preferably residential IP
       • ⚡ Optimized for <strong>anti-ban</strong> & <strong>high success rate</strong><br>
       • 🔌 HTTP / HTTPS / SOCKS5 support<br>
       • 🧪 <strong>Free 500MB trial</strong> for testing<br>
-      • 💸 <strong>Special discount</strong> code for Camoufox users: <strong>PROXY90 - 10%</strong><br>
+      • 💸 <strong>Special discount</strong> code for Camoucat users: <strong>PROXY90 - 10%</strong><br>
       Best for: Web scraping, automation, multi-accounting, and large-scale data extraction
     </td>
   </tr>     
@@ -249,8 +249,8 @@ Camoufox is intended to be used with rotating proxies (preferably residential IP
       </a>
     </td>
     <td valign="middle">
-      <strong><a href="https://proxidize.com/?utm_source=github&utm_medium=sponsorship&utm_campaign=camoufox&utm_content=daijro">Proxidize</a> | Mobile and Residential Proxies for Camoufox</strong><br>
-      Running Camoufox at scale? Your browser setup is only half the stack. Your proxy layer matters too.<br>
+      <strong><a href="https://proxidize.com/?utm_source=github&utm_medium=sponsorship&utm_campaign=camoufox&utm_content=daijro">Proxidize</a> | Mobile and Residential Proxies for Camoucat</strong><br>
+      Running Camoucat at scale? Your browser setup is only half the stack. Your proxy layer matters too.<br>
       Proxidize provides mobile and residential proxies built for scraping, browser automation, SEO monitoring, AI agents, and data collection workflows.<br>
       <strong>Why Proxidize?</strong><br>
       • Real 4G and 5G mobile proxies<br>
@@ -261,7 +261,7 @@ Camoufox is intended to be used with rotating proxies (preferably residential IP
       • HTTP(S), SOCKS5, and UDP over SOCKS support<br>
       • No hardware or DIY setup required<br>
       Built for teams that need reliable proxy infrastructure without managing devices, servers, or proxy rotation themselves.<br>
-      <strong>Special offer for Camoufox users</strong>: Use code <strong>CAMOUFOX20</strong> for <strong>20% off</strong>.<br>
+      <strong>Special offer for Camoucat users</strong>: Use code <strong>CAMOUFOX20</strong> for <strong>20% off</strong>.<br>
       Start now: <a href="https://proxidize.com/?utm_source=github&utm_medium=sponsorship&utm_campaign=camoufox&utm_content=daijro">https://proxidize.com</a>
     </td>
   </tr>
@@ -272,14 +272,14 @@ Camoufox is intended to be used with rotating proxies (preferably residential IP
       </a>
     </td>
     <td valign="middle">
-      <b>Camoufox × Thordata</b><br>
+      <b>Camoucat × Thordata</b><br>
       <b>Real Residential IPs and Web Data APIs for AI Agents and Automation</b><br>
-      Power your Camoufox workflows with <strong>100M+ residential IPs across 190+ countries</strong>. Use precise geo and network targeting to run scraping, testing, and browser automation from the locations you need.<br>
+      Power your Camoucat workflows with <strong>100M+ residential IPs across 190+ countries</strong>. Use precise geo and network targeting to run scraping, testing, and browser automation from the locations you need.<br>
       • 🔄 <strong>Rotating and sticky sessions</strong><br>
       • ⚡ <strong>Unlimited concurrent sessions</strong> for large-scale crawling<br>
       • 🌍 <strong>Location and network targeting</strong> for reliable regional access<br>
       • 🖥️ <strong>Web Data APIs:</strong> Use Webpage for rendered page access, Web Scraper API for structured extraction, or SERP API for real-time search results<br>
-      <b>Exclusive offer for Camoufox users<br>
+      <b>Exclusive offer for Camoucat users<br>
       Get free trial traffic after signup and use code <strong><code>CAMOUFOX</code></strong> for <strong>10% off</strong>.<br>
       <strong><a href="https://www.thordata.com/?ls=dcx&lk=dcx" target="_blank">Start your free trial with Thordata →</a></strong>
     </td>
@@ -318,7 +318,7 @@ Camoufox is intended to be used with rotating proxies (preferably residential IP
 
 # Introduction
 
-Camoufox is a Firefox build for web scraping and AI agents. Every launch gets a
+Camoucat is a Firefox build for web scraping and AI agents. Every launch gets a
 fresh, internally consistent device identity drawn from the real-world
 distribution of devices, and the browser reports it from C++, so a page sees
 native values rather than JavaScript overrides. Playwright drives it, through
@@ -326,43 +326,46 @@ an automation layer the page cannot see.
 
 | Package | Install | Docs |
 |---|---|---|
-| Python ([PyPI](https://pypi.org/project/camoufox/)) | `pip install -U "camoufox[geoip]"` | [Python driver README](https://github.com/CamouBrowser/camoucore/blob/main/python/camoufox/docs/README.md) |
-| TypeScript / Node.js ([npm](https://www.npmjs.com/package/camoufox)) | `npm install camoufox playwright-core` | [TypeScript driver README](https://github.com/CamouBrowser/camoucore/blob/main/typescript/camoufox/docs/README.md) |
-| AI coding agents | | [`AGENTS.md`](AGENTS.md#using-camoufox) |
+| Python ([PyPI](https://pypi.org/project/camoucat/)) | `pip install -U "camoucat[geoip]"` | [Python driver README](https://github.com/CamouBrowser/camoucore/blob/main/python/camoucat/docs/README.md) |
+| TypeScript / Node.js ([npm](https://www.npmjs.com/package/camoucat)) | `npm install camoucat playwright-core` | [TypeScript driver README](https://github.com/CamouBrowser/camoucore/blob/main/typescript/camoucat/docs/README.md) |
+| AI coding agents | | [`AGENTS.md`](AGENTS.md#using-camoucat) |
 
 This repository builds the browser. The drivers that launch it, the Python
 and TypeScript launchers, are developed in
 [CamouBrowser/camoucore](https://github.com/CamouBrowser/camoucore) and
-published there in the one `camoucore` package, as `camoucore.camoufox` (npm:
-`camoucore/camoufox`); report driver bugs
-[there](https://github.com/CamouBrowser/camoucore/issues). The `camoufox`
+published there in the one `camoucore` package, as `camoucore.camoucat` (npm:
+`camoucore/camoucat`); report driver bugs
+[there](https://github.com/CamouBrowser/camoucore/issues). The `camoucat`
 packages on PyPI and npm are released from this repository: each is that
-launcher under the `camoufox` name, pins one exact `camoucore` and records the
-browser release it was tested with (`camoufox_pin/browser-pin.json`), so
-`import camoufox` and the `camoufox` command are camoucore's, and `camoufox
-fetch` installs that browser.
+launcher under the `camoucat` name, pins one exact `camoucore` and records the
+browser release it was tested with (`camoucat_pin/browser-pin.json`), so
+`import camoucat` and the `camoucat` command are camoucore's, and `camoucat
+fetch` installs that browser. The old `camoufox` packages still install and
+work: each depends on `camoucat` at the same version, `import camoufox` and the
+`camoufox` command are the same launcher, and they warn once that the name is
+now `camoucat`.
 
 ## Quick start
 
 ```bash
-pip install -U "camoufox[geoip]"
-camoufox fetch
+pip install -U "camoucat[geoip]"
+camoucat fetch
 ```
 
 ```python
-from camoufox.sync_api import Camoufox
+from camoucat.sync_api import Camoucat
 
-with Camoufox(headless=True) as browser:
+with Camoucat(headless=True) as browser:
     page = browser.new_page()
     page.goto("https://example.com")
 ```
 
 ```python
 import asyncio
-from camoufox.async_api import AsyncCamoufox
+from camoucat.async_api import AsyncCamoucat
 
 async def main():
-    async with AsyncCamoufox(headless=True) as browser:
+    async with AsyncCamoucat(headless=True) as browser:
         page = await browser.new_page()
         await page.goto("https://example.com")
 
@@ -370,10 +373,10 @@ asyncio.run(main())
 ```
 
 ```javascript
-// npm install camoufox playwright-core && npx camoufox fetch
-import { Camoufox } from "camoufox";
+// npm install camoucat playwright-core && npx camoucat fetch
+import { Camoucat } from "camoucat";
 
-const browser = await Camoufox({ headless: true });
+const browser = await Camoucat({ headless: true });
 const page = await browser.newPage();
 await page.goto("https://example.com");
 await browser.close();
@@ -389,7 +392,7 @@ match the exit IP. For many identities in one browser, use `NewContext()`.
 flowchart TB
     YOU(["Your Playwright code"])
 
-    subgraph L["Launcher: the camoufox driver (camoucore)"]
+    subgraph L["Launcher: the camoucat driver (camoucore)"]
         FP["fpgen<br/>draws a real device"] --> CO["coherence.py<br/>rejects impossible combinations"]
         CO --> ID[["Identity"]]
         GEO["geoip<br/>timezone, locale, WebRTC IP"] --> ID
@@ -431,7 +434,7 @@ flowchart TB
    The patches read it through `MaskConfig` and answer from C++.
 3. `NewContext()` gives one context its own identity through setters that the
    per-context patches add to `window`. They are sealed before page script runs.
-4. Playwright talks to Juggler. Camoufox's Juggler runs its page agent in an
+4. Playwright talks to Juggler. Camoucat's Juggler runs its page agent in an
    isolated world, so the page never sees automation code.
 
 # Features
@@ -472,7 +475,7 @@ Left as stock Firefox has it, on purpose:
 
 | Trait | What a page sees | Why it is not spoofed |
 |---|---|---|
-| Canvas pixels | What the GPU and fonts produce. As in stock Firefox, each context's PNG exports (`toDataURL`, `toBlob`) carry a per-session `deBG` chunk; the pixels themselves are untouched. On the host's OS the identity claims the host's GPU, so the pixels agree with it; on another OS readback returns random data, as `privacy.resistFingerprinting` does in LibreWolf ([the canvas on another OS](https://github.com/CamouBrowser/camoucore/blob/main/python/camoufox/docs/README.md#the-canvas-on-another-os)) | Stock Firefox does not perturb pixels in its default configuration, so noise would only mark the browser as a spoofer ([`canvas-is-not-noised`](ci/tribal-rules.yml)) |
+| Canvas pixels | What the GPU and fonts produce. As in stock Firefox, each context's PNG exports (`toDataURL`, `toBlob`) carry a per-session `deBG` chunk; the pixels themselves are untouched. On the host's OS the identity claims the host's GPU, so the pixels agree with it; on another OS readback returns random data, as `privacy.resistFingerprinting` does in LibreWolf ([the canvas on another OS](https://github.com/CamouBrowser/camoucore/blob/main/python/camoucat/docs/README.md#the-canvas-on-another-os)) | Stock Firefox does not perturb pixels in its default configuration, so noise would only mark the browser as a spoofer ([`canvas-is-not-noised`](ci/tribal-rules.yml)) |
 | Text widths | What the font really measures | The same font on the same OS measures the same everywhere; widths no real machine produces are a fingerprint ([`no-glyph-spacing-noise`](ci/tribal-rules.yml)) |
 | Audio render (`OfflineAudioContext`, `AnalyserNode`) | What the host CPU computes, the same in every context and every launch | Stock Firefox renders one value per CPU architecture, whatever the OS, sound card or sample rate, so a noised value is one no real machine produces ([`audio-is-not-noised`](ci/tribal-rules.yml)) |
 
@@ -505,7 +508,7 @@ That is the default. These options override it:
 
 Noise is set per browser, not per context. Without it, every `NewContext()`
 claims the host's OS. Details are in
-[the canvas on another OS](https://github.com/CamouBrowser/camoucore/blob/main/python/camoufox/docs/README.md#the-canvas-on-another-os).
+[the canvas on another OS](https://github.com/CamouBrowser/camoucore/blob/main/python/camoucat/docs/README.md#the-canvas-on-another-os).
 
 ### Hiding automation
 
@@ -561,13 +564,13 @@ claims the host's OS. Details are in
 | Locale chosen by the languages spoken in the IP's region | `geoip=True` without `locale` |
 | Headed browser on a private Xvfb display (Linux) | `headless="virtual"` |
 | Headed browser on a private Xorg display that renders on a named GPU (Linux) | `headless="virtual-gpu"` |
-| Remote Playwright server for other languages | `launch_server()`, `camoufox server` |
-| Install, pin and switch browser builds | `camoufox fetch`, `set`, `list`, `remove` |
+| Remote Playwright server for other languages | `launch_server()`, `camoucat server` |
+| Install, pin and switch browser builds | `camoucat fetch`, `set`, `list`, `remove` |
 | Core count that a page can measure | `pin_cpu_cores=True` |
 | Block images, WebRTC or WebGL | `block_images`, `block_webrtc`, `block_webgl` |
 | The host's GPU on the host's OS; random canvas readback, as in LibreWolf, on another OS | default; `canvas_noise=True` or `False` to choose |
 
-The full option list is in the [Python driver README](https://github.com/CamouBrowser/camoucore/blob/main/python/camoufox/docs/README.md#launch-options).
+The full option list is in the [Python driver README](https://github.com/CamouBrowser/camoucore/blob/main/python/camoucat/docs/README.md#launch-options).
 
 ### Debloat
 
@@ -580,12 +583,12 @@ The full option list is in the [Python driver README](https://github.com/CamouBr
 | Stock browser UI: no theme, toolbar or dialog changes | |
 
 > [!NOTE]
-> Camoufox presents Firefox identities only. Some WAFs test SpiderMonkey engine
+> Camoucat presents Firefox identities only. Some WAFs test SpiderMonkey engine
 > behaviour, which no amount of spoofing turns into Chromium.
 
-# How Camoufox compares
+# How Camoucat compares
 
-| | JavaScript injection | CDP-based (Chromium) | Camoufox |
+| | JavaScript injection | CDP-based (Chromium) | Camoucat |
 |---|---|---|---|
 | Where values are spoofed | Page-world overrides | Page-world overrides or flags | Browser C++ |
 | `toString()`, property descriptors | Show the override | Show the override | Native |
@@ -600,7 +603,7 @@ own copy of the page: Playwright reads and edits that copy, and the real page
 never sees a getter fire or a listener appear. Input goes through Firefox's own
 input handlers, so it is handled as a user's would be.
 
-Camoufox can still be detected. Thousands of values must agree with each other,
+Camoucat can still be detected. Thousands of values must agree with each other,
 and anti-bot vendors look for the one that does not. File a
 [detection report](https://github.com/daijro/camoufox/issues/new?template=camoufox-detected.md)
 when you find one.
@@ -620,11 +623,11 @@ moves, notches and keys a person would, at a person's times
 The `humanize` option picks an engine per channel, run in your own process:
 
 ```python
-from camoufox.humanize import myuri, raw
+from camoucat.humanize import myuri, raw
 
-Camoufox(humanize=True)   # myuri() on every channel
-Camoufox(humanize={"scroll": raw(), "seed": 1234})
-Camoufox(humanize={"settings": {"mouse": {"speed_factor": 2}, "typing": {"wpm": 90}}})
+Camoucat(humanize=True)   # myuri() on every channel
+Camoucat(humanize={"scroll": raw(), "seed": 1234})
+Camoucat(humanize={"settings": {"mouse": {"speed_factor": 2}, "typing": {"wpm": 90}}})
 ```
 
 ![A Linux identity with humanize on: myuri fills a form, types two lines, clicks buttons and scrolls to one 1800 px down](browser/assets/humanize.gif)
@@ -652,13 +655,13 @@ looks like for the identity's OS ([docs/humanize.md](docs/humanize.md)).
 
 ### Replacing a part: `myuri(part=fn)`
 
-Each piece of myuri is a part you can replace with a function of yours, in your own process (Python below; TypeScript in [its README](https://github.com/CamouBrowser/camoucore/blob/main/typescript/camoufox/docs/README.md#replacing-a-part)). The rest stay myuri's, so a scroll of your own still serves myuri's clicks, and your move still ends where myuri presses.
+Each piece of myuri is a part you can replace with a function of yours, in your own process (Python below; TypeScript in [its README](https://github.com/CamouBrowser/camoucore/blob/main/typescript/camoucat/docs/README.md#replacing-a-part)). The rest stay myuri's, so a scroll of your own still serves myuri's clicks, and your move still ends where myuri presses.
 
 ```python
 import asyncio
 
-from camoufox.async_api import AsyncCamoufox
-from camoufox.humanize import myuri
+from camoucat.async_api import AsyncCamoucat
+from camoucat.humanize import myuri
 
 async def my_move(page, x, y, *, default, rng, play):
     await asyncio.sleep(0.1 + 0.2 * rng())            # a pause to look, then myuri's path
@@ -668,7 +671,7 @@ async def my_into_view(page, locator, *, default, rng, play):
     await locator.scroll_into_view_if_needed()        # Playwright's own scroll
     # or: await default() for myuri's wheel turns
 
-async with AsyncCamoufox(humanize={
+async with AsyncCamoucat(humanize={
     "mouse": myuri(move=my_move),
     "scroll": myuri(into_view=my_into_view),
     "settings": {"typing": {"wpm": 70}},
@@ -708,7 +711,7 @@ What each channel drives:
 
 - A click that never reaches its element raises Playwright's `TimeoutError` at the call's timeout, naming what covers the point. `trial=True` goes to Playwright alone, and `force=True` skips the reach check.
 - `ElementHandle` methods, `tap`, `drag_and_drop` and `drag_to` are Playwright's own.
-- The wrappers belong to the browser `Camoufox()` launched: other browsers in the same process are untouched. For a browser from `connect()`, launch it without humanize and call `camoufox.humanize.attach(browser, humanize, os)` with its identity's OS. Over a network each event is a round trip, so the launcher warns (`humanize_remote`). `launch_server()` refuses any engine but `raw()`.
+- The wrappers belong to the browser `Camoucat()` launched: other browsers in the same process are untouched. For a browser from `connect()`, launch it without humanize and call `camoucat.humanize.attach(browser, humanize, os)` with its identity's OS. Over a network each event is a round trip, so the launcher warns (`humanize_remote`). `launch_server()` refuses any engine but `raw()`.
 
 # Building the browser
 
@@ -780,9 +783,9 @@ Artifacts are written to `browser/dist/`.
 
 ```bash
 cd browser
-docker build -t camoufox-builder .
-docker run -v "$(pwd)/dist:/app/dist" camoufox-builder --target linux --arch x86_64
-docker run -v "$(pwd)/dist:/app/dist" camoufox-builder --target windows --arch x86_64
+docker build -t camoucat-builder .
+docker run -v "$(pwd)/dist:/app/dist" camoucat-builder --target linux --arch x86_64
+docker run -v "$(pwd)/dist:/app/dist" camoucat-builder --target windows --arch x86_64
 ```
 
 The container takes the `multibuild.py` flags. Add
@@ -801,14 +804,14 @@ The container takes the `multibuild.py` flags. Add
 ## Leak debugging
 
 A way to find what a site detects without deobfuscating its JavaScript: start
-from stock Firefox and add Camoufox's changes back until the site flags.
+from stock Firefox and add Camoucat's changes back until the site flags.
 
 <details>
 <summary>Leak debugging flow chart</summary>
 
 ```mermaid
 flowchart TD
-    START(["A site flags Camoufox"]) --> Q1{"Does it flag<br/>stock Firefox?"}
+    START(["A site flags Camoucat"]) --> Q1{"Does it flag<br/>stock Firefox?"}
     Q1 -- yes --> NB["Not the browser:<br/>a bad IP or rate limiting"]
     Q1 -- no --> BASE["Build the debug baseline<br/>make ff-dbg (1), make build (2)"]
     BASE --> Q2{"Does it flag the<br/>baseline headless (4)?"}
@@ -840,7 +843,7 @@ flowchart TD
 
 | # | Command | What it does |
 |---|---|---|
-| 1 | `make ff-dbg` | Stock Firefox with the minimum Camoufox needs |
+| 1 | `make ff-dbg` | Stock Firefox with the minimum Camoucat needs |
 | 2 | `make build` | Build |
 | 3 | `make run` | Run the build |
 | 4 | `make run args="--headless https://example.com"` | Run headless |
@@ -856,7 +859,7 @@ flowchart TD
 | Part | Licence |
 |---|---|
 | The browser (`browser/`: patches, additions, settings, build system) | [MPL-2.0](LICENSE), the licence of the Firefox source it modifies |
-| The `camoufox` release wrapper (`pyproject.toml`, `camoufox/`, `camoufox_pin/`, `npm/`) | MIT, like the driver it installs ([`camoufox/LICENSE`](camoufox/LICENSE), shipped in both packages); it adds no code to that driver |
+| The `camoucat` release wrapper (`pyproject.toml`, `camoucat/`, `camoucat_pin/`, `npm/`) | MIT, like the driver it installs ([`camoucat/LICENSE`](camoucat/LICENSE), shipped in both packages); it adds no code to that driver |
 | Python driver | MIT ([camoucore](https://github.com/CamouBrowser/camoucore/blob/main/python/LICENSE)) |
 | TypeScript driver | MIT ([camoucore](https://github.com/CamouBrowser/camoucore/blob/main/typescript/LICENSE)); depends on [`camoucore`](https://github.com/CamouBrowser/camoucore) (MIT; carries a port of NumPy's pairwise summation, with its notice), [`fpgen-js`](https://www.npmjs.com/package/fpgen-js) (Apache-2.0) and [`python-random`](https://www.npmjs.com/package/python-random) |
 
@@ -868,6 +871,6 @@ flowchart TD
 | [BetterFox](https://github.com/yokoffing/BetterFox) | Speed and debloat preferences |
 | [Ghostery](https://github.com/ghostery/user-agent-desktop) | Debloat reference ([disable onboarding](browser/patches/ghostery/Disable-Onboarding-Messages.patch)) |
 | [Vinyzu/cursory](https://github.com/Vinyzu/cursory) | The recorded human mouse movements behind `humanize=True`, which [myuri](https://github.com/JWriter20/Myuri) replays (via [cursory-js](https://github.com/JWriter20/cursory-js) in TypeScript) |
-| [riflosnake/HumanCursor](https://github.com/riflosnake/HumanCursor) | The Bézier cursor Camoufox used before Cursory |
+| [riflosnake/HumanCursor](https://github.com/riflosnake/HumanCursor) | The Bézier cursor Camoucat used before Cursory |
 | [scrapfly/fingerprint-generator](https://github.com/scrapfly/fingerprint-generator) (fpgen) | The device distribution identities are drawn from |
 | [CreepJS](https://github.com/abrahamjuliot/creepjs), [Browserleaks](https://browserleaks.com), [BrowserScan](https://www.browserscan.net/) | Leak testing |

@@ -30,11 +30,11 @@ READ = """async () => {
 
 
 def main() -> int:
-    from camoufox.fingerprints import _app_version_from_user_agent
-    from camoufox.sync_api import Camoufox, NewContext
+    from camoucat.fingerprints import _app_version_from_user_agent
+    from camoucat.sync_api import Camoucat, NewContext
 
     failures = []
-    with Camoufox(**launch_kwargs(os="windows", canvas_noise=True, i_know_what_im_doing=True)) as browser:
+    with Camoucat(**launch_kwargs(os="windows", canvas_noise=True, i_know_what_im_doing=True)) as browser:
         for os_name in ("macos", "linux"):
             context = NewContext(browser, os=os_name)
             page = context.new_page()

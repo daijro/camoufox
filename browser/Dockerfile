@@ -7,7 +7,7 @@ COPY . /app
 
 # Install necessary packages
 RUN apt-get update && apt-get install -y \
-    # Building Camoufox for Windows requires Wine,
+    # Building Camoucat for Windows requires Wine,
     # which requires /lib/ld-linux.so.2,
     # which is provided by libc6-i386.
     libc6-i386 \
@@ -15,7 +15,7 @@ RUN apt-get update && apt-get install -y \
     build-essential make msitools wget unzip rustc \
     # Python
     python3 python3-dev python3-pip \
-    # Camoufox build system tools
+    # Camoucat build system tools
     git p7zip-full aria2 curl rsync \
     # assets/base.mozconfig only enables ccache `if command -v ccache`, so
     # without this every container build is a cold build (#698)

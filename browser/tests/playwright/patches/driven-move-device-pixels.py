@@ -24,6 +24,7 @@ that repeated moves to one point reach the page as exact repeats.
 import http.server
 import sys
 import threading
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -37,9 +38,11 @@ PAGE = b"""<!doctype html><html><body style="margin:0;width:1200px;height:800px"
   addEventListener('keydown', () => { seen.length = 0; keep(); }, true);
 </script></body></html>"""
 SEEN = "() => JSON.parse(document.body.dataset.seen || '[]')"
+STEPPED = "() => JSON.parse(document.body.dataset.seen || '[]').some(e => e[0] === 'mousemove' && !e[3] && !e[4])"
 SWEEP = [(40 + i * 3, 40 + i) for i in range(120)]
 STILL = (300, 150)
 REPEATS = 20
+STEP_DEADLINE_S = 20
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -54,12 +57,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
 def probe(binary, os_name, dpr):
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        with Camoufox(executable_path=str(binary), headless=False, os=os_name, window=(600, 380),
+        with Camoucat(executable_path=str(binary), headless=False, os=os_name, window=(600, 380),
                       config={"window.devicePixelRatio": dpr}, i_know_what_im_doing=True) as browser:
             page = browser.new_page()
             page.goto(f"http://127.0.0.1:{server.server_address[1]}/")
@@ -71,6 +74,11 @@ def probe(binary, os_name, dpr):
             sweep = page.evaluate(SEEN)
             page.keyboard.press("Shift")
             for _ in range(REPEATS):
+                page.mouse.move(*STILL)
+            # Each move draws its device pixel, and moves within a frame coalesce,
+            # so no fixed number of them is sure to hold a step inside one CSS pixel.
+            deadline = time.monotonic() + STEP_DEADLINE_S
+            while not page.evaluate(STEPPED) and time.monotonic() < deadline:
                 page.mouse.move(*STILL)
             page.mouse.down()
             page.mouse.up()

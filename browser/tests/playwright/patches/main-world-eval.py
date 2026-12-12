@@ -25,10 +25,10 @@ Two things about that path are easy to break and hard to read when broken:
     returning `{a: 1}` would come back mangled.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoufox-bin python browser/tests/playwright/patches/main-world-eval.py
+    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/main-world-eval.py
 (without the env var it uses the camoufox-managed browser download.)
 Against an unpackaged objdir build, run `make -C browser stage-fonts` first: these launch
-through AsyncCamoufox, which sets FONTCONFIG_FILE, and a build with no bundled
+through AsyncCamoucat, which sets FONTCONFIG_FILE, and a build with no bundled
 fonts fails startup in a way that surfaces as a confusing TargetClosedError.
 
 What PASS means:
@@ -60,7 +60,7 @@ import asyncio
 import sys
 from typing import Any, Dict, List, Tuple
 
-from camoufox.async_api import AsyncCamoufox
+from camoucat.async_api import AsyncCamoucat
 from helpers import launch_kwargs
 
 PAGE = """
@@ -133,7 +133,7 @@ def _check(results: Dict[str, Any], label: str, got: Any, expected: Any) -> None
 async def _run_disabled() -> bool:
     results: Dict[str, Any] = {}
     print("\n=== main_world_eval=False ===")
-    async with AsyncCamoufox(**launch_kwargs(os="linux", main_world_eval=False)) as browser:
+    async with AsyncCamoucat(**launch_kwargs(os="linux", main_world_eval=False)) as browser:
         page = await browser.new_page()
         await page.set_content(PAGE)
 
@@ -158,7 +158,7 @@ async def _run_disabled() -> bool:
 async def _run_enabled() -> bool:
     results: Dict[str, Any] = {}
     print("\n=== main_world_eval=True ===")
-    async with AsyncCamoufox(**launch_kwargs(os="linux", main_world_eval=True)) as browser:
+    async with AsyncCamoucat(**launch_kwargs(os="linux", main_world_eval=True)) as browser:
         page = await browser.new_page()
         await page.set_content(PAGE)
 

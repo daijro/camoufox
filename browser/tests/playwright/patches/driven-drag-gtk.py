@@ -127,7 +127,7 @@ def drive(page):
 
 
 def probe(binary):
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -141,7 +141,7 @@ def probe(binary):
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    with Camoufox(executable_path=str(binary), headless=False, os="linux", window=(1280, 900)) as browser:
+    with Camoucat(executable_path=str(binary), headless=False, os="linux", window=(1280, 900)) as browser:
         page = browser.new_page()
         page.goto(f"http://127.0.0.1:{server.server_address[1]}/")
         page.mouse.move(400, 300)

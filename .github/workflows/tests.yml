@@ -37,7 +37,7 @@ name: Tests
 #   2b full        Playwright (6 shards), leaks, stealth      ~40 min
 #   3  gate        the single required status check
 #
-# The browser is driven through the camoufox driver, which lives in
+# The browser is driven through the camoucat driver, which lives in
 # CamouBrowser/camoucore: every job that needs it installs it with
 # .github/actions/driver -- the published package, or the camoucore ref in
 # ci/driver-ref (ci/README.md, "The driver").
@@ -156,6 +156,15 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - run: pip install -r ci/requirements.txt
+      - name: On main, ci/driver-ref names a commit
+        # Here, in the one job every run starts with, a carried push included,
+        # and before the driver is installed from the ref. A pull request names
+        # the camoucore branch it is paired with; that branch is deleted when
+        # its pull request merges, so main names a commit (ci/README.md, "A
+        # paired change").
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -m ci.check_driver_ref ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) && '--on-main' || '' }}
       # ci.versions reads the Playwright ceiling the driver declares.
       - uses: ./.github/actions/driver
         with:
@@ -333,8 +342,17 @@ jobs:
       - name: The release wrapper pins one exact driver
         # pyproject.toml and npm/package.json must name the same camoucore.
         run: python3 -m ci.release driver
+      # release.yml publishes the wrapper again under its old name, camoufox
+      # (ci.release alias): install that one on the same driver, in a
+      # virtualenv of its own, and check it against camoucore's contract.
+      # Before the camoucat install, so `python3` in the steps below is
+      # camoucat's.
+      - uses: ./.github/actions/driver
+        with:
+          wrapper: camoufox
+          extras: ""
       # The settled-decisions tests and ci/tests read the driver's data files
-      # and import camoufox.* to assert against it. No browser involved.
+      # and import camoucat.* to assert against it. No browser involved.
       - uses: ./.github/actions/driver
       - uses: ./.github/actions/fpgen-model
 
@@ -487,7 +505,7 @@ jobs:
         run: |
           set -euo pipefail
           src="browser/camoufox-${{ needs.resolve.outputs.browser_version }}-${{ needs.resolve.outputs.browser_release }}/obj-x86_64-pc-linux-gnu/dist/bin"
-          test -x "$src/camoufox-bin" || { echo "::error::no camoufox-bin at $src"; exit 1; }
+          test -x "$src/camoucat-bin" || { echo "::error::no camoucat-bin at $src"; exit 1; }
 
           # `mach build` produces an *unpackaged* tree. Two things
           # browser/scripts/package.py would add are load-bearing for the test
@@ -497,7 +515,7 @@ jobs:
           #                            renders as tofu, silently, because the
           #                            browser chrome still has system fonts.
           #   properties.json       -- the Python API resolves it next to the
-          #                            binary, so AsyncCamoufox dies with
+          #                            binary, so AsyncCamoucat dies with
           #                            FileNotFoundError without it. That breaks
           #                            patch-guards, the leak suite and sundial.
           #   addons/UBO/           -- the uBlock Origin the launchers load by
@@ -513,7 +531,7 @@ jobs:
           # browser/bundle/fonts/groups.json), not a copy per OS; groups.json is what
           # utils._generate_fontconfig reads to decide which of them an identity
           # may see, so its absence is the failure that matters.
-          for required in camoufox-bin properties.json camoufox.cfg fonts/groups.json fonts/LMW fontconfig/linux addons/UBO/manifest.json; do
+          for required in camoucat-bin properties.json camoufox.cfg fonts/groups.json fonts/LMW fontconfig/linux addons/UBO/manifest.json; do
             [ -e "$src/$required" ] || { echo "::error::artifact is missing $required"; exit 1; }
           done
 
@@ -557,7 +575,7 @@ jobs:
           # The cached browser bundles the uBO of the run that built it; this
           # run's replaces it.
           python3 browser/scripts/fetch-ubo.py stage restored/bin
-          test -f restored/bin/camoufox-bin || { echo "::error::restored artifact has no camoufox-bin"; exit 1; }
+          test -f restored/bin/camoucat-bin || { echo "::error::restored artifact has no camoucat-bin"; exit 1; }
           # Via a temporary name, not over the input. `zstd -o` refuses an
           # existing destination ("already exists; stdin is an input - not
           # proceeding") and exits 1, which failed every cache-hit build as soon
@@ -721,24 +739,24 @@ jobs:
           # released driver installs its paired browser: pin the installed
           # driver to it, then fetch.
           python3 -m ci.release stamp --browser-tag "${{ needs.resolve.outputs.browser_tag }}"
-          python -m camoufox fetch
+          python -m camoucat fetch
           # The ACTIVE build's directory, resolved the way the launcher resolves
-          # it. `camoufox path` prints the cache root, and multiversion installs
+          # it. `camoucat path` prints the cache root, and multiversion installs
           # each build under browsers/<channel>/<version>/ -- so reading the
           # binary from the root failed every driver-only run since #772.
-          install_dir="$(python -c 'from camoufox.pkgman import camoufox_path; print(camoufox_path(download_if_missing=False))')"
+          install_dir="$(python -c 'from camoucat.pkgman import camoucat_path; print(camoucat_path(download_if_missing=False))')"
           echo "install dir: $install_dir"
           # Which browser did we actually get? This path does not build: it
           # downloads the release built from exactly these sources, so its
           # Firefox is upstream.sh's by construction (the source digest covers
           # the version line). The suite comes from upstream.sh too; assert that
           # the two agree rather than assume it.
-          active="$(python -m camoufox active)"
+          active="$(python -m camoucat active)"
           echo "fetched: $active"
           python3 -m ci.versions --check-fetched "$active" \
             ${{ inputs.browser_version && format('--browser-version {0}', inputs.browser_version) || '' }}
-          test -x "$install_dir/camoufox-bin" || {
-            echo "::error::no camoufox-bin under $install_dir after fetch"; exit 1; }
+          test -x "$install_dir/camoucat-bin" || {
+            echo "::error::no camoucat-bin under $install_dir after fetch"; exit 1; }
           # The published build is packaged, so properties.json and the font
           # bundles are already beside the binary -- the two things the Python
           # API resolves there. Assert rather than assume.
@@ -1127,13 +1145,9 @@ jobs:
       # First, so a suite this run repeats replaces the carried result.
       - name: The carried run's results
         if: needs.resolve.outputs.carried != ''
-        uses: actions/download-artifact@v4
-        with:
-          pattern: results-*
-          merge-multiple: true
-          path: .ci-work/results
-          run-id: ${{ needs.resolve.outputs.carried }}
-          github-token: ${{ github.token }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -m ci.carry --results "${{ needs.resolve.outputs.carried }}" --into .ci-work/results
       - uses: actions/download-artifact@v4
         with:
           pattern: results-*

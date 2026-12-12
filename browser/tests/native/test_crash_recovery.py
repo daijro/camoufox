@@ -64,13 +64,13 @@ async def open_browser(binary, *, headless=True, **kwargs):
 
     `headless` is a real parameter rather than a hardcoded True: the virtual
     display tests pass headless="virtual", and splatting that through **kwargs
-    made AsyncCamoufox raise "got multiple values for keyword argument
+    made AsyncCamoucat raise "got multiple values for keyword argument
     'headless'" -- so the two X-server tests errored during setup and never
     exercised anything.
     """
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
-    manager = AsyncCamoufox(
+    manager = AsyncCamoucat(
         executable_path=str(binary), headless=headless, i_know_what_im_doing=True, **kwargs
     )
     return manager, await manager.__aenter__()
@@ -104,7 +104,7 @@ async def a_page(browser):
 async def test_browser_sigkill_does_not_hang_or_leak(binary, psutil_mod, leak_check):
     """The OOM killer's favourite target.
 
-    Everything below camoufox-bin -- Socket Process, forkserver, content -- must
+    Everything below camoucat-bin -- Socket Process, forkserver, content -- must
     go with it, and the driver must not be left holding a connection to a
     process that no longer exists.
     """
@@ -328,7 +328,7 @@ def _on_display(psutil_mod, display: str, xvfb: int) -> list:
 
 
 async def test_launcher_sigkill_leaves_nothing_on_its_display(binary, psutil_mod):
-    """The process that called Camoufox() is killed, so no close path runs (#868).
+    """The process that called Camoucat() is killed, so no close path runs (#868).
 
     Every other test here keeps the launcher alive to tear down. When the
     launcher itself is SIGKILLed -- by `timeout`, a supervisor, a cancelled CI
@@ -339,15 +339,15 @@ async def test_launcher_sigkill_leaves_nothing_on_its_display(binary, psutil_mod
     if not _virtual_display_supported():
         pytest.fail("Xvfb is not installed")
 
-    import camoufox
+    import camoucat
 
     child = subprocess.Popen(  # nosec
         [
             sys.executable,
             "-c",
             "import time\n"
-            "from camoufox.sync_api import Camoufox\n"
-            f"with Camoufox(executable_path={str(binary)!r}, headless='virtual',\n"
+            "from camoucat.sync_api import Camoucat\n"
+            f"with Camoucat(executable_path={str(binary)!r}, headless='virtual',\n"
             "              i_know_what_im_doing=True) as browser:\n"
             "    browser.new_page().goto('about:blank')\n"
             "    print('ready', flush=True)\n"
@@ -355,7 +355,7 @@ async def test_launcher_sigkill_leaves_nothing_on_its_display(binary, psutil_mod
         ],
         stdout=subprocess.PIPE,
         text=True,
-        env={**os.environ, "PYTHONPATH": str(Path(camoufox.__file__).parents[1])},
+        env={**os.environ, "PYTHONPATH": str(Path(camoucat.__file__).parents[1])},
     )
     try:
         ready = await bounded(
@@ -394,7 +394,7 @@ async def test_a_stale_x11_lock_does_not_block_the_next_display(psutil_mod):
     if not _virtual_display_supported():
         pytest.skip("Xvfb is not installed")
 
-    from camoucore.camoufox.product import PRODUCT
+    from camoucore.camoucat.product import PRODUCT
     from camoucore.virtdisplay import VirtualDisplay
 
     litter = Path("/tmp/.X77-lock")
@@ -418,13 +418,13 @@ async def test_a_stale_x11_lock_does_not_block_the_next_display(psutil_mod):
 
 async def test_an_exception_inside_the_context_manager_still_tears_down(binary, leak_check):
     """The user's code raises. Teardown is not optional because of that."""
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
     class Boom(Exception):
         pass
 
     with pytest.raises(Boom):
-        async with AsyncCamoufox(
+        async with AsyncCamoucat(
             executable_path=str(binary), headless=True, i_know_what_im_doing=True
         ) as browser:
             await a_page(browser)
@@ -767,7 +767,7 @@ async def test_the_parent_stays_flat_across_content_crashes(binary, psutil_mod, 
         return (rss() - before) / (1024 * 1024)
 
     # Torn down whatever the measurement says: a browser left running would be
-    # the first camoufox-bin the next test finds, and it would kill that one.
+    # the first camoucat-bin the next test finds, and it would kill that one.
     try:
         warmed_up = time.monotonic() + WARMUP_SECONDS
         while time.monotonic() < warmed_up:
@@ -803,7 +803,7 @@ async def test_teardown_is_clean_with_ublock_excluded(binary, psutil_mod, leak_c
     reported configuration is the one worth checking behaves like any other --
     including when the browser is killed under it.
     """
-    from camoufox.addons import DefaultAddons
+    from camoucat.addons import DefaultAddons
 
     manager, browser = await open_browser(binary, exclude_addons=[DefaultAddons.UBO])
     await a_page(browser)

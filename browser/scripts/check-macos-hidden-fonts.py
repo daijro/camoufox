@@ -6,7 +6,7 @@ WebRender loads .SFNS-Regular by name and gets the host's copy, so a bundled cop
 in the parent draws the browser's UI with the wrong glyphs. CI has no Mac; run it
 by hand on one, with and without an identity:
 
-    python3 scripts/check-macos-hidden-fonts.py --binary Camoufox.app/Contents/MacOS/camoufox
+    python3 scripts/check-macos-hidden-fonts.py --binary Camoucat.app/Contents/MacOS/camoucat
 """
 
 import json

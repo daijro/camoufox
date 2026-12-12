@@ -13,9 +13,6 @@ const {NetUtil} = ChromeUtils.importESModule('resource://gre/modules/NetUtil.sys
 const {setTimeout} = ChromeUtils.importESModule('resource://gre/modules/Timer.sys.mjs');
 const {normalDelay} = ChromeUtils.importESModule('resource://gre/modules/juggler/input/HumanDelay.js');
 
-const dragService = Cc["@mozilla.org/widget/dragservice;1"].getService(
-  Ci.nsIDragService
-);
 const obs = Cc["@mozilla.org/observer-service;1"].getService(
   Ci.nsIObserverService
 );
@@ -611,7 +608,10 @@ export class PageAgent {
   _getCurrentDragSession() {
     const frame = this._frameTree.mainFrame();
     const domWindow = frame?.domWindow();
-    return domWindow ? dragService.getCurrentSession(domWindow) : undefined;
+    // Looked up here, not at load: a headless parent process has no drag service.
+    return domWindow
+      ? Cc["@mozilla.org/widget/dragservice;1"].getService(Ci.nsIDragService).getCurrentSession(domWindow)
+      : undefined;
   }
 
   async _dispatchDragEvent({type, x, y, modifiers}) {

@@ -1,8 +1,8 @@
 <!--
 This repository is the browser (patches, settings, fonts, the build and its
-CI) and the `camoufox` release wrapper, which holds only an alias `__init__.py`
+CI) and the `camoucat` release wrapper, which holds only an alias `__init__.py`
 and pins. The Python and TypeScript launchers (launch options, fingerprints, geoip,
-`camoufox fetch`, the CLI, the MCP server) live in CamouBrowser/camoucore; open
+`camoucat fetch`, the CLI, the MCP server) live in CamouBrowser/camoucore; open
 driver changes at https://github.com/CamouBrowser/camoucore. CI fails a pull
 request here that adds launcher code.
 -->
