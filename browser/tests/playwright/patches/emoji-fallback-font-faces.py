@@ -9,13 +9,15 @@ named instance of a variable font as a face. The macOS bundle's System Font
 made 370 fonts from one file: about 800 MB in the content process. The answer
 is the same for every face of one file, so it is now asked once per file.
 
-The guard loads a page showing "⚠️" as a macOS identity and checks that the
-tab's content process grew by less than GROWTH_LIMIT_MB. Before the fix it grew
-by about 780 MB on Linux.
+The guard loads a page showing "⚠️" as a macOS identity and counts how many
+times the tab's content processes map any one font file. Before the fix
+SFNS.ttf was mapped 741 times (each font opens its file twice); with it no file
+is mapped more than a few times. Linux only: it reads /proc/<pid>/maps.
 
     python browser/tests/playwright/patches/emoji-fallback-font-faces.py
 """
 
+import collections
 import sys
 import time
 from pathlib import Path
@@ -23,30 +25,35 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import launch_kwargs  # noqa: E402
 
-# A correct fallback makes a handful of fonts; the bug made 370 of one file.
-GROWTH_LIMIT_MB = 150
-# Fallback finishes after the first layout, once the families' character maps
-# load (2-3 s after the page did, before the fix), so growth is polled this long.
-DEADLINE_S = 30
+# A correct fallback maps each font file a few times; the bug mapped one 741.
+MAPPINGS_LIMIT = 50
+# Fallback runs after the first layout, once the families' character maps load
+# (2-3 s after the page did, before the fix), so the count is watched this long.
+WATCH_S = 30
 
-# Web pages, not about:blank, which falls back through other fonts.
-PAGES = {
-    "http://emoji.test/plain": "<!doctype html><html lang=en><p>plain text</p>",
-    "http://emoji.test/emoji": "<!doctype html><html lang=en><p>\u26a0\ufe0f</p>",
-}
+# A web page, not about:blank, which falls back through other fonts.
+PAGE = "<!doctype html><html lang=en><p>\u26a0\ufe0f</p>"
+FONT_SUFFIXES = (".ttf", ".ttc", ".otf", ".otc")
 
 
-def content_rss(psutil):
-    """RSS of each of this process's descendant tab processes, by pid."""
-    out = {}
+def most_mapped_font(psutil):
+    """(count, file name) of the font file mapped most often into one tab process."""
+    best = (0, "")
     for proc in psutil.Process().children(recursive=True):
         try:
             cmdline = proc.cmdline()
-            if "-contentproc" in cmdline and "tab" in cmdline:
-                out[proc.pid] = proc.memory_info().rss
-        except psutil.Error:
-            pass
-    return out
+            if "-contentproc" not in cmdline or "tab" not in cmdline:
+                continue
+            with open(f"/proc/{proc.pid}/maps", encoding="utf-8", errors="replace") as maps:
+                fields = [line.split(None, 5) for line in maps]
+        except (psutil.Error, FileNotFoundError, ProcessLookupError):
+            continue  # a process that exited between the listing and the read
+        counts = collections.Counter(f[5].strip() for f in fields
+                                     if len(f) == 6 and f[5].strip().lower().endswith(FONT_SUFFIXES))
+        if counts:
+            path, count = counts.most_common(1)[0]
+            best = max(best, (count, Path(path).name))
+    return best
 
 
 def main() -> int:
@@ -55,24 +62,23 @@ def main() -> int:
 
     with Camoufox(**launch_kwargs(os="macos", i_know_what_im_doing=True)) as browser:
         page = browser.new_page()
-        page.route("http://emoji.test/*", lambda route: route.fulfill(
-            content_type="text/html; charset=utf-8", body=PAGES[route.request.url]))
-        page.goto("http://emoji.test/plain")
-        page.evaluate("document.body.offsetHeight")
-        before = content_rss(psutil)
-        page.goto("http://emoji.test/emoji")
-        deadline = time.monotonic() + DEADLINE_S
-        growth = 0.0
-        while time.monotonic() < deadline and growth < GROWTH_LIMIT_MB:
+        page.route("http://emoji.test/", lambda route: route.fulfill(
+            content_type="text/html; charset=utf-8", body=PAGE))
+        page.goto("http://emoji.test/")
+        deadline = time.monotonic() + WATCH_S
+        worst = (0, "")
+        while time.monotonic() < deadline and worst[0] <= MAPPINGS_LIMIT:
             page.evaluate("document.body.offsetHeight")
-            after = content_rss(psutil)
-            growth = max(after[pid] - before.get(pid, after[pid]) for pid in after) / 2**20
+            worst = max(worst, most_mapped_font(psutil))
             time.sleep(0.5)
 
-    print(f"  the tab's content process grew {growth:.0f} MB rendering U+26A0 U+FE0F")
-    if growth >= GROWTH_LIMIT_MB:
-        print(f"FAIL: emoji fallback made a font for every face of a family "
-              f"(limit {GROWTH_LIMIT_MB} MB)")
+    count, name = worst
+    print(f"  rendering U+26A0 U+FE0F, the most-mapped font file was {name or '-'}: {count} mappings")
+    if count > MAPPINGS_LIMIT:
+        print(f"FAIL: emoji fallback made a font for every face of a family (limit {MAPPINGS_LIMIT})")
+        return 1
+    if not count:
+        print("FAIL: no font file was mapped into a tab process, so nothing was measured")
         return 1
     print("PASS: emoji fallback asks each font file once.")
     return 0
