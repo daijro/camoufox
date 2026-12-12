@@ -5,8 +5,8 @@
 # This package is that launcher under its own name, laid out as camoucore's
 # RELEASING.md, "The wrapper packages", says:
 #
-#   * camoufox/: `import camoufox` re-exports camoucore.camoufox, and one stub
-#     per public submodule replaces itself with camoucore's, so
+#   * camoufox/: `import camoufox` re-exports camoucore.camoufox, and its
+#     __init__.py resolves every submodule to camoucore's, so
 #     `camoufox.sync_api is camoucore.camoufox.sync_api`;
 #   * an exact pin of the camoucore release it was tested with, so
 #     `pip install camoufox` gets that release and nothing newer; and
@@ -41,12 +41,12 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    "camoucore==0.6.3",
+    "camoucore==0.7.0",
 ]
 
 [project.optional-dependencies]
 geoip = [
-    "camoucore[geoip]==0.6.3",
+    "camoucore[geoip]==0.7.0",
 ]
 
 [project.scripts]
