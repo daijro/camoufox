@@ -83,6 +83,9 @@ fonts actually available. What differs is how they are gated:
   `font-hijacker.patch` adds only the files directly in `fonts/` (Firefox's
   `TwemojiMozilla.ttf`), as stock does, never the group subdirectories.
   `browser/tests/playwright/patches/bare-launch-host-fonts.py` checks it.
+- **On Windows, a launch without the launcher's config gets the host's fonts
+  too.** It claims no OS, so it is treated as a native Windows identity: of
+  `fonts/`, DirectWrite registers `TwemojiMozilla.ttf` alone (#1045).
 - **On a macOS host, a file holding a hidden system face (a PostScript name
   starting with `.`) is never activated.** WebRender loads those by name and gets
   the host's copy, so the UI drew wrong glyphs (#918). Check it on a Mac with
