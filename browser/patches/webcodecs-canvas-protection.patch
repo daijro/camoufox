@@ -1,0 +1,244 @@
+diff --git a/dom/media/webcodecs/VideoFrame.cpp b/dom/media/webcodecs/VideoFrame.cpp
+index dc56f6f..e911a78 100644
+--- a/dom/media/webcodecs/VideoFrame.cpp
++++ b/dom/media/webcodecs/VideoFrame.cpp
+@@ -22,6 +22,8 @@
+ #include "mozilla/dom/BufferSourceBinding.h"
+ #include "mozilla/dom/CanvasUtils.h"
+ #include "mozilla/dom/DOMRect.h"
++#include "mozilla/dom/Document.h"
++#include "mozilla/dom/GeneratePlaceholderCanvasData.h"
+ #include "mozilla/dom/HTMLCanvasElement.h"
+ #include "mozilla/dom/HTMLImageElement.h"
+ #include "mozilla/dom/HTMLVideoElement.h"
+@@ -35,12 +37,17 @@
+ #include "mozilla/dom/UnionTypes.h"
+ #include "mozilla/dom/VideoFrameBinding.h"
+ #include "mozilla/gfx/2D.h"
++#include "mozilla/gfx/DataSurfaceHelpers.h"
+ #include "mozilla/gfx/Swizzle.h"
+ #include "mozilla/layers/LayersSurfaces.h"
+ #include "mozilla/webgpu/ExternalTexture.h"
++#include "nsContentUtils.h"
++#include "nsIPermissionManager.h"
+ #include "nsIPrincipal.h"
+ #include "nsIURI.h"
+ #include "nsLayoutUtils.h"
++#include "nsPIDOMWindow.h"
++#include "nsRFPService.h"
+ 
+ extern mozilla::LazyLogModule gWebCodecsLog;
+ 
+@@ -267,6 +274,140 @@ static Result<RefPtr<layers::Image>, MediaResult> CreateImageFromSourceSurface(
+       new layers::SourceSurfaceImage(bgraSurface.get()));
+ }
+ 
++// Applies a canvas extraction decision to a snapshot surface, as
++// getImageData does for its readback: placeholder data fills the
++// surface and Randomize perturbs an owned copy, never the canvas's
++// own buffer. Protecting the snapshot here covers copyTo and every
++// other consumer of the frame alike.
++static Result<RefPtr<gfx::SourceSurface>, MediaResult> ApplyCanvasExtraction(
++    gfx::SourceSurface* aSurface, CanvasUtils::ImageExtraction aExtraction,
++    nsICookieJarSettings* aCookieJarSettings, nsIPrincipal* aPrincipal) {
++  MOZ_ASSERT(aSurface);
++
++  if (aExtraction == CanvasUtils::ImageExtraction::Unrestricted ||
++      aExtraction == CanvasUtils::ImageExtraction::EfficientRandomize) {
++    // EfficientRandomize only tags PNG encodings (the deBG chunk);
++    // getImageData returns the pixels unchanged for it too.
++    return RefPtr<gfx::SourceSurface>(aSurface);
++  }
++
++  const gfx::IntSize size = aSurface->GetSize();
++
++  if (aExtraction == CanvasUtils::ImageExtraction::Placeholder) {
++    gfx::SurfaceFormat format = aSurface->GetFormat();
++    const int32_t bytesPerPixel = BytesPerPixel(format);
++    if (bytesPerPixel == 0) {
++      format = gfx::SurfaceFormat::B8G8R8A8;
++    }
++    RefPtr<gfx::DataSourceSurface> placeholder =
++        gfx::Factory::CreateDataSourceSurface(size, format);
++    if (!placeholder) {
++      return Err(MediaResult(NS_ERROR_DOM_MEDIA_FATAL_ERR,
++                             "Failed to allocate a placeholder surface"_ns));
++    }
++    gfx::DataSourceSurface::ScopedMap map(placeholder,
++                                          gfx::DataSourceSurface::WRITE);
++    if (!map.IsMapped()) {
++      return Err(MediaResult(NS_ERROR_DOM_MEDIA_FATAL_ERR,
++                             "Failed to map the placeholder surface"_ns));
++    }
++    CheckedInt<size_t> rowBytes = CheckedInt<size_t>(size.width) *
++                                  size_t(bytesPerPixel ? bytesPerPixel : 4);
++    CheckedInt<size_t> totalBytes = rowBytes * size_t(size.height);
++    if (!rowBytes.isValid() || !totalBytes.isValid() ||
++        totalBytes.value() > std::numeric_limits<uint32_t>::max()) {
++      return Err(MediaResult(NS_ERROR_DOM_MEDIA_OVERFLOW_ERR,
++                             "Placeholder surface is too large"_ns));
++    }
++    UniquePtr<uint8_t[]> packed(new uint8_t[totalBytes.value()]);
++    if (!packed) {
++      return Err(MediaResult(NS_ERROR_OUT_OF_MEMORY,
++                             "Failed to allocate placeholder data"_ns));
++    }
++    GeneratePlaceholderCanvasData(static_cast<uint32_t>(totalBytes.value()),
++                                  packed.get());
++    uint8_t* dst = map.GetData();
++    const int32_t stride = map.GetStride();
++    for (int32_t y = 0; y < size.height; ++y) {
++      memcpy(dst + size_t(y) * size_t(stride),
++             packed.get() + y * rowBytes.value(), rowBytes.value());
++    }
++    return RefPtr<gfx::SourceSurface>(placeholder);
++  }
++
++  // Randomize: perturb an owned copy of the snapshot.
++  RefPtr<gfx::DataSourceSurface> dataSurface = aSurface->GetDataSurface();
++  if (!dataSurface) {
++    return Err(MediaResult(NS_ERROR_DOM_MEDIA_FATAL_ERR,
++                           "Failed to get the data surface"_ns));
++  }
++  RefPtr<gfx::DataSourceSurface> copy;
++  if (dataSurface->GetFormat() == gfx::SurfaceFormat::B8G8R8A8 ||
++      dataSurface->GetFormat() == gfx::SurfaceFormat::A8R8G8B8) {
++    copy = gfx::CreateDataSourceSurfaceByCloning(dataSurface);
++  } else {
++    // RandomizePixels only accepts the two formats above; normalize
++    // through BGRA as CreateImageFromSourceSurface does.
++    copy = MOZ_TRY(AllocateBGRASurface(dataSurface));
++  }
++  if (!copy) {
++    return Err(MediaResult(NS_ERROR_DOM_MEDIA_FATAL_ERR,
++                           "Failed to clone the canvas surface"_ns));
++  }
++  gfx::DataSourceSurface::ScopedMap copyMap(copy,
++                                            gfx::DataSourceSurface::WRITE);
++  if (!copyMap.IsMapped()) {
++    return Err(MediaResult(NS_ERROR_DOM_MEDIA_FATAL_ERR,
++                           "Failed to map the cloned canvas surface"_ns));
++  }
++  CheckedInt<size_t> byteCount(copyMap.GetStride());
++  byteCount *= size_t(size.height);
++  if (!byteCount.isValid()) {
++    return Err(MediaResult(NS_ERROR_DOM_MEDIA_OVERFLOW_ERR,
++                           "Cloned canvas surface is too large"_ns));
++  }
++  nsresult rv = nsRFPService::RandomizePixels(
++      aCookieJarSettings, aPrincipal, copyMap.GetData(), size.width,
++      size.height, byteCount.value(), copy->GetFormat());
++  if (NS_FAILED(rv)) {
++    return Err(MediaResult(rv, "Failed to randomize the canvas surface"_ns));
++  }
++  return RefPtr<gfx::SourceSurface>(copy);
++}
++
++// An ImageBitmap retains no source canvas to ask CanvasUtils about, so
++// its extraction follows the fingerprinting-protection targets of the
++// realm creating the frame, as a canvas in that realm would be treated
++// (CanvasUtils::ImageExtractionResult for a canvas element).
++static CanvasUtils::ImageExtraction ImageExtractionForGlobal(
++    nsIGlobalObject* aGlobal) {
++  nsIPrincipal* principal = aGlobal->PrincipalOrNull();
++  nsPIDOMWindowInner* window = aGlobal->GetAsInnerWindow();
++  Document* doc = window ? window->GetExtantDoc() : nullptr;
++  if (!doc) {
++    // No document to decide against (a worker global); CanvasUtils
++    // decides for OffscreenCanvas sources on worker threads itself.
++    return CanvasUtils::ImageExtraction::Unrestricted;
++  }
++  JSContext* cx = nsContentUtils::GetCurrentJSContext();
++  if (!CanvasUtils::IsImageExtractionAllowed(doc, cx, principal)) {
++    return CanvasUtils::ImageExtraction::Placeholder;
++  }
++  if (CanvasUtils::GetCanvasExtractDataPermission(principal) ==
++      nsIPermissionManager::ALLOW_ACTION) {
++    return CanvasUtils::ImageExtraction::Unrestricted;
++  }
++  if (doc->ShouldResistFingerprinting(
++          RFPTarget::EfficientCanvasRandomization)) {
++    return CanvasUtils::ImageExtraction::EfficientRandomize;
++  }
++  if (doc->ShouldResistFingerprinting(RFPTarget::CanvasRandomization) ||
++      doc->ShouldResistFingerprinting(RFPTarget::WebGLRandomization)) {
++    return CanvasUtils::ImageExtraction::Randomize;
++  }
++  return CanvasUtils::ImageExtraction::Unrestricted;
++}
++
+ static Result<RefPtr<layers::Image>, MediaResult> CreateImageFromRawData(
+     const gfx::IntSize& aSize, int32_t aStride, gfx::SurfaceFormat aFormat,
+     const Span<uint8_t>& aBuffer) {
+@@ -1590,6 +1731,23 @@ already_AddRefed<VideoFrame> VideoFrame::Constructor(
+     return nullptr;
+   }
+ 
++  // A canvas snapshot is a readback: apply the extraction decision
++  // getImageData makes, so copyTo cannot bypass it.
++  Document* ownerDoc = aCanvasElement.OwnerDoc();
++  nsIPrincipal* principal = aCanvasElement.NodePrincipal();
++  CanvasUtils::ImageExtraction extraction =
++      CanvasUtils::ImageExtractionResult(
++          &aCanvasElement, nsContentUtils::GetCurrentJSContext(), principal);
++  auto protectedResult = ApplyCanvasExtraction(
++      surface, extraction, ownerDoc ? ownerDoc->CookieJarSettings() : nullptr,
++      principal);
++  if (protectedResult.isErr()) {
++    auto err = protectedResult.unwrapErr();
++    aRv.ThrowTypeError(err.Message());
++    return nullptr;
++  }
++  surface = protectedResult.unwrap();
++
+   auto imageResult = CreateImageFromSourceSurface(surface);
+   if (imageResult.isErr()) {
+     auto err = imageResult.unwrapErr();
+@@ -1703,6 +1861,23 @@ already_AddRefed<VideoFrame> VideoFrame::Constructor(
+     return nullptr;
+   }
+ 
++  // As for a canvas element: the snapshot is a readback.
++  nsIGlobalObject* parent = aOffscreenCanvas.GetParentObject();
++  nsIPrincipal* principal = parent ? parent->PrincipalOrNull() : nullptr;
++  CanvasUtils::ImageExtraction extraction =
++      CanvasUtils::ImageExtractionResult(&aOffscreenCanvas,
++                                         nsContentUtils::GetCurrentJSContext(),
++                                         principal);
++  auto protectedResult = ApplyCanvasExtraction(
++      surface, extraction, parent ? parent->GetCookieJarSettings() : nullptr,
++      principal);
++  if (protectedResult.isErr()) {
++    auto err = protectedResult.unwrapErr();
++    aRv.ThrowTypeError(err.Message());
++    return nullptr;
++  }
++  surface = protectedResult.unwrap();
++
+   RefPtr<layers::SourceSurfaceImage> image =
+       new layers::SourceSurfaceImage(surface.get());
+   auto r = InitializeFrameWithResourceAndSize(global, aInit, image.forget());
+@@ -1744,8 +1919,22 @@ already_AddRefed<VideoFrame> VideoFrame::Constructor(
+     return nullptr;
+   }
+ 
++  // The bitmap's surface is the snapshot being read back; apply the
++  // creating realm's extraction decision to it.
++  CanvasUtils::ImageExtraction extraction =
++      ImageExtractionForGlobal(global.get());
++  auto protectedResult = ApplyCanvasExtraction(
++      data->mSurface.get(), extraction, global->GetCookieJarSettings(),
++      global->PrincipalOrNull());
++  if (protectedResult.isErr()) {
++    auto err = protectedResult.unwrapErr();
++    aRv.ThrowTypeError(err.Message());
++    return nullptr;
++  }
++  RefPtr<gfx::SourceSurface> surface = protectedResult.unwrap();
++
+   RefPtr<layers::SourceSurfaceImage> image =
+-      new layers::SourceSurfaceImage(data->mSurface.get());
++      new layers::SourceSurfaceImage(surface.get());
+   // TODO: Take care of data->mAlphaType
+   auto r = InitializeFrameWithResourceAndSize(global, aInit, image.forget());
+   if (r.isErr()) {
