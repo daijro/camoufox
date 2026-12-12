@@ -23,7 +23,8 @@ A push to `main` whose tree a passing pull request run already tested (nothing
 else merged in between) runs none of that again. `resolve` finds the run
 (`ci.carry`), `carry-browser` takes over the browser it tested, `sundial` runs
 against it, since a pull request from a fork has no credential for it, and
-`summary` reports the carried results with this run's grade. Each pull request
+`summary` reports the carried results with this run's grade, the newest of each
+from every attempt of the run (`ci.carry --results`). Each pull request
 run records the tree it tested as a `tested-tree-<tree>` artifact. A push that
 lands any other tree, or whose run's browser has expired (three days), is tested
 in full.
