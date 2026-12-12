@@ -22,11 +22,11 @@ def source_dir(version: Optional[str] = None, release: Optional[str] = None) -> 
 
 
 def built_binary(version: Optional[str] = None, release: Optional[str] = None) -> Path:
-    """Path to the freshly built camoufox-bin. Not guaranteed to exist."""
+    """Path to the freshly built camoucat-bin. Not guaranteed to exist."""
     override = os.environ.get("CAMOUFOX_BINARY")
     if override:
         return Path(override)
-    return source_dir(version, release) / "obj-x86_64-pc-linux-gnu" / "dist" / "bin" / "camoufox-bin"
+    return source_dir(version, release) / "obj-x86_64-pc-linux-gnu" / "dist" / "bin" / "camoucat-bin"
 
 
 def require_binary(version: Optional[str] = None, release: Optional[str] = None) -> Path:

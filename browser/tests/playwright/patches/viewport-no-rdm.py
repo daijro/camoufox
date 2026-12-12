@@ -79,9 +79,9 @@ def click_events(page) -> str:
 
 def check(os_name: str, binary) -> list:
     from camoucore._warnings import LeakWarning
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
-    with Camoufox(os=os_name, headless=True, executable_path=str(binary),
+    with Camoucat(os=os_name, headless=True, executable_path=str(binary),
                   firefox_user_prefs={"ui.useOverlayScrollbars": 0},
                   i_know_what_im_doing=True) as browser:
         control = measure(browser.new_page(no_viewport=True))

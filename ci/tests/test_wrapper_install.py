@@ -91,8 +91,8 @@ def test_the_python_wrapper_is_camoucores_launcher(installed, tmp_path):
     venv, _ = installed
     print(_check(venv, cwd=tmp_path).stdout)
     probe = _run([venv / "bin" / "python", "-c",
-                  "import json, camoufox.sync_api as a, camoucore.camoufox.sync_api as b\n"
-                  "from camoucore.camoufox import browser_pin\n"
+                  "import json, camoufox.sync_api as a, camoucore.camoucat.sync_api as b\n"
+                  "from camoucore.camoucat import browser_pin\n"
                   "print(json.dumps([a is b, str(browser_pin.pin_file()), browser_pin.load_pin().tag]))"],
                  cwd=tmp_path).stdout
     same, pin_file, tag = json.loads(probe)

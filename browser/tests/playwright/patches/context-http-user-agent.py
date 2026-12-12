@@ -80,14 +80,14 @@ class _Server(http.server.BaseHTTPRequestHandler):
 def main() -> int:
     import json
 
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Server)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_address[1]}/page"
 
     failures = []
-    with Camoufox(**launch_kwargs(os="windows", canvas_noise=True, i_know_what_im_doing=True)) as browser:
+    with Camoucat(**launch_kwargs(os="windows", canvas_noise=True, i_know_what_im_doing=True)) as browser:
         context = browser.new_context(user_agent=CONTEXT_UA)
         context.add_init_script(
             f'if (typeof window.setNavigatorUserAgent === "function") window.setNavigatorUserAgent({json.dumps(CONTEXT_UA)});')

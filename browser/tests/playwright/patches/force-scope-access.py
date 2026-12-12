@@ -21,10 +21,10 @@ sandbox, never on the page's own Element.prototype, so a detection script cannot
 find `shadowRootUnl` and cannot tell the flag is set.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoufox-bin python browser/tests/playwright/patches/force-scope-access.py
+    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/force-scope-access.py
 (without the env var it uses the camoufox-managed browser download.)
 Against an unpackaged objdir build, run `make -C browser stage-fonts` first: these launch
-through AsyncCamoufox, which sets FONTCONFIG_FILE, and a build with no bundled
+through AsyncCamoucat, which sets FONTCONFIG_FILE, and a build with no bundled
 fonts fails startup in a way that surfaces as a confusing TargetClosedError.
 
 What PASS means:
@@ -41,7 +41,7 @@ import asyncio
 import sys
 from typing import Any, Dict
 
-from camoufox.async_api import AsyncCamoufox
+from camoucat.async_api import AsyncCamoucat
 from helpers import launch_kwargs
 
 PAGE = """
@@ -74,9 +74,9 @@ def _check(results: Dict[str, Any], label: str, got: Any, expected: Any) -> None
 async def _run(force_scope_access: bool) -> bool:
     results: Dict[str, Any] = {}
     print(f"\n=== forceScopeAccess={force_scope_access} ===")
-    # Not a documented Camoufox() kwarg; pass it straight through as config.
+    # Not a documented Camoucat() kwarg; pass it straight through as config.
     config = {"forceScopeAccess": True} if force_scope_access else None
-    async with AsyncCamoufox(**launch_kwargs(os="linux", config=config)) as browser:
+    async with AsyncCamoucat(**launch_kwargs(os="linux", config=config)) as browser:
         page = await browser.new_page()
         await page.set_content(PAGE)
 
