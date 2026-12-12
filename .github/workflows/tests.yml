@@ -1004,13 +1004,11 @@ jobs:
   # ---------------------------------------------------------------------------
   growth:
     name: Memory growth ${{ matrix.shard }}
-    # Every mechanism is churned twice -- at n and 4n -- to measure whether
-    # growth scales with the count: ~38 minutes in one process, which kept this
-    # off pull requests. One test per runner (ci.run_native --shard) brings it
-    # to the length of a Playwright shard, so it runs on every pull request and
-    # is part of the merge gate. Seven shards for the seven tests in
-    # browser/tests/native/test_memory_growth.py; with more tests than shards a shard
-    # simply runs two.
+    # Every mechanism is churned twice -- at n and 4n -- under each identity OS,
+    # to measure whether growth scales with the count: ~6 minutes for the 19
+    # tests in browser/tests/native/test_memory_growth.py in one process. Two
+    # shards (ci.run_native --shard) keep it shorter than a Playwright shard, so
+    # it runs on every pull request and is part of the merge gate.
     needs: [resolve, build, fetch-browser, patch-guards, build-tester]
     if: >-
       always()
@@ -1021,7 +1019,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ["1/7", "2/7", "3/7", "4/7", "5/7", "6/7", "7/7"]
+        shard: ["1/2", "2/2"]
     permissions:
       contents: read
     steps:
@@ -1037,7 +1035,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          # A shard's "3/7" cannot go in an artifact name.
+          # A shard's "1/2" cannot go in an artifact name.
           name: results-growth-${{ strategy.job-index }}
           path: .ci-work/results/
           include-hidden-files: true
