@@ -58,9 +58,9 @@ def most_mapped_font(psutil):
 
 def main() -> int:
     import psutil
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
-    with Camoufox(**launch_kwargs(os="macos", i_know_what_im_doing=True)) as browser:
+    with Camoucat(**launch_kwargs(os="macos", i_know_what_im_doing=True)) as browser:
         page = browser.new_page()
         page.route("http://emoji.test/", lambda route: route.fulfill(
             content_type="text/html; charset=utf-8", body=PAGE))
