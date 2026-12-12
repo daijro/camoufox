@@ -333,6 +333,14 @@ jobs:
       - name: The release wrapper pins one exact driver
         # pyproject.toml and npm/package.json must name the same camoucore.
         run: python3 -m ci.release driver
+      # release.yml publishes the wrapper again as camoucat (ci.release
+      # alias): install that one on the same driver, in a virtualenv of its
+      # own, and check it against camoucore's contract. Before the camoufox
+      # install, so `python3` in the steps below is camoufox's.
+      - uses: ./.github/actions/driver
+        with:
+          wrapper: camoucat
+          extras: ""
       # The settled-decisions tests and ci/tests read the driver's data files
       # and import camoufox.* to assert against it. No browser involved.
       - uses: ./.github/actions/driver
