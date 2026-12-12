@@ -24,6 +24,7 @@ that repeated moves to one point reach the page as exact repeats.
 import http.server
 import sys
 import threading
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -37,9 +38,11 @@ PAGE = b"""<!doctype html><html><body style="margin:0;width:1200px;height:800px"
   addEventListener('keydown', () => { seen.length = 0; keep(); }, true);
 </script></body></html>"""
 SEEN = "() => JSON.parse(document.body.dataset.seen || '[]')"
+STEPPED = "() => JSON.parse(document.body.dataset.seen || '[]').some(e => e[0] === 'mousemove' && !e[3] && !e[4])"
 SWEEP = [(40 + i * 3, 40 + i) for i in range(120)]
 STILL = (300, 150)
 REPEATS = 20
+STEP_DEADLINE_S = 20
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -71,6 +74,11 @@ def probe(binary, os_name, dpr):
             sweep = page.evaluate(SEEN)
             page.keyboard.press("Shift")
             for _ in range(REPEATS):
+                page.mouse.move(*STILL)
+            # Each move draws its device pixel, and moves within a frame coalesce,
+            # so no fixed number of them is sure to hold a step inside one CSS pixel.
+            deadline = time.monotonic() + STEP_DEADLINE_S
+            while not page.evaluate(STEPPED) and time.monotonic() < deadline:
                 page.mouse.move(*STILL)
             page.mouse.down()
             page.mouse.up()
