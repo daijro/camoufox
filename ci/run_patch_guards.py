@@ -125,6 +125,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "getter-cost-parity",
         "gfx-probes-packaged",
         "headless-software-webgl",
+        "home-directory-hidden",
         "juggler-initial-blank-context",
         "juggler-input-gate",
         "nimbus-without-normandy",
