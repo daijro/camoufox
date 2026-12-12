@@ -24,7 +24,7 @@ nothing.
 
 Run from any venv that has playwright:
     python browser/tests/playwright/patches/touchscreen-digitizer.py
-    python browser/tests/playwright/patches/touchscreen-digitizer.py --binary /path/to/camoufox-bin
+    python browser/tests/playwright/patches/touchscreen-digitizer.py --binary /path/to/camoucat-bin
 
 Which binary is tested, in order of precedence:
     --binary <path> | $CAMOUFOX_EXECUTABLE_PATH | $CAMOUFOX_BINARY | the in-tree build

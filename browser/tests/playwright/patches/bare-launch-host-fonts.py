@@ -3,7 +3,7 @@ A launch without the launcher's config renders the host's fonts, as stock Firefo
 
 Every package ships the font sets of all three OSes under fonts/, for identities
 the launcher draws. A launch with no CAMOU_CONFIG claims no OS, so it is the
-host's (plain Playwright on camoufox-bin, for example): its fonts must be the
+host's (plain Playwright on camoucat-bin, for example): its fonts must be the
 host's own plus what stock Firefox bundles (Twemoji Mozilla), never the OS sets.
 Before #997, Linux added fonts/ recursively (FcConfigAppFontAddDir), so a bare
 launch on Linux rendered every set: Segoe UI, Lucida Console and Cambria Math
@@ -56,7 +56,7 @@ document.documentElement.dataset.probe = JSON.stringify({rendered, spans});
 
 
 def bundle_families() -> List[str]:
-    lists = json.loads((files("camoucore.camoufox") / "fonts.json").read_text())
+    lists = json.loads((files("camoucore.camoucat") / "fonts.json").read_text())
     return sorted(set().union(*lists.values()))
 
 

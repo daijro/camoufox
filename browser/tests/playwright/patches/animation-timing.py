@@ -38,9 +38,9 @@ PROBE = """() => {
 
 
 async def probe(config):
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
-    async with AsyncCamoufox(headless=True, os="linux", config=config,
+    async with AsyncCamoucat(headless=True, os="linux", config=config,
                              i_know_what_im_doing=True,
                              executable_path=str(resolve_binary())) as browser:
         page = await browser.new_page()

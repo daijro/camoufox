@@ -95,12 +95,12 @@ class X11:
 
 
 def probe() -> tuple:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     with hidden_display(screen="1400x900"):
         x11 = X11()
         x11.advertise_frame_extents()
-        with Camoufox(**launch_kwargs(headless=False, os="windows", config=OUTER,
+        with Camoucat(**launch_kwargs(headless=False, os="windows", config=OUTER,
                                       i_know_what_im_doing=True)) as browser:
             page = browser.new_page()
             started = time.monotonic()

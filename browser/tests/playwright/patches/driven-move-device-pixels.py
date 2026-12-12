@@ -57,12 +57,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
 def probe(binary, os_name, dpr):
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        with Camoufox(executable_path=str(binary), headless=False, os=os_name, window=(600, 380),
+        with Camoucat(executable_path=str(binary), headless=False, os=os_name, window=(600, 380),
                       config={"window.devicePixelRatio": dpr}, i_know_what_im_doing=True) as browser:
             page = browser.new_page()
             page.goto(f"http://127.0.0.1:{server.server_address[1]}/")

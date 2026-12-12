@@ -149,7 +149,7 @@ def leaks(binary: Path) -> list:
 
 
 async def main() -> int:
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
     binary = resolve_binary()
     proxy = AuthSocks5Proxy()
@@ -161,7 +161,7 @@ async def main() -> int:
     async def launch(password: str, contexts=()):
         launch_proxy = {"server": server, "username": USERS[0], "password": password}
         try:
-            async with AsyncCamoufox(proxy=launch_proxy, **options) as browser:
+            async with AsyncCamoucat(proxy=launch_proxy, **options) as browser:
                 results = {"launch": await load(await browser.new_context())}
                 for name, user, pw in contexts:
                     context = await browser.new_context(

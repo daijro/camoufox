@@ -67,7 +67,7 @@ def xvfb():
 
 
 def probe(binary, display):
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -85,7 +85,7 @@ def probe(binary, display):
             if persistent:
                 kw.update(persistent_context=True, user_data_dir=prof)
             try:
-                with Camoufox(**kw) as b:
+                with Camoucat(**kw) as b:
                     page = (b.pages[0] if persistent and b.pages else b.new_page())
                     page.goto(f"http://127.0.0.1:{srv.server_port}/", wait_until="load")
                     page.wait_for_timeout(1500)

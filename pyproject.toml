@@ -1,23 +1,28 @@
-# The `camoufox` package on PyPI: a release wrapper, not the launcher.
+# The `camoucat` package on PyPI: a release wrapper, not the launcher.
 #
-# The launcher (fingerprints, CLI, MCP server) is camoucore.camoufox, in the
+# The launcher (fingerprints, CLI, MCP server) is camoucore.camoucat, in the
 # one `camoucore` package built from https://github.com/CamouBrowser/camoucore.
 # This package is that launcher under its own name, laid out as camoucore's
 # RELEASING.md, "The wrapper packages", says:
 #
-#   * camoufox/: `import camoufox` re-exports camoucore.camoufox, and its
+#   * camoucat/: `import camoucat` re-exports camoucore.camoucat, and its
 #     __init__.py resolves every submodule to camoucore's, so
-#     `camoufox.sync_api is camoucore.camoufox.sync_api`;
+#     `camoucat.sync_api is camoucore.camoucat.sync_api`;
 #   * an exact pin of the camoucore release it was tested with, so
-#     `pip install camoufox` gets that release and nothing newer; and
-#   * camoufox_pin/browser-pin.json, the one browser release built from the
+#     `pip install camoucat` gets that release and nothing newer; and
+#   * camoucat_pin/browser-pin.json, the one browser release built from the
 #     same sources as this package. The checked-in copy is `{}` (unpinned);
 #     .github/workflows/release.yml stamps it (ci/release.py stamp).
 #
 # Keep the two camoucore pins below and the one in npm/package.json the same
 # version (ci/release.py checks). Launcher changes go to camoucore, not here.
 #
-# The wrapper is MIT, like camoucore (camoufox/LICENSE); the browser sources in
+# Each release also publishes `camoufox`, the name before Camoucat, written
+# from this one by `python3 -m ci.release alias`: the same wrapper under that
+# name (camoucore.camoufox, which warns that the name is now camoucat), with a
+# dependency on `camoucat` at the same version.
+#
+# The wrapper is MIT, like camoucore (camoucat/LICENSE); the browser sources in
 # this repository are under the repository's LICENSE (MPL-2.0), and none of
 # them is in this package.
 
@@ -26,12 +31,12 @@ requires = ["poetry-core>=2.0.0"]
 build-backend = "poetry.core.masonry.api"
 
 [project]
-name = "camoufox"
+name = "camoucat"
 version = "0.5.7"
-description = "Camoufox: the anti-detect Firefox build and its Playwright launcher"
+description = "Camoucat: the anti-detect Firefox build and its Playwright launcher"
 authors = [{ name = "daijro", email = "daijro.dev@gmail.com" }]
 license = "MIT"
-license-files = ["camoufox/LICENSE"]
+license-files = ["camoucat/LICENSE"]
 readme = "README.md"
 requires-python = ">=3.11"
 keywords = ["fingerprint", "browser", "scraping", "firefox", "playwright"]
@@ -50,7 +55,7 @@ geoip = [
 ]
 
 [project.scripts]
-camoufox = "camoucore.camoufox.__main__:cli"
+camoucat = "camoucore.camoucat.__main__:cli"
 
 [project.urls]
 Homepage = "https://camoufox.com/python"
@@ -58,5 +63,5 @@ Repository = "https://github.com/daijro/camoufox"
 Launcher = "https://github.com/CamouBrowser/camoucore"
 
 [tool.poetry]
-packages = [{ include = "camoufox" }, { include = "camoufox_pin" }]
-include = [{ path = "camoufox_pin/browser-pin.json", format = ["sdist", "wheel"] }]
+packages = [{ include = "camoucat" }, { include = "camoucat_pin" }]
+include = [{ path = "camoucat_pin/browser-pin.json", format = ["sdist", "wheel"] }]

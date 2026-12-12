@@ -17,8 +17,8 @@ Every guard belongs to exactly one group (ci/tests checks this), so a new one
 cannot be left out of CI.
 
 Run:
-    python3 -m ci.run_patch_guards --binary /path/to/camoufox-bin
-    python3 -m ci.run_patch_guards --binary /path/to/camoufox-bin --group automation
+    python3 -m ci.run_patch_guards --binary /path/to/camoucat-bin
+    python3 -m ci.run_patch_guards --binary /path/to/camoucat-bin --group automation
 """
 
 from __future__ import annotations

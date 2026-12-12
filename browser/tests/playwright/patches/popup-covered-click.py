@@ -95,7 +95,7 @@ def wait_covered(page, deadline_s=30):
 
 
 def probe(binary, display):
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     kw = dict(executable_path=str(binary), headless=display is None, os="linux", i_know_what_im_doing=True)
     if display:
@@ -103,7 +103,7 @@ def probe(binary, display):
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{srv.server_port}/"
-    with Camoufox(**kw) as browser:
+    with Camoucat(**kw) as browser:
         # Each phase has its own page, so its own window and picker panel: a
         # panel still hiding the last picker refuses to open again
         # (nsXULPopupManager::MayShowPopup).

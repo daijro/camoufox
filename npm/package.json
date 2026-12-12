@@ -1,8 +1,8 @@
 {
-  "name": "camoufox",
+  "name": "camoucat",
   "version": "0.5.7",
-  "description": "Camoufox: the anti-detect Firefox build and its Playwright launcher. The camoucore/camoufox launcher under its own name.",
-  "//": "A release wrapper, not the launcher: everything comes from camoucore/camoufox in the one camoucore package (https://github.com/CamouBrowser/camoucore), pinned to one exact version (keep it equal to the root pyproject.toml's; ci/release.py checks), laid out as camoucore's RELEASING.md, 'The wrapper packages', says. This adds camoufox_pin/browser-pin.json, stamped by .github/workflows/release.yml with the browser release built from the same sources (a copy of the root camoufox_pin/browser-pin.json), read as camoufox/camoufox_pin/browser-pin.json. Packed from this directory, so the tarball carries this directory's MIT LICENSE, not the repository's.",
+  "description": "Camoucat: the anti-detect Firefox build and its Playwright launcher. The camoucore/camoucat launcher under its own name.",
+  "//": "A release wrapper, not the launcher: everything comes from camoucore/camoucat in the one camoucore package (https://github.com/CamouBrowser/camoucore), pinned to one exact version (keep it equal to the root pyproject.toml's; ci/release.py checks), laid out as camoucore's RELEASING.md, 'The wrapper packages', says. This adds camoucat_pin/browser-pin.json, stamped by .github/workflows/release.yml with the browser release built from the same sources (a copy of the root camoucat_pin/browser-pin.json), read as camoucat/camoucat_pin/browser-pin.json. Packed from this directory, so the tarball carries this directory's MIT LICENSE, not the repository's.",
   "type": "module",
   "main": "index.js",
   "types": "index.d.ts",
@@ -11,17 +11,17 @@
       "types": "./index.d.ts",
       "default": "./index.js"
     },
-    "./camoufox_pin/browser-pin.json": "./camoufox_pin/browser-pin.json",
+    "./camoucat_pin/browser-pin.json": "./camoucat_pin/browser-pin.json",
     "./package.json": "./package.json"
   },
   "bin": {
-    "camoufox": "cli.js"
+    "camoucat": "cli.js"
   },
   "files": [
     "index.js",
     "index.d.ts",
     "cli.js",
-    "camoufox_pin/browser-pin.json",
+    "camoucat_pin/browser-pin.json",
     "LICENSE"
   ],
   "dependencies": {
@@ -31,7 +31,7 @@
     "playwright-core": "<1.63"
   },
   "keywords": [
-    "camoufox",
+    "camoucat",
     "firefox",
     "playwright",
     "fingerprint",

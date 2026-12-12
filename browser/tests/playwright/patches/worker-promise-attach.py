@@ -12,7 +12,7 @@ attach failure must reject the evaluation with an error, leave nothing
 pending, and later evaluations in the same worker must still work.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoufox-bin python browser/tests/playwright/patches/worker-promise-attach.py
+    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/worker-promise-attach.py
 (without the env var it uses the camoufox-managed browser download.)
 
 What PASS means:
@@ -26,7 +26,7 @@ import asyncio
 import json
 import sys
 
-from camoufox.async_api import AsyncCamoufox
+from camoucat.async_api import AsyncCamoucat
 from helpers import launch_kwargs
 
 # A promise that settles shortly after the evaluation starts, so the driver
@@ -58,7 +58,7 @@ async def _worker(page, script):
 
 async def main() -> int:
     passed = True
-    async with AsyncCamoufox(**launch_kwargs(os="linux")) as browser:
+    async with AsyncCamoucat(**launch_kwargs(os="linux")) as browser:
         page = await browser.new_page()
 
         worker = await _worker(page, "self.ready = true;")

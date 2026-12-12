@@ -45,7 +45,7 @@ from _font_bundle import read_groups, require_bundle
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PACKAGE = str(package_dir())
-from camoufox.fingerprints import _generate_random_font_subset, _load_font_bases, _load_font_groups  # noqa: E402
+from camoucat.fingerprints import _generate_random_font_subset, _load_font_bases, _load_font_groups  # noqa: E402
 
 OSDIRS = {'win': 'windows', 'mac': 'macos', 'lin': 'linux'}
 GENERICS = ['sans-serif', 'serif', 'monospace', 'cursive', 'fantasy', 'system-ui']

@@ -1,23 +1,23 @@
-name: Install the camoufox driver
+name: Install the camoucat driver
 description: >-
-  The one way a job gets the camoufox driver (Python, and npm when asked).
-  The launcher is camoucore.camoufox (npm: camoucore/camoufox) in the one
+  The one way a job gets the camoucat driver (Python, and npm when asked).
+  The launcher is camoucore.camoucat (npm: camoucore/camoucat) in the one
   `camoucore` package from CamouBrowser/camoucore; this repository ships the
-  browser and the `camoufox` release wrapper (pyproject.toml, camoufox/ and
-  camoufox_pin/ at its root; npm/), which is that launcher under its own name
+  browser and the `camoucat` release wrapper (pyproject.toml, camoucat/ and
+  camoucat_pin/ at its root; npm/), which is that launcher under its own name
   at one exact camoucore version. The wrapper is always installed from this
-  checkout, so `import camoufox` and the `camoufox` CLI are what users get.
+  checkout, so `import camoucat` and the `camoucat` CLI are what users get.
   By default it brings the exact camoucore release it pins, as
-  `pip install camoufox` and `npm i camoufox` would. If ci/driver-ref holds a
+  `pip install camoucat` and `npm i camoucat` would. If ci/driver-ref holds a
   camoucore git ref, camoucore is first installed from that ref with
   camoucore's scripts/install-driver.sh and the wrapper goes on top without
   its dependencies, so a browser change that needs an unreleased camoucore
   can be tested before either ships (ci/README.md, "A paired change").
   ci/check_wrapper.py then checks the install against camoucore's wrapper
   contract. See ci/README.md, "The driver".
-  With `wrapper: camoucat` the wrapper is the same one under the name
-  release.yml also publishes it as (`python3 -m ci.release alias`), which
-  needs ci/requirements.txt installed first.
+  With `wrapper: camoufox` the wrapper is the same one under its old name, as
+  release.yml also publishes it (`python3 -m ci.release alias`), which needs
+  ci/requirements.txt installed first.
 
   The Python driver goes into a virtualenv made with --system-site-packages
   (anything the job installed before stays importable), and the venv's bin/ is
@@ -25,9 +25,9 @@ description: >-
 
 inputs:
   wrapper:
-    description: The wrapper to install, camoufox or an alias in ci/release.py's ALIASES
+    description: The wrapper to install, camoucat or an alias in ci/release.py's ALIASES
     required: false
-    default: camoufox
+    default: camoucat
   extras:
     description: Python extras to install, comma separated (empty for none)
     required: false
@@ -55,9 +55,10 @@ runs:
         VENV: ${{ inputs.venv }}
         WRAPPER: ${{ inputs.wrapper }}
       run: |
-        src="$GITHUB_WORKSPACE"
-        if [ "$WRAPPER" != camoufox ]; then
-          src="$RUNNER_TEMP/$WRAPPER-wrapper"
+        src="$GITHUB_WORKSPACE" also=""
+        if [ "$WRAPPER" != camoucat ]; then
+          # An old name depends on this checkout's camoucat wrapper, which has the pin.
+          src="$RUNNER_TEMP/$WRAPPER-wrapper" also="$GITHUB_WORKSPACE"
           (cd "$GITHUB_WORKSPACE" && python3 -m ci.release alias --name "$WRAPPER" --out "$src")
         fi
         ref=""
@@ -68,10 +69,11 @@ runs:
           echo "ref=$ref"
           echo "venv=${VENV:-$RUNNER_TEMP/$WRAPPER-driver}"
           echo "src=$src"
+          echo "also=$also"
           echo "source=${ref:-pinned}"
         } >> "$GITHUB_OUTPUT"
         if [ -n "$ref" ]; then
-          echo "::notice::camoufox driver from CamouBrowser/camoucore@$ref (ci/driver-ref)"
+          echo "::notice::camoucat driver from CamouBrowser/camoucore@$ref (ci/driver-ref)"
         fi
 
     - name: Make the driver's virtualenv
@@ -93,16 +95,19 @@ runs:
         EXTRAS: ${{ inputs.extras }}
         NPM_DIR: ${{ inputs.npm-dir }}
         SRC: ${{ steps.ref.outputs.src }}
+        ALSO: ${{ steps.ref.outputs.also }}
         WRAPPER: ${{ inputs.wrapper }}
       run: |
         spec="$SRC"
         if [ -n "$EXTRAS" ]; then spec="${SRC}[${EXTRAS}]"; fi
-        "$VENV/bin/python" -m pip install --upgrade "$spec"
+        "$VENV/bin/python" -m pip install --upgrade "$spec" ${ALSO:+"$ALSO"}
         if [ -n "$NPM_DIR" ]; then
           mkdir -p "$NPM_DIR"
           pack=$(mktemp -d)
-          (cd "$SRC/npm" && npm pack --ignore-scripts --pack-destination "$pack" >/dev/null)
-          npm i --prefix "$NPM_DIR" --no-audit --no-fund "$pack"/"$WRAPPER"-*.tgz
+          for dir in "$SRC" $ALSO; do
+            (cd "$dir/npm" && npm pack --ignore-scripts --pack-destination "$pack" >/dev/null)
+          done
+          npm i --prefix "$NPM_DIR" --no-audit --no-fund "$pack"/*.tgz
         fi
 
     # Override: camoucore from the ref in ci/driver-ref, the wrapper on top.
@@ -122,18 +127,21 @@ runs:
         NPM_DIR: ${{ inputs.npm-dir }}
         EXTRAS: ${{ inputs.extras }}
         SRC: ${{ steps.ref.outputs.src }}
+        ALSO: ${{ steps.ref.outputs.also }}
         WRAPPER: ${{ inputs.wrapper }}
       run: |
         "$GITHUB_WORKSPACE/.ci-work/camoucore/scripts/install-driver.sh" "$WRAPPER" "$VENV" "$NPM_DIR" "$EXTRAS"
         # --no-deps: the camoucore just installed stands in for the release
         # the wrapper pins.
-        "$VENV/bin/python" -m pip install --no-deps "$SRC"
+        "$VENV/bin/python" -m pip install --no-deps "$SRC" ${ALSO:+"$ALSO"}
         if [ -n "$NPM_DIR" ]; then
           pack=$(mktemp -d)
-          (cd "$SRC/npm" && npm pack --ignore-scripts --pack-destination "$pack" >/dev/null)
+          for dir in "$SRC" $ALSO; do
+            (cd "$dir/npm" && npm pack --ignore-scripts --pack-destination "$pack" >/dev/null)
+          done
           # camoucore is already in NPM_DIR at the ref's version, which
           # satisfies the wrapper's pin while the two agree.
-          npm i --prefix "$NPM_DIR" --no-audit --no-fund "$pack"/"$WRAPPER"-*.tgz
+          npm i --prefix "$NPM_DIR" --no-audit --no-fund "$pack"/*.tgz
         fi
 
     - name: Check the wrapper against camoucore's contract
@@ -147,6 +155,6 @@ runs:
         args=(--launcher "$WRAPPER")
         if [ -z "$REF" ]; then args+=(--exact-camoucore); fi
         if [ -n "$NPM_DIR" ]; then args+=(--npm-dir "$NPM_DIR"); fi
-        # Out of the checkout, whose camoufox/ would shadow the installed one.
+        # Out of the checkout, whose camoucat/ would shadow the installed one.
         cd "$RUNNER_TEMP"
         "$VENV/bin/python" "$GITHUB_WORKSPACE/ci/check_wrapper.py" "${args[@]}"
