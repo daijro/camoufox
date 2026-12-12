@@ -41,10 +41,13 @@ class _Alias(importlib.abc.MetaPathFinder, importlib.abc.Loader):
         return importlib.util.spec_from_loader(fullname, self)
 
     def create_module(self, spec):
-        return importlib.import_module(_IMPL + "." + spec.name[len(self.camoucore_alias):])
+        module = importlib.import_module(_IMPL + "." + spec.name[len(self.camoucore_alias):])
+        spec.loader_state = module.__spec__
+        return module
 
     def exec_module(self, module):
-        pass
+        # The import system has just given camoucore's module this alias's spec.
+        module.__spec__ = module.__spec__.loader_state
 
 
 # Last, so a real file in the package (__main__.py) is still found first.
