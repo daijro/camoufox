@@ -47,6 +47,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "cpu-vendor-estimates",
         "detached-window-stock-values",
         "display-scale-resolution",
+        "emoji-fallback-font-faces",
         "fingerprint-setter-seal",
         "ipv4-only-network",
         "locale-explicit-names",
