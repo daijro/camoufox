@@ -1211,10 +1211,11 @@ export class PageTarget {
 
       // drawSnapshot rejects with NS_ERROR_LOSS_OF_SIGNIFICANT_DATA while a
       // navigation is in flight. Drop that frame rather than ending the video.
+      // No rect: the visible viewport. A rect is of the document, so one at
+      // the origin draws the top of the page however far it has scrolled.
       let snapshot;
       try {
-        snapshot = await windowGlobal.drawSnapshot(
-          new DOMRect(0, 0, rect.width, rect.height), scale, 'rgb(255,255,255)');
+        snapshot = await windowGlobal.drawSnapshot(null, scale, 'rgb(255,255,255)');
       } catch (e) {
         return;
       }
