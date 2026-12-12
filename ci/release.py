@@ -577,19 +577,22 @@ def require_no_regressions() -> None:
 def cmd_target(_: argparse.Namespace) -> int:
     """The commit this run releases and, for a promotion, the stable tag it gets.
 
-    A pushed tag names both. A dispatched cut releases main as it is. The
-    scheduled train promotes the newest library prerelease at the commit it was
-    cut from, or nothing when none was cut since the last promotion.
+    A tag, pushed or dispatched on, names both. A dispatch on main cuts main as
+    it is. The scheduled train releases nothing itself: it names the newest
+    library prerelease, at the commit it was cut from, as `train_sha` and
+    `train_tag` (or nothing when none was cut since the last promotion), and
+    the hand-off job dispatches the promotion on that tag, so it runs that
+    commit's own workflow and ci/ rather than main's, which may have outgrown it.
     """
-    event = os.environ["GITHUB_EVENT_NAME"]
-    if event == "workflow_dispatch":
-        if os.environ["GITHUB_REF"] != "refs/heads/main":
-            die(f"a prerelease is cut from main only, not {os.environ['GITHUB_REF']}")
-        set_output("sha", os.environ["GITHUB_SHA"])
-        return 0
-    if event == "push":
+    event, ref = os.environ["GITHUB_EVENT_NAME"], os.environ["GITHUB_REF"]
+    if event == "push" or (event == "workflow_dispatch" and ref.startswith("refs/tags/")):
         set_output("sha", os.environ["GITHUB_SHA"])
         set_output("tag", os.environ["GITHUB_REF_NAME"])
+        return 0
+    if event == "workflow_dispatch":
+        if ref != "refs/heads/main":
+            die(f"a prerelease is cut from main only, not {ref}")
+        set_output("sha", os.environ["GITHUB_SHA"])
         return 0
     tags = run(["git", "tag", "-l", "v*"], cwd=REPO_ROOT, check=True).stdout.split()
     found = train_promotion(tags)
@@ -599,9 +602,9 @@ def cmd_target(_: argparse.Namespace) -> int:
     prerelease, tag = found
     require_no_regressions()
     sha = run(["git", "rev-list", "-n", "1", prerelease], cwd=REPO_ROOT, check=True).stdout.strip()
-    log(f"promoting {prerelease} ({sha[:10]}) as {tag}")
-    set_output("sha", sha)
-    set_output("tag", tag)
+    log(f"handing {prerelease} ({sha[:10]}) to its own workflow to promote as {tag}")
+    set_output("train_sha", sha)
+    set_output("train_tag", tag)
     return 0
 
 

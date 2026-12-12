@@ -134,6 +134,39 @@ def test_the_train_promotes_when_no_regression_is_open(monkeypatch):
     release.require_no_regressions()
 
 
+def _target(monkeypatch, tmp_path, event, ref):
+    out = tmp_path / "out"
+    out.touch()
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    monkeypatch.setenv("GITHUB_EVENT_NAME", event)
+    monkeypatch.setenv("GITHUB_REF", ref)
+    monkeypatch.setenv("GITHUB_REF_NAME", ref.rsplit("/", 1)[-1])
+    monkeypatch.setenv("GITHUB_SHA", "a" * 40)
+    release.cmd_target(argparse.Namespace())
+    return dict(line.split("=", 1) for line in out.read_text().splitlines())
+
+
+@pytest.mark.parametrize("event", ["push", "workflow_dispatch"])
+def test_a_stable_tag_promotes_its_own_commit(monkeypatch, tmp_path, event):
+    assert _target(monkeypatch, tmp_path, event, "refs/tags/v0.5.10") == {"sha": "a" * 40, "tag": "v0.5.10"}
+
+
+def test_the_train_hands_its_promotion_to_the_prereleases_commit(monkeypatch, tmp_path):
+    """The schedule runs main's workflow, which may call ci/ commands the
+    prerelease's commit does not have (the train of 2026-12-01 failed on one), so
+    it releases nothing itself: no `sha`, only what to hand off."""
+    sha = "b" * 40
+
+    def fake_run(cmd, **_):
+        out = "v0.5.9\nv0.5.10b3\nv159.0-beta.44" if cmd[:2] == ["git", "tag"] else sha
+        return argparse.Namespace(stdout=out, ok=True)
+
+    monkeypatch.setattr(release, "run", fake_run)
+    monkeypatch.setattr(release, "require_no_regressions", lambda: None)
+    assert _target(monkeypatch, tmp_path, "schedule", "refs/heads/main") == {
+        "train_sha": sha, "train_tag": "v0.5.10"}
+
+
 def test_a_prerelease_is_cut_from_main_only(monkeypatch):
     monkeypatch.setenv("GITHUB_EVENT_NAME", "workflow_dispatch")
     monkeypatch.setenv("GITHUB_REF", "refs/heads/topic")
@@ -321,17 +354,18 @@ def test_no_wrapper_is_published_against_an_unreleased_driver(tmp_path):
 
 
 # The jobs each kind of run skips by design, and the jobs it must reach: a cut
-# (workflow_dispatch), a promotion by a pushed tag, and the train's promotion.
+# (a dispatch on main), a promotion (a stable tag, pushed or dispatched on), and
+# the train, which hands its promotion to a run on the tag and then cuts.
 CAMOUFOX_JOBS = {"build-camoufox", "publish-camoufox-pypi", "publish-camoufox-npm"}
+PUBLISHING = {"build-library", "promote-browser", "publish-pypi", "publish-npm", *CAMOUFOX_JOBS}
 CHANNELS = {
-    "prerelease": ({"promote-browser", "cut"},
+    "prerelease": ({"promote-browser", "hand-off", "cut"},
                    {"build-browser", "publish-browser", "build-library", "publish-pypi",
                     "publish-npm", "tag-library", *CAMOUFOX_JOBS}),
-    "stable": ({"tests", "build-browser", "publish-browser", "tag-library", "cut"},
-               {"plan", "build-library", "promote-browser", "publish-pypi", "publish-npm", *CAMOUFOX_JOBS}),
-    "train": ({"tests", "build-browser", "publish-browser"},
-              {"plan", "build-library", "promote-browser", "publish-pypi", "publish-npm",
-               "tag-library", "cut", *CAMOUFOX_JOBS}),
+    "stable": ({"tests", "build-browser", "publish-browser", "tag-library", "hand-off", "cut"},
+               {"plan", *PUBLISHING}),
+    "train": ({"tests", "build-browser", "publish-browser", "tag-library", *PUBLISHING},
+              {"plan", "hand-off", "cut"}),
 }
 
 
