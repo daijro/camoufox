@@ -4,7 +4,7 @@ launcher (the camoufox package's _humanize_playwright.py), reach the page as
 trusted events, and a part the caller replaces runs in myuri's place.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoufox-bin python browser/tests/playwright/patches/humanize.py
+    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/humanize.py
 Against an unpackaged objdir build, run `make stage-fonts` first.
 
 What PASS means:
@@ -26,8 +26,8 @@ import os
 import statistics
 import sys
 
-from camoufox.async_api import AsyncCamoufox
-from camoufox.humanize import myuri
+from camoucat.async_api import AsyncCamoucat
+from camoucat.humanize import myuri
 
 EXECUTABLE_PATH = os.environ.get("CAMOUFOX_EXECUTABLE_PATH")
 
@@ -119,7 +119,7 @@ def identity():
     one that cannot clamps the page. Sessions that drew their own identities
     laid the page out a device pixel apart (their fonts and pixel ratios), so
     the same seed pressed other points."""
-    from camoufox.fingerprints import Screen, generate_fingerprint
+    from camoucat.fingerprints import Screen, generate_fingerprint
 
     return generate_fingerprint(os="linux", screen=Screen(min_width=1100, min_height=800))
 
@@ -130,7 +130,7 @@ async def session(humanize, fingerprint):
     kwargs = dict(headless=True, os="linux", humanize=humanize, fingerprint=fingerprint, i_know_what_im_doing=True)
     if EXECUTABLE_PATH:
         kwargs["executable_path"] = EXECUTABLE_PATH
-    async with AsyncCamoufox(**kwargs) as browser:
+    async with AsyncCamoucat(**kwargs) as browser:
         page = await browser.new_page(viewport={"width": 1000, "height": 700})
         await page.set_content(BODY)
         await page.evaluate(RECORDER)
@@ -157,7 +157,7 @@ async def refresh_ticks(fingerprint, failures):
     kwargs = dict(headless=True, os="linux", humanize=True, fingerprint=fingerprint, i_know_what_im_doing=True)
     if EXECUTABLE_PATH:
         kwargs["executable_path"] = EXECUTABLE_PATH
-    async with AsyncCamoufox(**kwargs) as browser:
+    async with AsyncCamoucat(**kwargs) as browser:
         page = await browser.new_page(viewport={"width": 1000, "height": 700})
         await page.set_content(BODY)
         await page.mouse.move(20, 20)

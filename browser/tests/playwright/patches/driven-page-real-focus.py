@@ -99,14 +99,14 @@ def behind_tab(browser, url):
 
 
 def main() -> int:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_address[1]}/"
     failures = []
     try:
-        with Camoufox(**launch_kwargs(os="linux")) as browser:
+        with Camoucat(**launch_kwargs(os="linux")) as browser:
             window = behind_window(browser, url)
             tab = behind_tab(browser, url)
     finally:

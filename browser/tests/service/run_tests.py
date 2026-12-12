@@ -101,7 +101,7 @@ async def run_tests(
     timestamp = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
     try:
-        from camoufox.async_api import AsyncCamoufox, AsyncNewContext
+        from camoucat.async_api import AsyncCamoucat, AsyncNewContext
     except ImportError:
         print("ERROR: camoufox package not installed.", file=sys.stderr)
         return 1
@@ -119,7 +119,7 @@ async def run_tests(
         launch_kwargs["ff_version"] = ff_version
 
     try:
-        async with AsyncCamoufox(**launch_kwargs) as browser:
+        async with AsyncCamoucat(**launch_kwargs) as browser:
             # Create all contexts simultaneously — camoufox handles all fingerprint injection
             open_contexts = []
             for entry in entries:

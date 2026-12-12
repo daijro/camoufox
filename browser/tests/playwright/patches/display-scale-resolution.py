@@ -24,10 +24,10 @@ READ = "() => [devicePixelRatio, matchMedia(`(resolution: ${devicePixelRatio}dpp
 
 
 def read(dpr: float, **kwargs) -> list:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     config = {**SCREEN, "window.devicePixelRatio": dpr}
-    with Camoufox(**launch_kwargs(os="windows", config=config, i_know_what_im_doing=True, **kwargs)) as browser:
+    with Camoucat(**launch_kwargs(os="windows", config=config, i_know_what_im_doing=True, **kwargs)) as browser:
         page = browser.new_page()
         page.set_content("<p>x</p>")
         return page.evaluate(READ)

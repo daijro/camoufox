@@ -37,7 +37,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import launch_kwargs  # noqa: E402
 
-CAMOUFOX = files("camoucore.camoufox")
+CAMOUFOX = files("camoucore.camoucat")
 
 ORIGIN = "https://camoufox.test/"
 # The ratio counts the names fallback pays for the system face under. Measured
@@ -86,9 +86,9 @@ def lists():
 
 async def measure(fonts):
     """The page's longest unresponsive interval while fallback resolves, in ms."""
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
-    async with AsyncCamoufox(**launch_kwargs(os="macos", fonts=fonts, i_know_what_im_doing=True)) as browser:
+    async with AsyncCamoucat(**launch_kwargs(os="macos", fonts=fonts, i_know_what_im_doing=True)) as browser:
         page = await browser.new_page()
         await page.route(ORIGIN, lambda route: route.fulfill(content_type="text/html", body=PAGE))
         await page.goto(ORIGIN)

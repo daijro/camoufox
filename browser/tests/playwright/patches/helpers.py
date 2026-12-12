@@ -21,11 +21,11 @@ async def launch_camoufox(os: str = "macos", headless: bool = True):
     Yields (page, fingerprint_config) — the config dict lets tests check
     what values were sent to the browser.
     """
-    from camoufox.async_api import AsyncCamoufox
-    from camoufox.fingerprints import generate_context_fingerprint, get_random_preset
+    from camoucat.async_api import AsyncCamoucat
+    from camoucat.fingerprints import generate_context_fingerprint, get_random_preset
 
     fp = generate_context_fingerprint(preset=get_random_preset(os=os))
-    async with AsyncCamoufox(
+    async with AsyncCamoucat(
         fingerprint_preset=fp["preset"],
         headless=headless,
         os=os,
@@ -67,14 +67,14 @@ def resolve_binary() -> Path:
         if os.environ.get(var):
             return Path(os.environ[var]).resolve()
     root = Path(__file__).resolve().parents[3]
-    matches = sorted(root.glob("camoufox-*/obj-*-linux-gnu/dist/bin/camoufox-bin"))
+    matches = sorted(root.glob("camoufox-*/obj-*-linux-gnu/dist/bin/camoucat-bin"))
     if not matches:
         raise SystemExit("no camoufox binary: set CAMOUFOX_EXECUTABLE_PATH")
     return matches[-1]
 
 
 def launch_kwargs(**overrides: Any) -> Dict[str, Any]:
-    """Camoufox() kwargs for a guard: headless, on the binary under test."""
+    """Camoucat() kwargs for a guard: headless, on the binary under test."""
     return {"headless": True, "executable_path": str(resolve_binary()), **overrides}
 
 
@@ -84,16 +84,16 @@ def _forbid_installed_release() -> None:
     release cached on a dev box and, on a runner with none, downloads one
     through the GitHub API, where an anonymous rate limit fails it (403)."""
     try:
-        from camoufox import pkgman
+        from camoucat import pkgman
     except ImportError:
         return
 
-    def camoufox_path(*_args: Any, **_kwargs: Any) -> Path:
+    def camoucat_path(*_args: Any, **_kwargs: Any) -> Path:
         raise RuntimeError(
             "a guard resolved the installed Camoufox release, not the binary "
             "under test: pass executable_path (launch_kwargs) or path=")
 
-    pkgman.camoufox_path = camoufox_path
+    pkgman.camoucat_path = camoucat_path
 
 
 _forbid_installed_release()

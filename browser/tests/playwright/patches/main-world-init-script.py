@@ -22,7 +22,7 @@ into document.title -- not what automation sees. Reading it back through
 page.evaluate() is exactly the probe that cannot see the bug.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoufox-bin python browser/tests/playwright/patches/main-world-init-script.py
+    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/main-world-init-script.py
 Against an unpackaged objdir build, run `make -C browser stage-fonts` first.
 
 What PASS means:
@@ -45,7 +45,7 @@ import sys
 import threading
 from typing import Any, Dict, Tuple
 
-from camoufox.async_api import AsyncCamoufox
+from camoucat.async_api import AsyncCamoucat
 from helpers import launch_kwargs
 
 # The page reports, in its own world, whether the init script reached it.
@@ -83,7 +83,7 @@ def _serve() -> Tuple[socketserver.TCPServer, str]:
 
 async def _page_sees(url: str, script: str, main_world_eval: bool) -> bool:
     """Whether the page's own script observed the init script's write."""
-    async with AsyncCamoufox(**launch_kwargs(os="linux", main_world_eval=main_world_eval)) as browser:
+    async with AsyncCamoucat(**launch_kwargs(os="linux", main_world_eval=main_world_eval)) as browser:
         context = browser.contexts[0] if browser.contexts else await browser.new_context()
         await context.add_init_script(script)
         page = await context.new_page()
