@@ -43,8 +43,9 @@ name: Release
 # release; each registry needs its own trusted publisher for it.
 #
 # Packages are built once, in build-library and build-camoucat (both through
-# .github/actions/wrapper), and the publish jobs upload exactly those files. PyPI and npm both use trusted publishing (OIDC): no token is
-# stored, and each registry accepts uploads only from this file in this
+# .github/actions/wrapper), and the publish jobs upload exactly those files.
+# PyPI and npm both use trusted publishing (OIDC): no token is stored, and
+# each registry accepts uploads only from this file in this
 # repository, as the top-level workflow -- so the publish jobs cannot move into
 # a reusable workflow. A failed publish is retried with "Re-run failed jobs":
 # every version and tag comes from `plan`, so a re-run publishes the same release.
