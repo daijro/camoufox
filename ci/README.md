@@ -368,25 +368,29 @@ and npm `latest` on a `vX.Y.Z` tag. The driver itself is released from
 camoucore, after the browser it needs.
 
 ```
-1st and 15th ─► plan ─────────────────► promote-browser ─► cut
- (schedule)    (newest browser          v156.0.1-beta.N     │
-                prerelease, no open     → stable, latest    │
-                regression)                                 │
-     ┌──────────────────────────────────────────────────────┘
+1st and 15th ─► plan ──────────────► hand-off ─────────────────────► cut
+ (schedule)    (newest library      (tags vX.Y.Z at the              │
+                prerelease, no open  prerelease's commit and         │
+                regression)          dispatches on the tag)          │
+                                       │                             │
+     ┌─────────────────────────────────┘                             │
+     ▼                                                               │
+tag vX.Y.Z ─► plan ─► build-library ─► promote-browser ─► publish    │
+ (pushed, or  (that commit's own workflow and ci/)                   │
+  dispatched on)                                                     │
+     ┌───────────────────────────────────────────────────────────────┘
      ▼
 dispatch on main ─► ubo ─► tests ─► plan ─► build-browser ─► publish-browser
                   (AMO's  (tests.yml,       (only if its      v156.0.1-beta.N
                    newest) unless main's     sources changed)  (prerelease)
                            run passed it)
-
-dispatch with promote ─► plan ─► promote-browser
 ```
 
 | Rule | Detail |
 |---|---|
-| The train | The scheduled run promotes the newest browser release if it is still a prerelease, then its `cut` job dispatches `release.yml` on `main`. With nothing new since the last promotion it promotes nothing; a cut whose browser sources did not change publishes nothing. |
+| The train | The scheduled run finds the newest library prerelease, creates its stable tag at the commit it was cut from, and dispatches `release.yml` on that tag; then its `cut` job dispatches `release.yml` on `main`. The promotion runs in the tag's run, so it uses the workflow and `ci/` of the commit it releases, never main's, which may have changed since (the train of 2026-12-01 failed that way). With nothing new since the last promotion it promotes nothing; a cut whose browser sources did not change publishes nothing. |
 | A regression holds the train | While an issue labelled `regression` is open, the promotion fails and says which issues hold it; the cut still runs. The label must exist, so an empty answer means "none open", not "nobody could mark one". |
-| Out of cycle | Run the Release workflow by hand on `main` (`gh workflow run release.yml --ref main`) to cut a prerelease now, or with `-f promote=true` to promote the newest prerelease now. |
+| Out of cycle | Run the Release workflow by hand on `main` (`gh workflow run release.yml --ref main`) to cut a prerelease now. To promote one now, push its stable tag (`vX.Y.Z`, the prerelease's version without `bN`) at the commit its `vX.Y.ZbN` tag points to. |
 | Only a tested commit is released | A cut calls `tests.yml` on its commit and continues only if it passes. A promotion requires `All tests passed` on the commit its release was built from, and that commit on `main`. |
 | The browser is built only when its sources changed | `ci.browser_inputs.source_digest()` hashes the browser's sources. Each browser release carries a `manifest.json` with that digest, its commit, and the interface it speaks (`browser/INTERFACE`). A matching release is reused; otherwise `plan` takes the next unused `beta.N`. Nothing is committed: `ci.release set-build` writes the number into the build's tree. |
 | uBlock Origin | Every browser package bundles the uBO release pinned in [`browser/scripts/data/ubo.json`](../browser/scripts/data/ubo.json) under `addons/UBO/` ([`browser/scripts/fetch-ubo.py`](../browser/scripts/fetch-ubo.py)), and the drivers load it from there. A cut reads the pin once, in the `ubo` job before `tests`, and hands it to the tests and every build, so the browser ships the uBO it was tested with. A bump is a reviewed commit (`fetch-ubo.py newest` prints the candidate). Its `manifest.json` (`ubo`) and release notes name it. A reused browser keeps the uBO it was built with. |

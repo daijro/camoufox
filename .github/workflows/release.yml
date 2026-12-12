@@ -3,11 +3,13 @@ name: Release
 # Every release of the browser, the Python package and the npm package, from one
 # workflow. Merges to main are tested by tests.yml and released by a train:
 #
-#   schedule       (train)       the 1st and 15th of each month: the newest
-#                  prerelease is promoted to stable (as by a tag, below), unless
-#                  an issue labelled `regression` is open. However that ends, the
-#                  `cut` job then dispatches this workflow on main.
-#   dispatch       (prerelease)  the test pipeline runs on main, unless main's
+#   schedule       (train)       the 1st and 15th of each month: unless an
+#                  issue labelled `regression` is open, the newest prerelease's
+#                  stable tag is created at the commit it was cut from and this
+#                  workflow is dispatched on it (as a tag, below), so the
+#                  promotion runs that commit's own workflow and ci/. However
+#                  that ends, the `cut` job then dispatches this workflow on main.
+#   dispatch       (prerelease)  on main: the test pipeline runs, unless main's
 #                  own run already passed on that commit; once it has, a
 #                  browser prerelease is built when the browser's sources
 #                  changed, and -- when anything a library ships changed --
@@ -19,11 +21,11 @@ name: Release
 #                  wrapper prerelease goes out while ci/driver-ref is set (a
 #                  stable tag fails then). Dispatched
 #                  by hand for a fix that cannot wait for the train.
-#   tag vX.Y.Z     (stable)      on a main commit whose tests passed: the
+#   tag vX.Y.Z     (stable)      pushed, or dispatched on by the train, on a
+#                  main commit whose tests passed: the
 #                  browser prerelease built from that commit's sources becomes
 #                  the stable, latest release (no rebuild), and X.Y.Z goes to
-#                  PyPI and to npm `latest`. The train promotes the same way,
-#                  at the commit its prerelease was cut from.
+#                  PyPI and to npm `latest`.
 #
 # The packages are the `camoufox` release wrapper (PyPI: pyproject.toml,
 # camoufox/, camoufox_pin/ at the repository root; npm: npm/): the
@@ -72,7 +74,7 @@ permissions: {}
 # group, and a cut of main contains every cut queued before it. A promotion
 # never waits on a cut.
 concurrency:
-  group: release-${{ github.event_name == 'workflow_dispatch' && 'prerelease' || 'stable' }}
+  group: release-${{ github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && 'prerelease' || 'stable' }}
   cancel-in-progress: false
 
 env:
@@ -91,7 +93,7 @@ jobs:
     # The uBlock Origin release every package bundles, the pin in
     # browser/scripts/data/ubo.json, read once so the tests below and every
     # build in the matrix use the same one.
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'branch'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -109,7 +111,7 @@ jobs:
   tested:
     # Main's own run tests every merge. When it already passed on the commit
     # this cut releases, the cut does not run the suite a second time.
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'branch'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -130,7 +132,7 @@ jobs:
   tests:
     # The dispatched commit, exactly -- not whatever main is by the time a job checks out.
     needs: [ubo, tested]
-    if: github.event_name == 'workflow_dispatch' && needs.tested.outputs.passed != 'true'
+    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && needs.tested.outputs.passed != 'true'
     permissions:
       contents: read
       actions: read # tests.yml's resolve and summary jobs declare it, for a carried push to main
@@ -147,7 +149,7 @@ jobs:
     # A promotion skips `tests`: check-promotable requires that they passed on its commit.
     if: >-
       !cancelled() &&
-      (github.event_name != 'workflow_dispatch' || needs.tests.result == 'success' ||
+      (!(github.event_name == 'workflow_dispatch' && github.ref_type == 'branch') || needs.tests.result == 'success' ||
        needs.tested.outputs.passed == 'true')
     runs-on: ubuntu-24.04
     permissions:
@@ -157,6 +159,8 @@ jobs:
     outputs:
       channel: ${{ steps.channel.outputs.channel }}
       sha: ${{ steps.target.outputs.sha }}
+      train_sha: ${{ steps.target.outputs.train_sha }}
+      train_tag: ${{ steps.target.outputs.train_tag }}
       build_browser: ${{ steps.browser.outputs.build || 'false' }}
       browser_tag: ${{ steps.browser.outputs.tag || steps.paired.outputs.browser_tag }}
       digest: ${{ steps.browser.outputs.digest }}
@@ -171,7 +175,7 @@ jobs:
           fetch-depth: 0 # every tag: release numbers, the last library release, main
 
       - id: channel
-        run: echo "channel=${{ github.event_name == 'workflow_dispatch' && 'prerelease' || 'stable' }}" >> "$GITHUB_OUTPUT"
+        run: echo "channel=${{ github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && 'prerelease' || 'stable' }}" >> "$GITHUB_OUTPUT"
 
       - id: target
         name: The commit this run releases
@@ -547,11 +551,11 @@ jobs:
   tag-library:
     # Every published library version has a tag, on either registry; the next
     # cut compares against it to decide whether the library changed, and the
-    # train promotes the newest. A pushed stable tag is the one that started
-    # this run.
+    # train promotes the newest. A stable tag, pushed or dispatched on, is the
+    # one that started this run.
     needs: [plan, publish-pypi, publish-npm]
     if: >-
-      !cancelled() && github.event_name != 'push' &&
+      !cancelled() && github.ref_type != 'tag' &&
       (needs.publish-pypi.result == 'success' || needs.publish-npm.result == 'success') &&
       needs.publish-pypi.result != 'failure' && needs.publish-npm.result != 'failure'
     runs-on: ubuntu-24.04
@@ -565,11 +569,32 @@ jobs:
             -f ref="refs/tags/v${{ needs.plan.outputs.py_version }}" -f sha="${{ needs.plan.outputs.sha }}"
 
   # ---------------------------------------------------------------------------
+  hand-off:
+    # The train's promotion runs in a run of its own, dispatched on the stable
+    # tag, so it uses the workflow and ci/ of the commit it promotes rather
+    # than main's. A tag this workflow's token creates starts no run; a
+    # dispatch is the one event it may start one with.
+    needs: plan
+    if: >-
+      !cancelled() && github.event_name == 'schedule' && needs.plan.outputs.train_tag != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # the stable tag
+      actions: write # the dispatch
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.plan.outputs.train_sha }}
+          TAG: ${{ needs.plan.outputs.train_tag }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$SHA"
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
+
+  # ---------------------------------------------------------------------------
   cut:
-    # The train's second half: once its promotion has finished, however it
-    # ended, cut the next prerelease from main in a run of its own. A dispatch
-    # is the one event this workflow's token may start a run with.
-    needs: [plan, tag-library]
+    # The train's second half: once the promotion is handed off, however that
+    # ended, cut the next prerelease from main in a run of its own.
+    needs: [plan, hand-off]
     if: >-
       !cancelled() && github.event_name == 'schedule'
     runs-on: ubuntu-24.04
