@@ -1,0 +1,80 @@
+name: Real pages
+
+# Loads a few real pages under each identity OS against the newest browser
+# prerelease (ci/run_real_pages.py), daily, and opens an issue when a page
+# breaches a memory limit. It needs the network, so it gates nothing: a
+# maintainer triages the issue and labels it `regression` to hold the train
+# (release.yml). Dispatch it with `tag` to check another release.
+
+on:
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Browser release tag to check (default the newest prerelease)
+        required: false
+
+permissions: {}
+
+concurrency:
+  group: real-pages
+  cancel-in-progress: false
+
+jobs:
+  real-pages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read # the release download
+      issues: write # the report of a breach
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - run: pip install -r ci/requirements.txt
+      - uses: ./.github/actions/browser-libs
+      - uses: ./.github/actions/driver
+      - uses: ./.github/actions/fpgen-model
+
+      - name: Download the browser
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TAG" ]; then
+            # Browser releases are vX.Y[.Z]-beta.N; library tags have no hyphen.
+            TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 50 --json tagName,isPrerelease \
+              -q '[.[] | select(.isPrerelease and (.tagName | test("^v[0-9.]+-")))][0].tagName')
+          fi
+          test -n "$TAG" || { echo "::error::no browser prerelease found"; exit 1; }
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*-lin.x86_64.zip' --dir "$RUNNER_TEMP"
+          unzip -q "$RUNNER_TEMP"/*-lin.x86_64.zip -d "$RUNNER_TEMP/browser"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+
+      - id: check
+        run: xvfb-run -a python3 -m ci.run_real_pages --binary "$RUNNER_TEMP/browser/camoufox-bin" --report report.md
+
+      - name: Report a breach
+        if: failure() && steps.check.outputs.breached == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          title="Real pages: a tab breached a memory limit on $TAG"
+          # One open issue per release, not one a day.
+          if [ -n "$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number -q '.[].number')" ]; then
+            exit 0
+          fi
+          {
+            echo "The [Real pages run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) found a tab over a limit on \`$TAG\` (\`ci/run_real_pages.py\`)."
+            echo
+            cat report.md
+            echo
+            echo "If it is a regression, label this issue \`regression\`: the train does not promote while one is open."
+          } > issue.md
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file issue.md

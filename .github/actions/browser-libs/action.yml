@@ -1,0 +1,17 @@
+name: Install browser runtime libraries
+description: >-
+  The system libraries a Firefox binary needs to start on a bare runner, and
+  Xvfb, because every browser job runs headless-with-a-display rather than
+  headless-mode (see ci/tribal-rules.yml on why). Used by prepare-browser and
+  by any job that drives a browser it fetched itself.
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        bash ci/apt-update.sh -qq
+        sudo apt-get install -y --no-install-recommends \
+          xvfb libgtk-3-0 libasound2t64 libdbus-glib-1-2 libx11-xcb1 \
+          libxcb-shm0 libxcomposite1 libxcursor1 libxdamage1 libxfixes3 \
+          libxi6 libxrandr2 libxtst6 libpci3 zstd

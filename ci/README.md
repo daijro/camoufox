@@ -401,6 +401,19 @@ dispatch with promote ─► plan ─► promote-browser
 Releases cut before manifests existed (up to `v156.0.1-beta.32`) pair by the tag
 `upstream.sh` names.
 
+### Real pages
+
+[`real-pages.yml`](../.github/workflows/real-pages.yml) runs
+`ci/run_real_pages.py` daily against the newest browser prerelease. It loads a
+few real pages (an hCaptcha challenge, the Wikipedia portal) under each identity
+OS. For each page it records the tab's peak RSS and the most times one file is
+mapped into it. A file mapped hundreds of times is the shape of #1198, where
+the tab made one font per named instance of one file; a healthy tab maps files
+a few dozen times at most. A page over either limit opens an issue, one per
+release. The run needs the network, so it gates nothing. A maintainer labels a
+real regression `regression`, which holds the train. Dispatch it with `tag` to
+check another release.
+
 ## Running a piece by hand
 
 | Command | Needs a browser | What it runs |
@@ -418,6 +431,7 @@ Releases cut before manifests existed (up to `v156.0.1-beta.32`) pair by the tag
 | `python3 -m ci.run_native --subset growth --binary <bin>` | yes | Memory growth; `--shard 3/7` for one test |
 | `CAMOUFOX_GPU=<pci> python3 -m ci.run_native --subset gpu --binary <bin>` | yes | `headless="virtual-gpu"` on a real GPU |
 | `python3 -m ci.run_sundial --binary <bin>` | yes | The stealth grade (needs the credential) |
+| `python3 -m ci.run_real_pages --binary <bin>` | yes | [Real pages](#real-pages) under each identity OS (network, Linux) |
 | `python3 -m ci.summarize --results-dir .ci-work/results` | | The summary table |
 | `GITHUB_EVENT_NAME=schedule python3 -m ci.release target` | | What the train would promote |
 | `python3 -m ci.release browser-plan` | | Whether a browser would be built or reused |
