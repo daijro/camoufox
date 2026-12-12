@@ -57,7 +57,7 @@ def main():
     binary_path = args.binary_path
     # Resolve macOS .app bundle to internal binary
     if sys.platform == "darwin" and binary_path.endswith(".app"):
-        candidate = os.path.join(binary_path, "Contents", "MacOS", "camoufox")
+        candidate = os.path.join(binary_path, "Contents", "MacOS", "camoucat")
         if os.path.isfile(candidate):
             binary_path = candidate
         else:

@@ -28,9 +28,9 @@ pytestmark = pytest.mark.asyncio
 
 
 async def _launch_and_close(binary: Path, *, contexts: int = 1, pages: int = 1) -> None:
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
-    async with AsyncCamoufox(executable_path=str(binary), headless=True,
+    async with AsyncCamoucat(executable_path=str(binary), headless=True,
                              i_know_what_im_doing=True) as browser:
         for _ in range(contexts):
             context = await browser.new_context()
@@ -84,11 +84,11 @@ async def test_an_early_launch_failure_leaves_nothing(leak_check):
     but worth pinning: this is the path a typo takes, and it must not leave a
     half-built object behind either.
     """
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
     with pytest.raises(BaseException):
-        async with AsyncCamoufox(
-            executable_path="/nonexistent/camoufox-bin",
+        async with AsyncCamoucat(
+            executable_path="/nonexistent/camoucat-bin",
             headless=True,
             i_know_what_im_doing=True,
         ):
@@ -106,10 +106,10 @@ async def test_a_late_launch_failure_tears_down_the_session(binary, leak_check):
     case #82 was filed about -- and the case that happens in production, when
     launches start failing because the machine is already loaded.
     """
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
     with pytest.raises(BaseException):
-        async with AsyncCamoufox(
+        async with AsyncCamoucat(
             executable_path=str(binary),
             headless=True,
             timeout=1,
@@ -125,16 +125,16 @@ async def test_close_failing_still_tears_down(binary, leak_check):
     Simulated by killing the browser process out from under the wrapper, which
     is what a crash looks like from the outside.
     """
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
     psutil = pytest.importorskip("psutil")
     try:
-        async with AsyncCamoufox(executable_path=str(binary), headless=True,
+        async with AsyncCamoucat(executable_path=str(binary), headless=True,
                                  i_know_what_im_doing=True) as browser:
             page = await (await browser.new_context()).new_page()
             await page.goto("about:blank")
             for child in psutil.Process().children(recursive=True):
-                if "camoufox" in child.name().lower() or "firefox" in child.name().lower():
+                if "camoucat" in child.name().lower() or "firefox" in child.name().lower():
                     child.kill()
             await asyncio.sleep(1.0)
     except BaseException:
@@ -220,7 +220,7 @@ async def test_no_stale_x11_artifacts_after_virtual_display(leak_check):
     """
     if os.environ.get("CI_SKIP_VIRTUAL_DISPLAY"):
         pytest.skip("virtual display tests disabled for this run")
-    from camoucore.camoufox.product import PRODUCT
+    from camoucore.camoucat.product import PRODUCT
     from camoucore.virtdisplay import VirtualDisplay
 
     try:
@@ -250,7 +250,7 @@ async def test_many_virtual_displays_are_unique_and_all_release(psutil_mod):
     at once. This is the cheap version of that race: claim a batch, assert they
     are distinct, release them, assert nothing is left.
     """
-    from camoucore.camoufox.product import PRODUCT
+    from camoucore.camoucat.product import PRODUCT
     from camoucore.virtdisplay import VirtualDisplay
 
     displays = []
@@ -288,7 +288,7 @@ async def test_cleanup_runs_even_when_xvfb_already_died(psutil_mod):
     """
     if os.environ.get("CI_SKIP_VIRTUAL_DISPLAY"):
         pytest.skip("virtual display tests disabled for this run")
-    from camoucore.camoufox.product import PRODUCT
+    from camoucore.camoucat.product import PRODUCT
     from camoucore.virtdisplay import VirtualDisplay
 
     try:

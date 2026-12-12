@@ -38,9 +38,9 @@ WITH_WEBGL2 = ("Google Inc. (NVIDIA)",
 
 
 def probe(webgl_config):
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
-    with Camoufox(**launch_kwargs(os="windows", webgl_config=webgl_config,
+    with Camoucat(**launch_kwargs(os="windows", webgl_config=webgl_config,
                                   i_know_what_im_doing=True)) as browser:
         page = browser.new_page()
         page.set_content(PROBE)

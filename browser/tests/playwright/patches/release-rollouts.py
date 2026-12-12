@@ -81,10 +81,10 @@ def dictionary_server(tmp: Path):
 
 def use_dictionary(config: dict, tmp: Path):
     """relList support, and the headers of the request a stored dictionary matches."""
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     url, targets = dictionary_server(tmp)
-    with Camoufox(**launch_kwargs(os="linux", config=config, i_know_what_im_doing=True)) as browser:
+    with Camoucat(**launch_kwargs(os="linux", config=config, i_know_what_im_doing=True)) as browser:
         page = browser.new_page(ignore_https_errors=True)
         page.goto(url)
         supports = page.evaluate(

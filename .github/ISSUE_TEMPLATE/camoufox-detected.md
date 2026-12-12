@@ -1,15 +1,15 @@
 ---
-name: Camoufox detected
-about: Report a website that detects Camoufox
+name: Camoucat detected
+about: Report a website that detects Camoucat
 title: ''
 labels: detection-issue
 assignees: ''
 
 ---
 
-### Website detecting Camoufox:
+### Website detecting Camoucat:
 
-What website or WAF is flagging Camoufox? Provide as much detail and additional context as possible.
+What website or WAF is flagging Camoucat? Provide as much detail and additional context as possible.
 
 ### Screenshots:
 
@@ -17,7 +17,7 @@ If applicable, add screenshots to help explain your problem.
 
 ### To Reproduce:
 
-Send a testing site that reproduces the issue, and a snippet of your script. Provide your `Camoufox()` or `AsyncCamoufox()` initialization.
+Send a testing site that reproduces the issue, and a snippet of your script. Provide your `Camoucat()` or `AsyncCamoucat()` initialization.
 
 ### Other questions:
 
@@ -31,7 +31,7 @@ These questions will help me diagnose the issue:
 
 
 
-3. Is Camoufox detected randomly or every time?
+3. Is Camoucat detected randomly or every time?
 
 
 
@@ -41,4 +41,4 @@ These questions will help me diagnose the issue:
 
 ### Version:
 
-Run `python -m camoufox version` (or `npx camoufox version` for the npm package) and paste the output here.
+Run `python -m camoucat version` (or `npx camoucat version` for the npm package) and paste the output here.

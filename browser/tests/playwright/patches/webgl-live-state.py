@@ -60,11 +60,11 @@ EXPECTED = {
 
 
 async def main() -> int:
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
     passed = True
     # main_world_eval: the isolated world reads typed arrays only through Xrays.
-    async with AsyncCamoufox(headless="virtual", os="linux", main_world_eval=True,
+    async with AsyncCamoucat(headless="virtual", os="linux", main_world_eval=True,
                              i_know_what_im_doing=True,
                              executable_path=str(resolve_binary())) as browser:
         page = await browser.new_page()

@@ -1,24 +1,28 @@
-# camoufox
+# camoucat
 
-The Node.js launcher for [Camoufox](https://camoufox.com), the anti-detect
+The Node.js launcher for [Camoucat](https://camoufox.com), the anti-detect
 Firefox build.
 
 ```sh
-npm install camoufox playwright-core
-npx camoufox fetch
+npm install camoucat playwright-core
+npx camoucat fetch
 ```
 
 ```js
-import { Camoufox } from "camoufox";
+import { Camoucat } from "camoucat";
 ```
 
-This package is the `camoucore/camoufox` launcher from
+This package is the `camoucore/camoucat` launcher from
 [camoucore](https://github.com/CamouBrowser/camoucore) under its own name, at
 one exact camoucore version, plus the browser release it was tested with
-(`camoufox/camoufox_pin/browser-pin.json`). `npx camoufox mcp` serves the
+(`camoucat/camoucat_pin/browser-pin.json`). `npx camoucat mcp` serves the
 browser over MCP.
 
-- Usage and launch options: [camoucore's camoufox docs](https://github.com/CamouBrowser/camoucore/blob/main/typescript/camoufox/docs/README.md)
+Camoucat was called Camoufox. The `camoufox` package is still published: it
+depends on this one at the same version, exports the same launcher and warns
+once that the name is now `camoucat`.
+
+- Usage and launch options: [camoucore's camoucat docs](https://github.com/CamouBrowser/camoucore/blob/main/typescript/camoucat/docs/README.md)
 - MCP server: [docs/mcp.md](https://github.com/CamouBrowser/camoucore/blob/main/typescript/core/docs/mcp.md)
 - The browser: [daijro/camoufox](https://github.com/daijro/camoufox)
 
