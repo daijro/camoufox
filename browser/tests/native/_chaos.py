@@ -4,7 +4,7 @@ Camoufox's real process tree, as observed rather than assumed:
 
     python (the test)
     ├── node                  Playwright's driver
-    │   └── camoufox-bin      the browser parent
+    │   └── camoucat-bin      the browser parent
     │       ├── Socket Process
     │       └── forkserver
     │           ├── Web Content     one per content process
@@ -32,7 +32,7 @@ from typing import List, Optional
 
 
 # Names as the kernel reports them, from an observed tree.
-BROWSER = "camoufox-bin"
+BROWSER = "camoucat-bin"
 SOCKET_PROCESS = "Socket Process"
 FORKSERVER = "forkserver"
 WEB_CONTENT = "Web Content"
@@ -79,7 +79,7 @@ def driver_process(psutil_mod, *, timeout: float = 30.0):
     """Playwright's driver, found by position rather than by name.
 
     It is `node` on a developer machine and something else on a CI runner --
-    an observed tree there had MainThread, camoufox-bin, forkserver and no node
+    an observed tree there had MainThread, camoucat-bin, forkserver and no node
     at all, so a test keyed on the name failed for a reason that had nothing to
     do with what it was checking.
 

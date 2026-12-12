@@ -11,7 +11,7 @@ name: Release
 #                  own run already passed on that commit; once it has, a
 #                  browser prerelease is built when the browser's sources
 #                  changed, and -- when anything a library ships changed --
-#                  camoufox <next>bN goes to PyPI (pip ignores it without --pre)
+#                  camoucat <next>bN goes to PyPI (pip ignores it without --pre)
 #                  and <next>-beta.N to npm under the `next` dist-tag. Each
 #                  registry gets it only if its own package differs from the
 #                  newest version already there (ci.release lib-diff), so a
@@ -25,24 +25,25 @@ name: Release
 #                  PyPI and to npm `latest`. The train promotes the same way,
 #                  at the commit its prerelease was cut from.
 #
-# The packages are the `camoufox` release wrapper (PyPI: pyproject.toml,
-# camoufox/, camoufox_pin/ at the repository root; npm: npm/): the
-# camoucore.camoufox launcher from the one `camoucore` package
+# The packages are the `camoucat` release wrapper (PyPI: pyproject.toml,
+# camoucat/, camoucat_pin/ at the repository root; npm: npm/): the
+# camoucore.camoucat launcher from the one `camoucore` package
 # (https://github.com/CamouBrowser/camoucore) under its own name, pinned to one
-# exact camoucore version, plus camoufox_pin/browser-pin.json. Each is stamped
+# exact camoucore version, plus camoucat_pin/browser-pin.json. Each is stamped
 # with the browser release built from the same sources (ci/release.py stamp),
 # and the launcher fetches and launches exactly that build by default. No
 # wrapper is published while ci/driver-ref is set or the pinned camoucore is
 # missing from either registry. A browser release is found by the source
 # digest in its manifest.json asset (ci.browser_inputs).
 #
-# The same wrapper is also published as `camoucat`, the name Camoufox is moving
-# to, at the same version (ci.release alias writes it from the stamped
-# checkout). Its jobs (build-camoucat, publish-camoucat-*) run after camoufox's
-# and nothing waits on them, so a camoucat failure never blocks a camoufox
-# release; each registry needs its own trusted publisher for it.
+# The same wrapper is also published as `camoufox`, the name before Camoucat,
+# at the same version and depending on that `camoucat` (ci.release alias writes
+# it from the stamped checkout). Its jobs (build-camoufox, publish-camoufox-*)
+# run after camoucat's and nothing waits on them, so a camoufox failure never
+# blocks a camoucat release; it publishes to a registry exactly when camoucat
+# does.
 #
-# Packages are built once, in build-library and build-camoucat (both through
+# Packages are built once, in build-library and build-camoufox (both through
 # .github/actions/wrapper), and the publish jobs upload exactly those files.
 # PyPI and npm both use trusted publishing (OIDC): no token is stored, and
 # each registry accepts uploads only from this file in this
@@ -284,7 +285,7 @@ jobs:
         # that cannot be recovered after publishing is a family fonts.json
         # reports that the packaged fontconfig cannot resolve.
         # It checks the launcher's own font draws against the driver's fonts.json,
-        # so it needs the camoufox driver (installed just before).
+        # so it needs the camoucat driver (installed just before).
         working-directory: browser
         run: python3 scripts/verify-fonts.py
 
@@ -380,29 +381,26 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
 
       # The packages are the release wrapper: camoucore's launcher under the
-      # camoufox name, at one exact camoucore version (built and released from
+      # camoucat name, at one exact camoucore version (built and released from
       # https://github.com/CamouBrowser/camoucore), plus
-      # camoufox_pin/browser-pin.json. plan's lib-plan already refused a
+      # camoucat_pin/browser-pin.json. plan's lib-plan already refused a
       # camoucore that is not on both registries, or a ci/driver-ref still in
       # place.
       - id: wrapper
         uses: ./.github/actions/wrapper
         with:
-          name: camoufox
+          name: camoucat
           browser-tag: ${{ needs.plan.outputs.browser_tag }}
           py-version: ${{ needs.plan.outputs.py_version }}
           npm-version: ${{ needs.plan.outputs.npm_version }}
           channel: ${{ needs.plan.outputs.channel }}
 
-  build-camoucat:
-    # The same wrapper as `camoucat`, the name Camoufox is moving to, at the
-    # same version (ci.release alias). After build-library and in jobs of its
-    # own, so a camoucat failure never stops or half-publishes a camoufox
-    # release.
+  build-camoufox:
+    # The same wrapper as `camoufox`, the name before Camoucat, at the same
+    # version and depending on that camoucat (ci.release alias). After
+    # build-library and in jobs of its own, so a camoufox failure never stops
+    # or half-publishes a camoucat release.
     needs: [plan, build-library]
-    outputs:
-      publish_pypi: ${{ steps.wrapper.outputs.publish_pypi }}
-      publish_npm: ${{ steps.wrapper.outputs.publish_npm }}
     if: >-
       !cancelled() && needs.build-library.result == 'success'
     runs-on: ubuntu-24.04
@@ -418,10 +416,10 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
-      - id: wrapper
-        uses: ./.github/actions/wrapper
+      - uses: ./.github/actions/wrapper
         with:
-          name: camoucat
+          name: camoufox
+          requires: camoucat
           browser-tag: ${{ needs.plan.outputs.browser_tag }}
           py-version: ${{ needs.plan.outputs.py_version }}
           npm-version: ${{ needs.plan.outputs.npm_version }}
@@ -464,7 +462,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: camoufox-python-dist
+          name: camoucat-python-dist
           path: dist
       - uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # v1.14.2
 
@@ -490,44 +488,38 @@ jobs:
           registry-url: https://registry.npmjs.org
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: camoufox-npm-dist
+          name: camoucat-npm-dist
           path: npm-dist
       # `./` keeps npm from reading `npm-dist/<file>.tgz` as a GitHub owner/repo.
       - run: npm publish ./npm-dist/*.tgz --access public --tag "${{ needs.plan.outputs.dist_tag }}"
 
-  publish-camoucat-pypi:
-    # After both camoufox publishes, and only when neither failed: camoucat
-    # never has a version camoufox was refused. Its own failure (a trusted
-    # publisher not yet set up for camoucat, say) leaves the camoufox release
-    # whole; "Re-run failed jobs" publishes the same files.
-    needs: [plan, build-library, build-camoucat, publish-browser, promote-browser, publish-pypi, publish-npm]
+  publish-camoufox-pypi:
+    # Exactly when camoucat went to PyPI: camoufox depends on that version, so
+    # it is published with every camoucat and never without one. Its own
+    # failure leaves the camoucat release whole; "Re-run failed jobs"
+    # publishes the same files.
+    needs: [build-camoufox, publish-pypi]
     if: >-
-      !cancelled() && needs.build-camoucat.result == 'success' &&
-      needs.build-camoucat.outputs.publish_pypi == 'true' &&
-      (needs.plan.outputs.build_browser != 'true' || needs.publish-browser.result == 'success') &&
-      (needs.plan.outputs.channel != 'stable' || needs.promote-browser.result == 'success') &&
-      needs.publish-pypi.result != 'failure' && needs.publish-npm.result != 'failure'
+      !cancelled() && needs.build-camoufox.result == 'success' &&
+      needs.publish-pypi.result == 'success'
     runs-on: ubuntu-24.04
     permissions:
       id-token: write # trusted publishing and attestations
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: camoucat-python-dist
+          name: camoufox-python-dist
           path: dist
       - uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # v1.14.2
 
-  publish-camoucat-npm:
-    # As publish-npm: after camoucat's PyPI upload when both publish.
-    needs: [plan, build-library, build-camoucat, publish-browser, promote-browser, publish-pypi, publish-npm,
-            publish-camoucat-pypi]
+  publish-camoufox-npm:
+    # Exactly when camoucat went to npm, after camoufox's PyPI upload when
+    # both publish.
+    needs: [build-camoufox, publish-npm, publish-camoufox-pypi]
     if: >-
-      !cancelled() && needs.build-camoucat.result == 'success' &&
-      needs.build-camoucat.outputs.publish_npm == 'true' &&
-      (needs.plan.outputs.build_browser != 'true' || needs.publish-browser.result == 'success') &&
-      (needs.plan.outputs.channel != 'stable' || needs.promote-browser.result == 'success') &&
-      needs.publish-pypi.result != 'failure' && needs.publish-npm.result != 'failure' &&
-      (needs.publish-camoucat-pypi.result == 'success' || needs.publish-camoucat-pypi.result == 'skipped')
+      !cancelled() && needs.build-camoufox.result == 'success' &&
+      needs.publish-npm.result == 'success' &&
+      (needs.publish-camoufox-pypi.result == 'success' || needs.publish-camoufox-pypi.result == 'skipped')
     runs-on: ubuntu-24.04
     permissions:
       id-token: write # trusted publishing and provenance
@@ -539,7 +531,7 @@ jobs:
           registry-url: https://registry.npmjs.org
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: camoucat-npm-dist
+          name: camoufox-npm-dist
           path: npm-dist
       # `./` keeps npm from reading `npm-dist/<file>.tgz` as a GitHub owner/repo.
       - run: npm publish ./npm-dist/*.tgz --access public --tag "${{ needs.plan.outputs.dist_tag }}"

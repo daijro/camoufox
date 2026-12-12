@@ -66,9 +66,9 @@ NOISE_FLOOR_MB = 12.0
 
 async def _churn(binary, server, mechanism: str, n: int, psutil_mod) -> float:
     """Run one churn page and return the content process's growth, in MB."""
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
-    async with AsyncCamoufox(
+    async with AsyncCamoucat(
         executable_path=str(binary), headless=True, i_know_what_im_doing=True
     ) as browser:
         context = await browser.new_context()
@@ -134,10 +134,10 @@ async def test_the_parent_does_not_grow_while_a_content_process_churns(binary, p
     Containment is a property in its own right: if churn in one tab pushed the
     parent up, one bad page would degrade every other tab in the browser.
     """
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
     with ChurnServer() as server:
-        async with AsyncCamoufox(
+        async with AsyncCamoucat(
             executable_path=str(binary), headless=True, i_know_what_im_doing=True
         ) as browser:
             context = await browser.new_context()

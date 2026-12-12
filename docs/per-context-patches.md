@@ -1,10 +1,10 @@
 # Per-context fingerprint patches
 
 `CAMOU_CONFIG` sets one identity for the whole browser. The per-context patches
-let each Playwright context carry its own, so one Camoufox process can run many
+let each Playwright context carry its own, so one Camoucat process can run many
 sessions that do not correlate. The launchers use them through `NewContext()`
-([Python](https://github.com/CamouBrowser/camoucore/blob/main/python/camoufox/docs/README.md#one-browser-many-identities),
-[TypeScript](https://github.com/CamouBrowser/camoucore/blob/main/typescript/camoufox/docs/README.md#one-browser-many-identities)); this page is
+([Python](https://github.com/CamouBrowser/camoucore/blob/main/python/camoucat/docs/README.md#one-browser-many-identities),
+[TypeScript](https://github.com/CamouBrowser/camoucore/blob/main/typescript/camoucat/docs/README.md#one-browser-many-identities)); this page is
 for people working on the patches or driving the browser without a launcher.
 
 ## The setters
@@ -51,7 +51,7 @@ build without the patches.
 ```javascript
 import { firefox } from "playwright-core";
 
-const browser = await firefox.launch({ executablePath: "/path/to/camoufox-bin" });
+const browser = await firefox.launch({ executablePath: "/path/to/camoucat-bin" });
 const context = await browser.newContext();
 await context.addInitScript((v) => {
   const w = window;

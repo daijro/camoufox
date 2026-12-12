@@ -19,7 +19,7 @@ events it sends, never a second layer of delays on top of its own.
 `keyboard`, `scroll`) runs one engine in the driver process:
 
 ```python
-from camoufox.humanize import myuri, raw
+from camoucat.humanize import myuri, raw
 
 humanize = {"mouse": myuri(), "scroll": raw(), "seed": 1234, "settings": {"typing": {"wpm": 70}}}
 ```
@@ -33,7 +33,7 @@ humanize = {"mouse": myuri(), "scroll": raw(), "seed": 1234, "settings": {"typin
 - `myuri(part=fn)` replaces one of myuri's parts (`move`, `press`, `point`,
   `reaches`, `into_view`, `wheel`, `type`, `key`) with your function and keeps
   the rest; the README's "Replacing a part" has the call signatures. myuri is
-  the one implementation of the smart actions: Camoufox adapts Playwright to
+  the one implementation of the smart actions: Camoucat adapts Playwright to
   it and adds none of its own.
 - `cursory()` is another name for `myuri()`: myuri runs cursory's paths.
 - `raw()` is Playwright as it is.
@@ -42,7 +42,7 @@ humanize = {"mouse": myuri(), "scroll": raw(), "seed": 1234, "settings": {"typin
 - `settings` are [myuri's](https://github.com/JWriter20/Myuri#settings), checked by myuri before launch. The seed
   draws one person around them for the whole browser (myuri's
   `profile_from_seed(seed, settings, os)`), so one seed types, moves and
-  scrolls at one speed. A Camoufox identity points with a mouse unless
+  scrolls at one speed. A Camoucat identity points with a mouse unless
   `settings["scroll"]["device"]` says otherwise.
 - Nothing about humanize reaches the browser's config. The `humanize*` keys are
   marked `removed` in `browser/settings/properties.json`.

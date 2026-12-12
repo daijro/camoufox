@@ -12,7 +12,7 @@ inputs:
 
 outputs:
   binary:
-    description: Absolute path to camoufox-bin
+    description: Absolute path to camoucat-bin
     value: ${{ steps.unpack.outputs.binary }}
 
 runs:
@@ -41,8 +41,8 @@ runs:
       run: |
         mkdir -p .ci-browser
         zstd -d -c camoufox-dist.tar.zst | tar -C .ci-browser -xf -
-        binary="$(realpath .ci-browser/bin/camoufox-bin)"
-        test -x "$binary" || { echo "::error::camoufox-bin missing from the artifact"; exit 1; }
+        binary="$(realpath .ci-browser/bin/camoucat-bin)"
+        test -x "$binary" || { echo "::error::camoucat-bin missing from the artifact"; exit 1; }
         # The Python API resolves properties.json next to the binary, and
         # camoufox.cfg is where every spoofing pref lives. Without either, the
         # browser either refuses to launch or launches as plain Firefox.

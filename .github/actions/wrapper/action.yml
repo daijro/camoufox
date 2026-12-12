@@ -1,19 +1,26 @@
 name: Build a release wrapper
 description: >-
-  Build and check one release wrapper for release.yml: `camoufox` (the
-  checkout's pyproject.toml, camoufox/, camoufox_pin/ and npm/), or an alias
-  of it such as `camoucat` (written from the stamped checkout by
+  Build and check one release wrapper for release.yml: `camoucat` (the
+  checkout's pyproject.toml, camoucat/, camoucat_pin/ and npm/), or an alias
+  of it such as `camoufox` (written from the stamped checkout by
   `ci.release alias`). The checkout is stamped with the release's versions and
   browser pin, the Python and npm packages are built and installed into fresh
   environments, ci/check_wrapper.py checks both against camoucore's wrapper
   contract, `ci.release lib-diff` says which registries the release changes,
   and the packages are uploaded as `<name>-python-dist` and `<name>-npm-dist`
-  for the publish jobs, which upload exactly those files.
+  for the publish jobs, which upload exactly those files. An alias depends on
+  `requires` (camoucat) at its own version and ships no pin: it is installed
+  with that package's build, and publishes when that one does, so it has no
+  lib-diff of its own.
 
 inputs:
   name:
-    description: The package, camoufox or an alias in ci/release.py's ALIASES
+    description: The package, camoucat or an alias in ci/release.py's ALIASES
     required: true
+  requires:
+    description: For an alias, the package it depends on, built by an earlier job of this run
+    required: false
+    default: ""
   browser-tag:
     required: true
   py-version:
@@ -52,15 +59,26 @@ runs:
       run: |
         .venv/bin/python -m ci.release stamp \
           --browser-tag "$BROWSER_TAG" --py-version "$PY_VERSION" --npm-version "$NPM_VERSION"
-        cat camoufox_pin/browser-pin.json
-        cmp camoufox_pin/browser-pin.json npm/camoufox_pin/browser-pin.json
-        if [ "$NAME" = camoufox ]; then
+        cat camoucat_pin/browser-pin.json
+        cmp camoucat_pin/browser-pin.json npm/camoucat_pin/browser-pin.json
+        if [ "$NAME" = camoucat ]; then
           src="$GITHUB_WORKSPACE"
         else
           src="$RUNNER_TEMP/$NAME-wrapper"
           .venv/bin/python -m ci.release alias --name "$NAME" --out "$src"
         fi
         echo "WRAPPER_SRC=$src" >> "$GITHUB_ENV"
+
+    - if: inputs.requires != ''
+      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      with:
+        name: ${{ inputs.requires }}-python-dist
+        path: ${{ runner.temp }}/requires-python
+    - if: inputs.requires != ''
+      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      with:
+        name: ${{ inputs.requires }}-npm-dist
+        path: ${{ runner.temp }}/requires-npm
 
     - name: Build the Python package
       shell: bash
@@ -74,14 +92,17 @@ runs:
       shell: bash
       env:
         NAME: ${{ inputs.name }}
+        REQUIRES: ${{ inputs.requires }}
         BROWSER_TAG: ${{ inputs.browser-tag }}
       run: |
         .venv/bin/python - <<'EOF'
         import glob, json, os, zipfile
-        name, tag = os.environ["NAME"], os.environ["BROWSER_TAG"]
+        name, requires, tag = os.environ["NAME"], os.environ["REQUIRES"], os.environ["BROWSER_TAG"]
         wheel = glob.glob(f"{name}-python-dist/*.whl")[0]
         z = zipfile.ZipFile(wheel)
-        pin = json.loads(z.read(f"{name}_pin/browser-pin.json"))
+        # An alias's pin is the one in the package it depends on.
+        pinned = zipfile.ZipFile(glob.glob(f"{os.environ['RUNNER_TEMP']}/requires-python/*.whl")[0]) if requires else z
+        pin = json.loads(pinned.read(f"{requires or name}_pin/browser-pin.json"))
         assert pin["tag"] == tag, pin
         # The wrapper's licence (MIT), not the browser sources' (MPL-2.0).
         assert [n for n in z.namelist() if "/licenses/" in n] == [
@@ -89,10 +110,11 @@ runs:
         print(f"{wheel} pins {pin['tag']}")
         EOF
         python3 -m venv "$RUNNER_TEMP/smoke"
-        "$RUNNER_TEMP/smoke/bin/pip" install "$NAME-python-dist"/*.whl
+        "$RUNNER_TEMP/smoke/bin/pip" install "$NAME-python-dist"/*.whl \
+          ${REQUIRES:+--find-links "$RUNNER_TEMP/requires-python"}
         test "$("$RUNNER_TEMP/smoke/bin/python" -c 'import importlib.metadata as m; print(m.version("camoucore"))')" \
           = "$(echo "$driver" | sed 's/-beta\./b/')"
-        # Out of the checkout, whose camoufox/ would shadow the installed one.
+        # Out of the checkout, whose camoucat/ would shadow the installed one.
         (cd "$RUNNER_TEMP" && "$RUNNER_TEMP/smoke/bin/python" "$GITHUB_WORKSPACE/ci/check_wrapper.py" \
           --launcher "$NAME" --exact-camoucore --pin-tag "$BROWSER_TAG")
 
@@ -105,11 +127,13 @@ runs:
       shell: bash
       env:
         NAME: ${{ inputs.name }}
+        REQUIRES: ${{ inputs.requires }}
         BROWSER_TAG: ${{ inputs.browser-tag }}
       run: |
-        tag=$(node -p "require(process.env.WRAPPER_SRC + '/npm/' + process.env.NAME + '_pin/browser-pin.json').tag")
+        pinned="${REQUIRES:-$NAME}"
+        tag=$(node -p "require('$GITHUB_WORKSPACE/npm/${pinned}_pin/browser-pin.json').tag")
         test "$tag" = "$BROWSER_TAG" || {
-          echo "::error::${NAME}_pin pins '$tag', expected $BROWSER_TAG"; exit 1; }
+          echo "::error::${pinned}_pin pins '$tag', expected $BROWSER_TAG"; exit 1; }
         mkdir "$NAME-npm-dist"
         # Packed from npm/, so the tarball's LICENSE is npm/LICENSE (MIT):
         # npm adds a package root's LICENSE whatever `files` says.
@@ -118,12 +142,14 @@ runs:
         # The wrapper resolves its camoucore, exports camoucore/<name>, runs
         # the CLI and the MCP server, and its pin wins.
         mkdir "$RUNNER_TEMP/npm-smoke"
-        npm i --prefix "$RUNNER_TEMP/npm-smoke" "$PWD/$NAME-npm-dist"/*.tgz
+        npm i --prefix "$RUNNER_TEMP/npm-smoke" "$PWD/$NAME-npm-dist"/*.tgz \
+          ${REQUIRES:+"$RUNNER_TEMP"/requires-npm/*.tgz}
         (cd "$RUNNER_TEMP" && "$RUNNER_TEMP/smoke/bin/python" "$GITHUB_WORKSPACE/ci/check_wrapper.py" \
           --launcher "$NAME" --no-python --exact-camoucore --npm-dir "$RUNNER_TEMP/npm-smoke" \
           --pin-tag "$BROWSER_TAG")
 
     - id: diff
+      if: inputs.requires == ''
       name: Which registries this release changes anything on
       # A package identical to the newest one on its registry is not
       # published again under a new number.

@@ -1,11 +1,11 @@
-# Contributing to Camoufox
+# Contributing to Camoucat
 
 Thanks for your interest in contributing.
 
 | Contribution | How |
 |---|---|
 | Bug report | Open an issue with steps to reproduce, expected behaviour and actual behaviour. |
-| Detection report | Use the "Camoufox detected" issue template. |
+| Detection report | Use the "Camoucat detected" issue template. |
 | Feature request | Open an issue describing the use case. |
 | Code or docs | Fork, branch, and open a pull request tied to an issue. |
 
@@ -23,15 +23,15 @@ enables it, so a rebuild after a small change takes about 5 minutes instead of
 
 | Change | Repository |
 |---|---|
-| The launchers, Python and TypeScript: launch options, fingerprint generation and its data files, geoip, `camoufox fetch` and the rest of the CLI, the MCP server | [CamouBrowser/camoucore](https://github.com/CamouBrowser/camoucore), where they ship in the one `camoucore` package as `camoucore.camoufox` (npm: `camoucore/camoufox`). Code, tests and issues go there ([Python](https://github.com/CamouBrowser/camoucore/blob/main/python/camoufox/docs/README.md#development), [TypeScript](https://github.com/CamouBrowser/camoucore/blob/main/typescript/camoufox/docs/README.md#development)). |
+| The launchers, Python and TypeScript: launch options, fingerprint generation and its data files, geoip, `camoucat fetch` and the rest of the CLI, the MCP server | [CamouBrowser/camoucore](https://github.com/CamouBrowser/camoucore), where they ship in the one `camoucore` package as `camoucore.camoucat` (npm: `camoucore/camoucat`). Code, tests and issues go there ([Python](https://github.com/CamouBrowser/camoucore/blob/main/python/camoucat/docs/README.md#development), [TypeScript](https://github.com/CamouBrowser/camoucore/blob/main/typescript/camoucat/docs/README.md#development)). |
 | The browser: patches, settings, fonts, the build, its tests and CI | Here. |
-| The `camoufox` release wrapper (`pyproject.toml`, `camoufox/`, `camoufox_pin/`, `npm/`): camoucore's launcher under the `camoufox` name, an exact `camoucore` pin and the browser pin | Here, but it holds no launcher code: one alias `__init__.py` and version pins. |
+| The `camoucat` release wrapper (`pyproject.toml`, `camoucat/`, `camoucat_pin/`, `npm/`): camoucore's launcher under the `camoucat` name, an exact `camoucore` pin and the browser pin | Here, but it holds no launcher code: one alias `__init__.py` and version pins. |
 
 A change that needs both is a pair of pull requests that test against each
 other; the browser lands and ships first, then the launcher
 ([`ci/README.md`](ci/README.md#a-paired-change)). The static CI job fails a pull
 request here that adds launcher code (`python/`, `typescript/`, a
-`camoufox/` module other than `__init__.py` and `__main__.py`, or Python or TypeScript
+`camoucat/` module other than `__init__.py` and `__main__.py`, or Python or TypeScript
 outside `browser/`, `ci/` and `.github/`); open it against camoucore
 instead.
 
@@ -77,9 +77,9 @@ does not stand in for the other. How they differ:
 ## Reporting issues
 
 Search existing issues first. A launcher problem (options, identities, install,
-`camoufox fetch`) belongs in [camoucore's issues](https://github.com/CamouBrowser/camoucore/issues);
+`camoucat fetch`) belongs in [camoucore's issues](https://github.com/CamouBrowser/camoucore/issues);
 a browser one (a patch, a detection, a crash) here. Include:
 
-- Camoufox package and browser version (`camoufox version`)
+- Camoucat package and browser version (`camoucat version`)
 - OS, and your Python or Node.js version
 - A minimal reproducible example

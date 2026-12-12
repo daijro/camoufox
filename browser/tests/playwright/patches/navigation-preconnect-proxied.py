@@ -85,7 +85,7 @@ def prefetch_from(context, name: str) -> None:
 
 
 def main() -> int:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     origin = Listener(own_address())
     proxy = Listener("127.0.0.1")
@@ -95,16 +95,16 @@ def main() -> int:
     env = {**os.environ, "MOZ_LOG": "append,nsHostResolver:5", "MOZ_LOG_FILE": str(Path(resolver_log.name) / "resolver")}
     launch = dict(headless=True, os="linux", executable_path=str(resolve_binary()), i_know_what_im_doing=True, env=env)
 
-    with Camoufox(**launch) as browser:
+    with Camoucat(**launch) as browser:
         # First: a proxied context turns prefetch off for the whole browser.
         prefetch_from(browser.new_context(), "direct-prefetch.test")
         prefetch_from(browser.new_context(proxy={"server": server}), "context-prefetch.test")
-    with Camoufox(**launch, proxy={"server": server}, geoip=False) as browser:
+    with Camoucat(**launch, proxy={"server": server}, geoip=False) as browser:
         prefetch_from(browser.new_context(), "launch-prefetch.test")
     resolved = "".join(path.read_text(errors="replace") for path in Path(resolver_log.name).iterdir())
     resolver_log.cleanup()
 
-    with Camoufox(**launch) as browser:
+    with Camoucat(**launch) as browser:
         direct = connections_during(origin, lambda: browser.new_page().goto(url))
         served_before = proxy.connections
         around_context = connections_during(
@@ -115,7 +115,7 @@ def main() -> int:
         routed_page.route("**/*", lambda route: route.fulfill(status=200, content_type="text/html", body=PAGE))
         around_route = connections_during(origin, lambda: routed_page.goto(url))
 
-    with Camoufox(**launch, proxy={"server": server}, geoip=False) as browser:
+    with Camoucat(**launch, proxy={"server": server}, geoip=False) as browser:
         served_before = proxy.connections
         around_launch = connections_during(origin, lambda: browser.new_page().goto(url))
         served_launch = proxy.connections - served_before
