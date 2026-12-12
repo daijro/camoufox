@@ -28,7 +28,7 @@ the package; pass --dump-union to see them) so the gap stays visible.
 
 Usage (build machine, after the bundle changed):
     python3 scripts/gen-fonts-json.py [--camoucore DIR] [--bundle bundle/fonts]
-                                      [--out <camoucore>/python/camoufox/src/fonts.json]
+                                      [--out <camoucore>/python/camoucat/src/fonts.json]
                                       [--manifest scripts/data/font-manifests.json]
                                       [--print-bases] [--dump-union DIR]
 

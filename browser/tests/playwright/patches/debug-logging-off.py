@@ -29,9 +29,9 @@ TIMEOUT_S = 180
 
 
 def probe(config: dict) -> None:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
-    with Camoufox(headless=True, os="linux", config=config, main_world_eval=True,
+    with Camoucat(headless=True, os="linux", config=config, main_world_eval=True,
                   i_know_what_im_doing=True,
                   executable_path=str(resolve_binary())) as browser:
         page = browser.new_page()

@@ -18,7 +18,7 @@ from importlib.resources import files
 import pytest
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
-PACKAGE = files("camoucore.camoufox")
+PACKAGE = files("camoucore.camoucat")
 
 
 def _aliases():

@@ -67,8 +67,8 @@ def undriven(binary, options, url):
 
 
 def main() -> int:
-    from camoufox import launch_options
-    from camoufox.sync_api import Camoufox
+    from camoucat import launch_options
+    from camoucat.sync_api import Camoucat
 
     binary = resolve_binary()
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
@@ -85,7 +85,7 @@ def main() -> int:
             subprocess.run(["pkill", "-9", "-f", profile], capture_output=True)
             proc.wait()
         server.arrived = threading.Event()
-        with Camoufox(executable_path=str(binary), headless=True, os="linux") as browser:
+        with Camoucat(executable_path=str(binary), headless=True, os="linux") as browser:
             browser.new_page().goto(url)
             if server.arrived.wait(PAGE_TIMEOUT_S):
                 lists["driven"] = server.names

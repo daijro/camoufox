@@ -19,8 +19,8 @@ half gives fast feedback:
 
 Run:
     python3 -m ci.run_native --subset rules
-    python3 -m ci.run_native --subset browser --binary path/to/camoufox-bin
-    CAMOUFOX_GPU=01:00.0 python3 -m ci.run_native --subset gpu --binary path/to/camoufox-bin
+    python3 -m ci.run_native --subset browser --binary path/to/camoucat-bin
+    CAMOUFOX_GPU=01:00.0 python3 -m ci.run_native --subset gpu --binary path/to/camoucat-bin
 """
 
 from __future__ import annotations

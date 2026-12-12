@@ -78,9 +78,9 @@ TYPED = "Ab 1é"
 
 
 def probe(binary):
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
-    with Camoufox(executable_path=str(binary), headless=True, os="linux") as browser:
+    with Camoucat(executable_path=str(binary), headless=True, os="linux") as browser:
         page = browser.new_page()
         page.set_content(PAGE)
         page.evaluate(RECORD)
@@ -126,9 +126,9 @@ def probe(binary):
 
 
 def probe_mac(binary):
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
-    with Camoufox(executable_path=str(binary), headless=True, os="macos") as browser:
+    with Camoucat(executable_path=str(binary), headless=True, os="macos") as browser:
         page = browser.new_page()
         page.set_content(PAGE)
         page.evaluate(RECORD)
@@ -137,10 +137,10 @@ def probe_mac(binary):
 
 
 def probe_shared_process(binary):
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     prefs = {"dom.ipc.processCount": 1, "dom.ipc.processCount.webIsolated": 1}
-    with Camoufox(executable_path=str(binary), headless=True, os="linux", firefox_user_prefs=prefs) as browser:
+    with Camoucat(executable_path=str(binary), headless=True, os="linux", firefox_user_prefs=prefs) as browser:
         context = browser.new_context()
         pages = [context.new_page(), context.new_page()]
         for page in pages:

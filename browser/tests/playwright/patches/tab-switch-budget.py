@@ -104,11 +104,11 @@ async def check(background, front, m) -> list:
 
 
 async def main() -> int:
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
     port = free_port()
     with hidden_display():
-        async with AsyncCamoufox(
+        async with AsyncCamoucat(
                 headless=False, executable_path=str(resolve_binary()), args=marionette_args(), env=marionette_env(),
                 firefox_user_prefs={"marionette.port": port}, humanize=False, i_know_what_im_doing=True) as browser:
             context = await browser.new_context()

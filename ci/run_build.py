@@ -68,7 +68,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 1
 
     if not args.preflight:
-        packages = sorted((BROWSER_ROOT / "dist").glob(f"camoufox-*-{args.target[:3]}.{args.arch}.zip"))
+        packages = sorted((BROWSER_ROOT / "dist").glob(f"camoucat-*-{args.target[:3]}.{args.arch}.zip"))
         if not packages:
             result.note(
                 "multibuild.py reported success but browser/dist holds no package. Treating as "

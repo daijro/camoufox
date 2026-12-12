@@ -56,7 +56,7 @@ def background_loads(log_dir: Path) -> int:
 
 
 def main() -> int:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     binary = resolve_binary()
     site = tempfile.mkdtemp()
@@ -70,7 +70,7 @@ def main() -> int:
     created = 0
     hang = None
     try:
-        with Camoufox(headless=True, executable_path=str(binary), env=env,
+        with Camoucat(headless=True, executable_path=str(binary), env=env,
                       i_know_what_im_doing=True) as browser:
             for _ in range(CONTEXTS):
                 ctx = browser.new_context()

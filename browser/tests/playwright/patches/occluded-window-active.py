@@ -44,7 +44,7 @@ FRAMES_IN_2S = """() => new Promise(resolve => {
 def probe(binary):
     from playwright.sync_api import sync_playwright
 
-    from camoufox import launch_options
+    from camoucat import launch_options
 
     def launch(p, window):
         return p.firefox.launch(**launch_options(

@@ -36,14 +36,14 @@ CREDENTIALS = ("camoufox", "secret")
 
 
 def run(site: PushSite, credentials) -> bool:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     proxy = RefusingProxy(credentials)
     settings = {"server": f"http://127.0.0.1:{proxy.server_address[1]}"}
     if credentials:
         settings.update(username=credentials[0], password=credentials[1])
 
-    with Camoufox(
+    with Camoucat(
         headless=True,
         os="linux",
         executable_path=str(resolve_binary()),

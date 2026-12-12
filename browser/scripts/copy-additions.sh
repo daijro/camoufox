@@ -33,7 +33,7 @@ run 'touch moz.build'
 popd > /dev/null
 
 # Generate Assets.car for macOS builds (if on macOS) or ensure it exists
-if [[ ! -f ../additions/browser/branding/camoufox/Assets.car ]]; then
+if [[ ! -f ../additions/browser/branding/camoucat/Assets.car ]]; then
     echo "Generating Assets.car..."
     bash ../scripts/generate-assets-car.sh
 fi

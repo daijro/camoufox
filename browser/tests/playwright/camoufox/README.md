@@ -1,6 +1,6 @@
-# Camoufox's own Playwright tests
+# Camoucat's own Playwright tests
 
-Tests for behaviour that is **specific to Camoufox** and therefore has no
+Tests for behaviour that is **specific to Camoucat** and therefore has no
 upstream equivalent -- either because upstream never tested it, or because
 upstream tests for the stock-Firefox behaviour that this fork deliberately does
 not have.
@@ -13,12 +13,12 @@ here is frozen, so nothing here goes stale the way a vendored suite does.
 
 Write a test here when, and only when, one of these is true:
 
-- **Camoufox has a behaviour upstream has no test for.** `test_route_request_fingerprint.py`
+- **Camoucat has a behaviour upstream has no test for.** `test_route_request_fingerprint.py`
   is the example: enabling request interception must not change what a request
   looks like on the wire (daijro/camoufox#428, #271). Stock Playwright does not
   care, so upstream has nothing to say about it.
 
-- **Upstream asserts the stock-Firefox behaviour and Camoufox is right not to
+- **Upstream asserts the stock-Firefox behaviour and Camoucat is right not to
   match it.** The upstream test is skiplisted in `ci/skiplist.yml` and the
   version here takes over guarding the behaviour.
 

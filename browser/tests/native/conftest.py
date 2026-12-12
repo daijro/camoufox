@@ -8,7 +8,7 @@ that a context and a browser mean what we say they mean, and that decisions the
 project has already made are still in force.
 
 Run:
-    python3 -m ci.run_native --binary path/to/camoufox-bin
+    python3 -m ci.run_native --binary path/to/camoucat-bin
     CAMOUFOX_EXECUTABLE_PATH=... python3 -m pytest browser/tests/native -q
 """
 
