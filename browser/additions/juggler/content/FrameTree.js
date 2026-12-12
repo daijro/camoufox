@@ -608,7 +608,8 @@ class Frame {
       return world;
     }
     let sandbox;
-    if (useMaster && ChromeUtils.camouGetBool('forceScopeAccess', false)) {
+    const forceScopeAccess = ChromeUtils.camouGetBool('forceScopeAccess', false);
+    if (useMaster && forceScopeAccess) {
       sandbox = this._getMasterSandbox();
     } else {
       // An expanded principal cannot hold the system principal, which
@@ -660,6 +661,69 @@ class Frame {
         writable: true,
         enumerable: false,
       });
+    }
+    // Camoufox: let Playwright's selector engine pierce closed shadow roots
+    // in named worlds when `forceScopeAccess` is on (#1030).
+    //
+    // Locators run the injected selector engine in a named (utility) world,
+    // which is created here without `useMaster`, so it has no privileged
+    // principal. The engine pierces via the spec `.shadowRoot` accessor,
+    // which upstream returns null for a closed root, so a locator inside one
+    // matched nothing even though evaluate() in the master sandbox could
+    // read `shadowRootUnl`.
+    //
+    // Redefining the accessor on the sandbox-side `Element.prototype` lands
+    // on that Xray wrapper's expando: this world's view of the property only,
+    // never the page's own prototype, which page script reads exactly as
+    // stock. The default world is deliberately excluded -- evaluate()'s spec
+    // `.shadowRoot` must stay null for a closed root.
+    //
+    // The getter cannot simply read `this.shadowRootUnl` through a waived
+    // chrome function: `shadowRootUnl`'s gate
+    // (`Document::IsCallerChromeOrAddon`) reads the subject principal of the
+    // realm the Xray traps enter -- the wrapper's compartment -- so a waived
+    // access dispatched from this page-principal sandbox presents the page
+    // principal and the property stays undefined (as does resolving its
+    // descriptor on the waived prototype chain, where the same gate decides
+    // whether the property exists at all). Nor can this sandbox carry the
+    // system principal instead: the utility world's own injected code must
+    // keep the extended page principal, or operations like the `document`
+    // writes behind `set_content` throw "The operation is insecure".
+    //
+    // So the exported getter calls the native `shadowRootUnl` getter
+    // directly. That getter is extracted in the master sandbox -- the
+    // system-realm sandbox where evaluate() reads the property -- and a
+    // native WebIDL getter carries no home realm, so calling it from chrome
+    // code presents the system principal to the gate. It falls back to the
+    // spec accessor when the privileged getter yields nothing, and the
+    // setter forwards to the stock setter. Named-world sandboxes are
+    // created fresh per call, so the accessor is installed once at creation.
+    if (name && forceScopeAccess) {
+      const shadowRootUnlGetter = Cu.evalInSandbox(
+        "Object.getOwnPropertyDescriptor(Element.prototype, 'shadowRootUnl')?.get",
+        this._getMasterSandbox(),
+      );
+      Cu.exportFunction(
+        target => {
+          const element = Cu.waiveXrays(target);
+          return shadowRootUnlGetter?.call(element) ?? element.shadowRoot;
+        },
+        sandbox,
+        {defineAs: '__camoufoxWaivedShadowRoot'},
+      );
+      Cu.evalInSandbox(`
+        (() => {
+          const waive = globalThis.__camoufoxWaivedShadowRoot;
+          delete globalThis.__camoufoxWaivedShadowRoot;
+          const stock = Object.getOwnPropertyDescriptor(Element.prototype, 'shadowRoot');
+          Object.defineProperty(Element.prototype, 'shadowRoot', {
+            get() { return waive(this); },
+            set(value) { stock?.set?.call(this, value); },
+            configurable: stock?.configurable ?? true,
+            enumerable: stock?.enumerable ?? true,
+          });
+        })();
+      `, sandbox);
     }
     const world = this._runtime.createExecutionContext(this.domWindow(), sandbox, {
       frameId: this.id(),
