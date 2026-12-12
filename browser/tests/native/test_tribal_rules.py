@@ -675,6 +675,35 @@ def test_per_frame_state_reset_on_navigation_is_also_released_on_dispose():
     )
 
 
+def test_network_patch_leaves_plain_http_its_own_accept_encoding():
+    # Firefox keeps three lists: plain http ("gzip, deflate"), https and
+    # dictionary. headers.Accept-Encoding stands for the https one, so plain
+    # http must not take it (it would claim br and zstd over http://).
+    patch = (BROWSER / "patches" / "network-patches.patch").read_text(encoding="utf-8")
+    override = patch.index('MaskConfig::GetString("headers.Accept-Encoding")')
+    condition = patch.index("value && (isSecure || isDictionary)", override)
+    assign = patch.index("encodingOverride.Assign", override)
+    assert condition < assign, "the Accept-Encoding override must skip the plain-http list"
+
+
+def test_network_patch_clears_the_accept_language_dirty_flag_on_override():
+    patch = (BROWSER / "patches" / "network-patches.patch").read_text(encoding="utf-8")
+    override = patch.index('MaskConfig::GetString("headers.Accept-Language")')
+    dirty_flag = patch.index("mAcceptLanguagesIsDirty = false;")
+    assert dirty_flag < override, (
+        "The Accept-Language override returns early; clear the dirty flag before it does."
+    )
+
+
+def test_locale_override_reads_config_once_into_stable_storage():
+    # One function-local static, initialised once (thread-safe in C++11): the
+    # old static std::string was reassigned on every call, so a caller on
+    # another thread could hold c_str() of a string being rewritten.
+    patch = (BROWSER / "patches" / "locale-spoofing.patch").read_text(encoding="utf-8")
+    assert "static std::string locale;" not in patch
+    assert "static const std::optional<std::string> sLocale" in patch
+
+
 def test_network_patch_reads_the_spoofed_user_agent_once():
     patch = (BROWSER / "patches" / "network-patches.patch").read_text(encoding="utf-8")
     assert "static const nsCString* MaskedUserAgent()" in patch

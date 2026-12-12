@@ -163,23 +163,30 @@ index 0192e5f6f2..a43ecf238e 100644
    if (aShouldResistFingerprinting && !mSpoofedUserAgent.IsEmpty()) {
      LOG(("using spoofed userAgent : %s\n", mSpoofedUserAgent.get()));
      return mSpoofedUserAgent;
-@@ -2107,6 +2117,10 @@ nsresult nsHttpHandler::SetAcceptLanguages() {
+@@ -2107,6 +2117,11 @@ nsresult nsHttpHandler::SetAcceptLanguages() {
    }
  
    MOZ_ASSERT(NS_IsMainThread());
+-
+   mAcceptLanguagesIsDirty = false;
++  // Camoufox: cleared before the override's early return; left set, every
++  // request rebuilt the header in AddStandardRequestHeaders.
 +  if (auto value = MaskConfig::GetString("headers.Accept-Language")) {
 +    mAcceptLanguages.Assign(nsCString(value.value().c_str()));
 +    return NS_OK;
 +  }
  
-   mAcceptLanguagesIsDirty = false;
- 
-@@ -2123,6 +2137,24 @@ nsresult nsHttpHandler::SetAcceptLanguages() {
+@@ -2123,6 +2138,29 @@ nsresult nsHttpHandler::SetAcceptLanguages() {
  
  nsresult nsHttpHandler::SetAcceptEncodings(const char* aAcceptEncodings,
                                             bool isSecure, bool isDictionary) {
 +  nsCString encodingOverride;
-+  if (auto value = MaskConfig::GetString("headers.Accept-Encoding")) {
++  // Camoufox: the override stands for the https list. Plain http keeps
++  // stock's own list ("gzip, deflate"): one value written over all three
++  // lists made http:// requests claim br and zstd, which no Firefox sends
++  // there.
++  if (auto value = MaskConfig::GetString("headers.Accept-Encoding");
++      value && (isSecure || isDictionary)) {
 +    encodingOverride.Assign(nsCString(value.value().c_str()));
 +    // Camoufox: stock builds the dictionary list as the secure list plus
 +    // network.http.accept-encoding.dictionary (PrefsChanged). The override
