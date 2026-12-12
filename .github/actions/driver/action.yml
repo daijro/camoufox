@@ -12,8 +12,9 @@ description: >-
   camoucore git ref, camoucore is first installed from that ref with
   camoucore's scripts/install-driver.sh and the wrapper goes on top without
   its dependencies, so a browser change that needs an unreleased camoucore
-  can be tested before either ships. ci/check_wrapper.py then checks the
-  install against camoucore's wrapper contract. See ci/README.md, "The driver".
+  can be tested before either ships (ci/README.md, "A paired change").
+  ci/check_wrapper.py then checks the install against camoucore's wrapper
+  contract. See ci/README.md, "The driver".
   With `wrapper: camoucat` the wrapper is the same one under the name
   release.yml also publishes it as (`python3 -m ci.release alias`), which
   needs ci/requirements.txt installed first.

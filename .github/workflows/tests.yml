@@ -156,6 +156,15 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - run: pip install -r ci/requirements.txt
+      - name: On main, ci/driver-ref names a commit
+        # Here, in the one job every run starts with, a carried push included,
+        # and before the driver is installed from the ref. A pull request names
+        # the camoucore branch it is paired with; that branch is deleted when
+        # its pull request merges, so main names a commit (ci/README.md, "A
+        # paired change").
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -m ci.check_driver_ref ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) && '--on-main' || '' }}
       # ci.versions reads the Playwright ceiling the driver declares.
       - uses: ./.github/actions/driver
         with:

@@ -248,12 +248,9 @@ def driver_version(root: Path = REPO_ROOT) -> str:
 
 def driver_ref(root: Path = REPO_ROOT) -> Optional[str]:
     """The camoucore ref in ci/driver-ref, or None when CI uses the pinned release."""
-    path = root / "ci" / "driver-ref"
-    if not path.exists():
-        return None
-    refs = [ln.strip() for ln in path.read_text(encoding="utf-8").splitlines()
-            if ln.strip() and not ln.strip().startswith("#")]
-    return refs[0] if refs else None
+    from camou_browser_ci import pair
+
+    return pair.driver_ref(root) or None
 
 
 def driver_published(version: str) -> List[str]:

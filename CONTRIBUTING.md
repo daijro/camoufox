@@ -27,8 +27,9 @@ enables it, so a rebuild after a small change takes about 5 minutes instead of
 | The browser: patches, settings, fonts, the build, its tests and CI | Here. |
 | The `camoufox` release wrapper (`pyproject.toml`, `camoufox/`, `camoufox_pin/`, `npm/`): camoucore's launcher under the `camoufox` name, an exact `camoucore` pin and the browser pin | Here, but it holds no launcher code: one alias `__init__.py` and version pins. |
 
-A change that needs both ships the browser first, then the launcher
-([`ci/README.md`](ci/README.md#the-driver)). The static CI job fails a pull
+A change that needs both is a pair of pull requests that test against each
+other; the browser lands and ships first, then the launcher
+([`ci/README.md`](ci/README.md#a-paired-change)). The static CI job fails a pull
 request here that adds launcher code (`python/`, `typescript/`, a
 `camoufox/` module other than `__init__.py` and `__main__.py`, or Python or TypeScript
 outside `browser/`, `ci/` and `.github/`); open it against camoucore
