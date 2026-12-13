@@ -62,14 +62,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 def probe(binary):
     import json
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{srv.server_port}/"
     out = {}
     try:
-        with Camoufox(executable_path=str(binary), headless=True, os="linux", main_world_eval=True,
+        with Camoucat(executable_path=str(binary), headless=True, os="linux", main_world_eval=True,
                       i_know_what_im_doing=True) as browser:
             for name in ("plain", "mw", "plain2", "scrape"):
                 page = browser.new_page()

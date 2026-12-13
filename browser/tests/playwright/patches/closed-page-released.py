@@ -99,7 +99,7 @@ def close_and_collect(m, page, url):
 
 
 def main() -> int:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     host = own_address()
     tmp = Path(tempfile.mkdtemp())
@@ -112,7 +112,7 @@ def main() -> int:
     port = free_port()
     results = {}
     try:
-        with Camoufox(**launch_kwargs(args=marionette_args(), env=marionette_env(), firefox_user_prefs={"marionette.port": port},
+        with Camoucat(**launch_kwargs(args=marionette_args(), env=marionette_env(), firefox_user_prefs={"marionette.port": port},
                                       i_know_what_im_doing=True)) as browser:
             # One context that outlives the pages, as in a long-running crawler:
             # closing a context closes its connections.

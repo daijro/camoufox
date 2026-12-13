@@ -53,10 +53,10 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(REPO_ROOT))
 from ci._util import WORK_DIR, read_upstream_sh  # noqa: E402
 
-from camoufox import webgl  # noqa: E402
-from camoufox.fingerprints import _FPGEN_OS  # noqa: E402
+from camoucat import webgl  # noqa: E402
+from camoucat.fingerprints import _FPGEN_OS  # noqa: E402
 from camoucore.fpgen_model import load_fpgen  # noqa: E402
-from camoufox.utils import launch_options, resolve_verstr  # noqa: E402
+from camoucat.utils import launch_options, resolve_verstr  # noqa: E402
 
 ARCHIVE = "https://archive.mozilla.org/pub/firefox/releases/{version}/"
 LINUX_PACKAGE = "linux-{machine}/en-US/firefox-{version}.tar.xz"

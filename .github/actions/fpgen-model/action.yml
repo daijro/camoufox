@@ -12,7 +12,7 @@ description: >-
 
 inputs:
   python:
-    description: The interpreter camoufox is installed in
+    description: The interpreter camoucat is installed in
     required: false
     default: python3
 

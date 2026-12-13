@@ -231,7 +231,6 @@ def test_a_skip_without_a_reason_fails_the_native_gate(monkeypatch, tmp_path):
         "canvas: growth stayed under the noise floor (1.0 MB at n=150, 2.0 MB at n=600); "
         "nothing to measure a slope against",
         "no cached sandbox in this version of FrameTree.js",
-        "virtual display tests disabled for this run",
     ],
 )
 def test_allowlisted_skip_reasons(reason):
@@ -382,7 +381,7 @@ def _build_tester_run(tmp_path, monkeypatch, child):
 
     monkeypatch.setattr(bt, "WORK_DIR", tmp_path)
     monkeypatch.setattr(bt, "run", child)
-    binary = tmp_path / "camoufox-bin"
+    binary = tmp_path / "camoucat-bin"
     binary.touch()
     monkeypatch.chdir(tmp_path)
     return bt.main(["--binary", binary.name, "--evidence-dir", str(tmp_path / "evidence")])
@@ -460,7 +459,7 @@ def test_build_tester_gets_an_absolute_binary_path(tmp_path, monkeypatch):
         return Result(1, "", "")
 
     _build_tester_run(tmp_path, monkeypatch, child)
-    assert seen == [tmp_path / "camoufox-bin"]
+    assert seen == [tmp_path / "camoucat-bin"]
 
 
 def test_the_wrapper_still_pins_a_playwright_ceiling():
@@ -1681,7 +1680,7 @@ def test_build_tester_accepts_every_core_count_the_driver_presents():
     presented = set()
     from importlib.resources import files
 
-    lib = files("camoucore.camoufox")
+    lib = files("camoucore.camoucat")
     for name in ("fingerprint-presets.json", "fingerprint-presets-v150.json"):
         data = json.loads((lib / name).read_text(encoding="utf-8"))
         for rows in data.get("presets", {}).values():
@@ -1969,7 +1968,7 @@ def test_leftover_browsers_sees_content_processes(tmp_path):
     shutil.copy2(shutil.which("sh"), child)
     proc = subprocess.Popen([child, "-c", "read line"], stdin=subprocess.PIPE)
     try:
-        found = leftover_browsers(tmp_path / "camoufox-bin")
+        found = leftover_browsers(tmp_path / "camoucat-bin")
     finally:
         proc.kill()
         proc.wait()
@@ -2034,6 +2033,23 @@ def test_every_job_that_imports_the_driver_installs_it_one_way():
     for name in ("resolve", "static", "fetch-browser", "patch-guards", "build-tester", "native", "growth",
                  "sundial"):
         assert any(s.get("uses") == "./.github/actions/driver" for s in jobs[name]["steps"]), name
+
+
+def test_main_is_held_to_a_commit_in_driver_ref_before_the_driver_is_installed():
+    """A camoucore branch is deleted when its pull request merges, and a main
+    that names it then fails in the driver's checkout step. The check is in
+    `resolve`, the one job a carried push still runs."""
+    import yaml
+
+    steps = yaml.safe_load((CI_ROOT.parent / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8"))[
+        "jobs"]["resolve"]["steps"]
+    check = next(i for i, s in enumerate(steps) if "ci.check_driver_ref" in (s.get("run") or ""))
+    install = next(i for i, s in enumerate(steps) if s.get("uses") == "./.github/actions/driver")
+    assert check < install
+    # main, and the tags a release pushes onto main's commits; never a pull request.
+    run = steps[check]["run"]
+    assert "github.ref == 'refs/heads/main'" in run and "startsWith(github.ref, 'refs/tags/')" in run
+    assert "'--on-main' || ''" in run
 
 
 def test_pull_requests_verify_the_fonts():
@@ -2166,14 +2182,14 @@ def test_packaged_entries_are_readable_by_every_user(tmp_path):
     root = tmp_path / "pkg"
     (root / "addons" / "UBO").mkdir(parents=True)
     (root / "addons" / "UBO" / "manifest.json").write_text("{}")
-    (root / "camoufox-bin").write_text("")
+    (root / "camoucat-bin").write_text("")
     (root / "addons" / "UBO").chmod(0o700)
     (root / "addons" / "UBO" / "manifest.json").chmod(0o600)
-    (root / "camoufox-bin").chmod(0o700)
+    (root / "camoucat-bin").chmod(0o700)
     package.readable_by_all(str(root))
     assert stat.S_IMODE((root / "addons" / "UBO").stat().st_mode) == 0o755
     assert stat.S_IMODE((root / "addons" / "UBO" / "manifest.json").stat().st_mode) == 0o644
-    assert stat.S_IMODE((root / "camoufox-bin").stat().st_mode) == 0o755, "executables stay executable"
+    assert stat.S_IMODE((root / "camoucat-bin").stat().st_mode) == 0o755, "executables stay executable"
 
     def entry(name, mode):
         info = zipfile.ZipInfo(name)
@@ -2183,7 +2199,7 @@ def test_packaged_entries_are_readable_by_every_user(tmp_path):
     good, bad = tmp_path / "good.zip", tmp_path / "bad.zip"
     with zipfile.ZipFile(good, "w") as z:
         z.writestr(entry("camoufox/", stat.S_IFDIR | 0o755), "")
-        z.writestr(entry("camoufox/camoufox-bin", stat.S_IFREG | 0o755), "")
+        z.writestr(entry("camoufox/camoucat-bin", stat.S_IFREG | 0o755), "")
         foreign = entry("camoufox/from-windows", stat.S_IFREG | 0o600)
         foreign.create_system = 0
         z.writestr(foreign, "")

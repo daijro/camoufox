@@ -42,10 +42,10 @@ PAGE = """<!doctype html><html><body style="margin:0">
 
 
 def main() -> int:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     failures = []
-    with Camoufox(executable_path=str(resolve_binary()), headless=True, os="linux") as browser:
+    with Camoucat(executable_path=str(resolve_binary()), headless=True, os="linux") as browser:
         page = browser.new_page()
         page.set_content(PAGE)
         page.focus("#in")

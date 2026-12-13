@@ -8,7 +8,7 @@ from A to B". (Nothing in this repository holds that baseline; the auto-update
 harness does. Here the identities make a failure legible.)
 
 Run:
-    python3 -m ci.run_build_tester --binary /path/to/camoufox-bin
+    python3 -m ci.run_build_tester --binary /path/to/camoucat-bin
 """
 
 from __future__ import annotations

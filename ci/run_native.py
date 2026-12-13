@@ -19,8 +19,8 @@ half gives fast feedback:
 
 Run:
     python3 -m ci.run_native --subset rules
-    python3 -m ci.run_native --subset browser --binary path/to/camoufox-bin
-    CAMOUFOX_GPU=01:00.0 python3 -m ci.run_native --subset gpu --binary path/to/camoufox-bin
+    python3 -m ci.run_native --subset browser --binary path/to/camoucat-bin
+    CAMOUFOX_GPU=01:00.0 python3 -m ci.run_native --subset gpu --binary path/to/camoucat-bin
 """
 
 from __future__ import annotations
@@ -45,10 +45,10 @@ FILES = {
         "test_contexts_vs_browsers.py",
         "test_crash_recovery.py",
     ],
-    # Slow by construction: each mechanism is churned twice, at n and 4n, to
-    # measure whether growth scales with the count -- ~38 minutes in one
-    # process. Kept out of "browser" and run with --shard, one test per
-    # runner, so a pull request waits minutes for it rather than most of an hour.
+    # Each mechanism is churned twice, at n and 4n, under each identity OS, to
+    # measure whether growth scales with the count -- ~6 minutes in one
+    # process. Kept out of "browser" and run with --shard, so it runs beside
+    # that suite rather than after it.
     "growth": ["test_memory_growth.py"],
     # Needs a GPU, which no CI runner has, so "all" leaves it out; run it on a
     # machine with one, with CAMOUFOX_GPU naming the card.
@@ -58,9 +58,8 @@ FILES = {
 # The only skips this gate tolerates, by the distinctive part of the reason
 # each skip site passes. These judge nothing rather than miss a prerequisite:
 # there was no separate driver to kill, no such process in this build's tree,
-# growth under the noise floor leaves no slope to measure, this version of
-# FrameTree.js caches no sandbox, or the run itself opted out of the virtual
-# display tests (CI_SKIP_VIRTUAL_DISPLAY). Interpolated details -- a victim's
+# growth under the noise floor leaves no slope to measure, or this version of
+# FrameTree.js caches no sandbox. Interpolated details -- a victim's
 # name, a mechanism, the measurements -- are deliberately not spelled out.
 # Everything else fails the gate: a missing Xvfb above all, because a skip
 # reads as green and a runner without the prerequisite would pass having
@@ -70,7 +69,6 @@ ALLOWED_SKIP_REASONS = (
     "process in this build's tree",
     "growth stayed under the noise floor",
     "no cached sandbox in this version of FrameTree.js",
-    "virtual display tests disabled for this run",
 )
 
 

@@ -56,12 +56,12 @@ PROBE = """async (text) => {
 
 
 async def main() -> int:
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
     # An unreachable speech-dispatcher socket: the host backend fails to start,
     # as it does on a machine without the daemon.
     env = {**os.environ, "SPEECHD_ADDRESS": "unix_socket:/nonexistent/speechd.sock"}
-    async with AsyncCamoufox(headless=True, os="windows", env=env,
+    async with AsyncCamoucat(headless=True, os="windows", env=env,
                              executable_path=str(resolve_binary())) as browser:
         page = await browser.new_page()
         await page.goto("about:blank")
