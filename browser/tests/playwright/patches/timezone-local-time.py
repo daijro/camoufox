@@ -21,7 +21,7 @@ of the host zone is visible:
 
 Run from any venv that has playwright:
     python browser/tests/playwright/patches/timezone-local-time.py
-    python browser/tests/playwright/patches/timezone-local-time.py --binary /path/to/camoufox-bin
+    python browser/tests/playwright/patches/timezone-local-time.py --binary /path/to/camoucat-bin
 
 Which binary is tested, in order of precedence:
     --binary <path> | $CAMOUFOX_EXECUTABLE_PATH | $CAMOUFOX_BINARY | the in-tree build
