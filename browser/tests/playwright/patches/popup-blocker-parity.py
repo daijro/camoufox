@@ -79,9 +79,9 @@ def serve():
 
 
 async def probe(binary, port):
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
-    async with AsyncCamoufox(headless=True, executable_path=str(binary),
+    async with AsyncCamoucat(headless=True, executable_path=str(binary),
                              i_know_what_im_doing=True) as browser:
         context = await browser.new_context()
         page = await context.new_page()

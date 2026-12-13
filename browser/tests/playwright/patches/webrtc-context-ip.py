@@ -63,7 +63,7 @@ async def srflx_ips(page, stun: str) -> list:
 
 
 async def main() -> int:
-    from camoufox.async_api import AsyncCamoufox, AsyncNewContext
+    from camoucat.async_api import AsyncCamoucat, AsyncNewContext
 
     answering = AnsweringStun()
     stun = answering.url
@@ -71,7 +71,7 @@ async def main() -> int:
     silent.bind((own_address(), 0))
 
     checks = []
-    async with AsyncCamoufox(headless=True, os="linux", config={"webrtc:ipv4": LAUNCH_IP},
+    async with AsyncCamoucat(headless=True, os="linux", config={"webrtc:ipv4": LAUNCH_IP},
                              i_know_what_im_doing=True,
                              executable_path=str(resolve_binary())) as browser:
         page = await browser.new_page()

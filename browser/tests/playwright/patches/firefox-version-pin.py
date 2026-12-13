@@ -36,7 +36,7 @@ WORKER_UA = """async () => {
 
 
 def build_versions(binary: Path) -> dict:
-    from camoufox.pkgman import build_file
+    from camoucat.pkgman import build_file
 
     versions = {}
     for name, section, key in (("application.ini", "App", "Version"),
@@ -65,11 +65,11 @@ async def claimed(page) -> dict:
 
 
 async def identities() -> dict:
-    from camoufox.async_api import AsyncCamoufox, AsyncNewContext
+    from camoucat.async_api import AsyncCamoucat, AsyncNewContext
 
     seen = {}
     for os_name in ("windows", "macos", "linux"):
-        async with AsyncCamoufox(**launch_kwargs(os=os_name, i_know_what_im_doing=True)) as browser:
+        async with AsyncCamoucat(**launch_kwargs(os=os_name, i_know_what_im_doing=True)) as browser:
             for label, values in (
                 ("launch", await claimed(await browser.new_page())),
                 ("NewContext", await claimed(await (await AsyncNewContext(browser)).new_page())),

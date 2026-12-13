@@ -57,6 +57,8 @@ function installDriverOverrides() {
       safeForUntrustedWebProcess: true,
     },
   });
+  // A page that loads in this process has its load followed from the start.
+  ChromeUtils.importESModule('resource://gre/modules/juggler/content/main.js');
 }
 
 let browserStartupFinishedCallback;
