@@ -1101,7 +1101,7 @@ rules:
       and packaging the cross-compiled targets is all a release does first.
 
   - id: binaries-name-their-vendor
-    title: Pages see stock Firefox; the Windows binaries' version resources name Camoufox
+    title: Pages see stock Firefox; the Windows binaries' version resources name Camoucat
     check: manual   # browser/scripts/package.py vendor_claims, on every Windows package
     evidence:
       - "issue #1008: Windows Defender flags the release as Trojan:Win32/Bearfoos.A!ml"

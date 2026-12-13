@@ -1641,14 +1641,14 @@ def _version_rc(company, trademarks, copyright="License: MPL 2"):
         "1 VERSIONINFO\nBEGIN\n"
         f'            VALUE "LegalCopyright", "{copyright}"\n'
         f'            VALUE "CompanyName", "{company}"\n'
-        '            VALUE "ProductName", "Camoufox"\n'
+        '            VALUE "ProductName", "Camoucat"\n'
         f'            VALUE "LegalTrademarks", "{trademarks}"\n'
         "END\n"
     )
 
 
 def test_windows_binaries_name_the_vendor_not_mozilla(tmp_path):
-    """Each binary's version resource names Camoufox; only the copyright credits Mozilla.
+    """Each binary's version resource names Camoucat; only the copyright credits Mozilla.
 
     Release 159.0-beta.43 shipped camoufox.exe as "Mozilla Corporation" with
     Firefox's trademark line, unsigned, which antivirus reads as a file posing
@@ -1657,9 +1657,9 @@ def test_windows_binaries_name_the_vendor_not_mozilla(tmp_path):
     package = _package_module()
     objdir = tmp_path / "obj"
     (objdir / "config").mkdir(parents=True)
-    (objdir / "config" / "autoconf.mk").write_text("MOZ_APP_DISPLAYNAME = Camoufox\nMOZ_APP_VENDOR = Camoufox\n")
+    (objdir / "config" / "autoconf.mk").write_text("MOZ_APP_DISPLAYNAME = Camoucat\nMOZ_APP_VENDOR = Camoucat\n")
     (objdir / "browser" / "app").mkdir(parents=True)
-    exe = objdir / "browser" / "app" / "camoufox.exe.rc"
+    exe = objdir / "browser" / "app" / "camoucat.exe.rc"
     dll = objdir / "mozglue.dll.rc"
     # A hand-written script create_rc.py did not generate is not checked.
     (objdir / "third_party.rc").write_text('VALUE "CompanyName", "Mozilla Foundation"\n')
@@ -1667,14 +1667,14 @@ def test_windows_binaries_name_the_vendor_not_mozilla(tmp_path):
     exe.write_text(_version_rc("Mozilla Corporation", "Firefox is a Trademark of The Mozilla Foundation."))
     dll.write_text(_version_rc("Mozilla Foundation", "Mozilla"))
     assert sorted(package.vendor_claims(objdir)) == [
-        "browser/app/camoufox.exe.rc: CompanyName is 'Mozilla Corporation', not 'Camoufox'",
-        "browser/app/camoufox.exe.rc: LegalTrademarks names Mozilla or Firefox",
-        "mozglue.dll.rc: CompanyName is 'Mozilla Foundation', not 'Camoufox'",
+        "browser/app/camoucat.exe.rc: CompanyName is 'Mozilla Corporation', not 'Camoucat'",
+        "browser/app/camoucat.exe.rc: LegalTrademarks names Mozilla or Firefox",
+        "mozglue.dll.rc: CompanyName is 'Mozilla Foundation', not 'Camoucat'",
         "mozglue.dll.rc: LegalTrademarks names Mozilla or Firefox",
     ]
 
-    exe.write_text(_version_rc("Camoufox", "", "Camoufox and Mozilla Developers; available under the MPL 2 license."))
-    dll.write_text(_version_rc("Camoufox", ""))
+    exe.write_text(_version_rc("Camoucat", "", "Camoucat and Mozilla Developers; available under the MPL 2 license."))
+    dll.write_text(_version_rc("Camoucat", ""))
     assert package.vendor_claims(objdir) == []
 
 

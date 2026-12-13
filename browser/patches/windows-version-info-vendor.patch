@@ -1,8 +1,8 @@
-Camoufox: name Camoufox, not Mozilla, in the Windows version resources.
+Camoucat: name Camoucat, not Mozilla, in the Windows version resources.
 
 config/create_rc.py writes every exe's and dll's VERSIONINFO, defaulting to
 CompanyName "Mozilla Foundation" and LegalTrademarks "Mozilla", and the
-module.ver of camoufox.exe, private_browsing.exe and plugin-container.exe set
+module.ver of camoucat.exe, private_browsing.exe and plugin-container.exe set
 "Mozilla Corporation" and Firefox's trademark line. An unsigned file claiming
 to be Mozilla's reads as an impersonation to antivirus. CompanyName now
 defaults to MOZ_APP_VENDOR and the trademark line is empty; the copyright
@@ -15,7 +15,7 @@ index 5ef8d2a02a..333c1eb4b0 100644
 @@ -1,8 +1,6 @@
 -WIN32_MODULE_COMPANYNAME=Mozilla Corporation
 -WIN32_MODULE_COPYRIGHT=©Firefox and Mozilla Developers; available under the MPL 2 license.
-+WIN32_MODULE_COPYRIGHT=©Camoufox and Mozilla Developers; available under the MPL 2 license.
++WIN32_MODULE_COPYRIGHT=©Camoucat and Mozilla Developers; available under the MPL 2 license.
  WIN32_MODULE_PRODUCTVERSION=@MOZ_APP_WINVERSION@
  WIN32_MODULE_PRODUCTVERSION_STRING=@MOZ_APP_VERSION@
 -WIN32_MODULE_TRADEMARKS=Firefox is a Trademark of The Mozilla Foundation.
@@ -29,7 +29,7 @@ index 5ef8d2a02a..333c1eb4b0 100644
 @@ -1,8 +1,6 @@
 -WIN32_MODULE_COMPANYNAME=Mozilla Corporation
 -WIN32_MODULE_COPYRIGHT=©Firefox and Mozilla Developers; available under the MPL 2 license.
-+WIN32_MODULE_COPYRIGHT=©Camoufox and Mozilla Developers; available under the MPL 2 license.
++WIN32_MODULE_COPYRIGHT=©Camoucat and Mozilla Developers; available under the MPL 2 license.
  WIN32_MODULE_PRODUCTVERSION=@MOZ_APP_WINVERSION@
  WIN32_MODULE_PRODUCTVERSION_STRING=@MOZ_APP_VERSION@
 -WIN32_MODULE_TRADEMARKS=Firefox is a Trademark of The Mozilla Foundation.
