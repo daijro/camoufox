@@ -45,7 +45,7 @@ def stamped(tmp_path_factory) -> Path:
     for rel in tracked:
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REPO_ROOT / rel, root / rel)
-    release.stamp_checkout(TAG, "0.0.0", "0.0.0", "daijro/camoufox", root)
+    release.stamp_checkout(TAG, "0.0.0", "0.0.0", "daijro/camoucat", root)
     return root
 
 

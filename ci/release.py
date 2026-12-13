@@ -545,7 +545,7 @@ def checked_in_version() -> str:
 
 
 def repo_name() -> str:
-    return os.environ.get("GITHUB_REPOSITORY") or "daijro/camoufox"
+    return os.environ.get("GITHUB_REPOSITORY") or "daijro/camoucat"
 
 
 # ---------------------------------------------------------------------------
@@ -809,7 +809,7 @@ def pin_json(browser_tag: str, repo: str) -> str:
 
 def stamp_checkout(browser_tag: str, py_version: str, npm_version: str, repo: str,
                    root: Path = REPO_ROOT) -> None:
-    """Write a release's versions and browser pin into the wrapper at `root`."""
+    """Write a release's versions, browser pin and npm repository into the wrapper at `root`."""
     pin = pin_json(browser_tag, repo)
     for rel in PIN_PATHS:
         (root / rel).write_text(pin)
@@ -819,6 +819,8 @@ def stamp_checkout(browser_tag: str, py_version: str, npm_version: str, repo: st
     package_json = root / NPM_DIR / "package.json"
     pkg = json.loads(package_json.read_text())
     pkg["version"] = npm_version
+    # npm checks this against the publishing repository in the provenance.
+    pkg["repository"]["url"] = f"git+https://github.com/{repo}.git"
     package_json.write_text(json.dumps(pkg, indent=2) + "\n")
 
 
