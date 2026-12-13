@@ -271,11 +271,11 @@ def _wrapper(tmp_path):
 
 def test_stamp_writes_the_pin_and_every_version(tmp_path):
     root = _wrapper(tmp_path)
-    release.stamp_checkout("v156.0.1-beta.33", "0.5.8b2", "0.5.8-beta.2", "daijro/camoufox", root)
+    release.stamp_checkout("v156.0.1-beta.33", "0.5.8b2", "0.5.8-beta.2", "daijro/camoucat", root)
 
     for rel in release.PIN_PATHS:  # the PyPI package's and the npm package's
         assert json.loads((root / rel).read_text()) == {
-            "tag": "v156.0.1-beta.33", "repo": "daijro/camoufox", "repo_name": "Official",
+            "tag": "v156.0.1-beta.33", "repo": "daijro/camoucat", "repo_name": "Official",
             "version": "156.0.1", "build": "beta.33",
         }, rel
     assert 'version = "0.5.8b2"' in (root / "pyproject.toml").read_text()
@@ -283,6 +283,15 @@ def test_stamp_writes_the_pin_and_every_version(tmp_path):
     assert pkg["version"] == "0.5.8-beta.2"
     # Only the wrapper's own version moves; the camoucore pin stays exact.
     assert release.driver_version(root) == release.driver_version()
+
+
+def test_stamp_names_the_repository_that_publishes(tmp_path):
+    """npm refuses a package whose repository.url is not the repository its
+    provenance names, so a release after a rename publishes nothing (0.5.10)."""
+    root = _wrapper(tmp_path)
+    release.stamp_checkout("v156.0.1-beta.33", "0.5.8", "0.5.8", "someone/renamed", root)
+    pkg = json.loads((root / "npm/package.json").read_text())
+    assert pkg["repository"]["url"] == "git+https://github.com/someone/renamed.git"
 
 
 def test_stamp_takes_both_versions_or_neither():
@@ -295,7 +304,7 @@ def test_the_pin_and_the_driver_agree_on_its_format(tmp_path):
     """What stamp writes is what the installed driver's loader reads."""
     browser_pin = pytest.importorskip("camoucat.browser_pin")
     root = _wrapper(tmp_path)
-    release.stamp_checkout("v156.0.1-beta.33", "0.5.8", "0.5.8", "daijro/camoufox", root)
+    release.stamp_checkout("v156.0.1-beta.33", "0.5.8", "0.5.8", "daijro/camoucat", root)
     pin = browser_pin.load_pin(root / "camoucat_pin" / "browser-pin.json")
     assert (pin.repo_name, pin.version, pin.build, pin.tag) == \
         ("official", "156.0.1", "beta.33", "v156.0.1-beta.33")
@@ -546,7 +555,7 @@ def _alias(tmp_path, stamp=None):
     for d in ("camoucat", release.PIN_PACKAGE, release.NPM_DIR):
         shutil.copytree(release.REPO_ROOT / d, src / d, ignore=shutil.ignore_patterns("__pycache__", "node_modules"))
     if stamp:
-        release.stamp_checkout(*stamp, "daijro/camoufox", src)
+        release.stamp_checkout(*stamp, "daijro/camoucat", src)
     out = tmp_path / "camoufox"
     written = release.alias_wrapper("camoufox", out, src)
     return src, out, written
@@ -586,7 +595,7 @@ def test_the_camoufox_wrapper_is_the_camoucat_wrapper_under_its_old_name(tmp_pat
     assert not [k for k in [*pkg["exports"], *pkg["files"]] if "_pin" in k]
     # The repository and the website keep their names.
     assert pkg["repository"] == theirs["repository"] and pkg["homepage"] == theirs["homepage"]
-    assert 'Repository = "https://github.com/daijro/camoufox"' in pyproject
+    assert 'Repository = "https://github.com/daijro/camoucat"' in pyproject
     for f in written:
         if f.name not in release.VERBATIM:
             text = re.sub(r"https?://\S+", "", f.read_text())

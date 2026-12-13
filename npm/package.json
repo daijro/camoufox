@@ -41,11 +41,11 @@
   "homepage": "https://camoufox.com",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/daijro/camoufox.git",
+    "url": "git+https://github.com/daijro/camoucat.git",
     "directory": "npm"
   },
   "bugs": {
-    "url": "https://github.com/daijro/camoufox/issues"
+    "url": "https://github.com/daijro/camoucat/issues"
   },
   "engines": {
     "node": ">= 22.15"

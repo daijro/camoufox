@@ -59,7 +59,7 @@ camoucat = "camoucore.camoucat.__main__:cli"
 
 [project.urls]
 Homepage = "https://camoufox.com/python"
-Repository = "https://github.com/daijro/camoufox"
+Repository = "https://github.com/daijro/camoucat"
 Launcher = "https://github.com/CamouBrowser/camoucore"
 
 [tool.poetry]
