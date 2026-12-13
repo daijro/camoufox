@@ -31,7 +31,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import resolve_binary  # noqa: E402
 
-CAMOUFOX = files("camoucore.camoufox")
+LAUNCHER = files("camoucore.camoucat")
 
 # Families a generic (monospace/serif) can resolve to on a stock host. They
 # stay in the context's list so the baselines measure what they measured
@@ -63,7 +63,7 @@ PROBE = """async (fonts) => {
 
 
 def candidates() -> list:
-    lists = json.loads((CAMOUFOX / "fonts.json").read_text())
+    lists = json.loads((LAUNCHER / "fonts.json").read_text())
     return sorted(set().union(*lists.values()) | GENERIC_FAMILIES)
 
 
