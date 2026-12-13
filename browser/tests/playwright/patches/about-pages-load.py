@@ -10,7 +10,7 @@ about: page and none could be evaluated (#1108).
 
 Run against a specific build:
     CAMOUCAT_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/about-pages-load.py
-(without the env var it uses the camoucat-managed browser download.)
+(without the env var it uses the in-tree build.)
 
 What PASS means, for each page, each on a new page of one browser:
     * goto() returns, with the page at that URL (whatever fragment the page

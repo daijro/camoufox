@@ -13,7 +13,7 @@ pending, and later evaluations in the same worker must still work.
 
 Run against a specific build:
     CAMOUCAT_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/worker-promise-attach.py
-(without the env var it uses the camoucat-managed browser download.)
+(without the env var it uses the in-tree build.)
 
 What PASS means:
     * in a worker whose Promise.prototype.then throws, evaluating a pending

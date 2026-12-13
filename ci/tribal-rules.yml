@@ -75,7 +75,7 @@ rules:
     check: automated
     evidence:
       - "issue #93: no video under headless='virtual'"
-      - "camoucore virtdisplay.py (formerly camoucat/virtdisplay.py): the measurement table"
+      - "camoucore virtdisplay.py (formerly camoufox/virtdisplay.py): the measurement table"
     rationale: >-
       Briefly enabled on the theory that disabling it caused #93. It did not --
       #93 was a Juggler bug, fixed by capturing the screencast from the

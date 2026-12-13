@@ -11,7 +11,8 @@ from pathlib import Path
 
 def ensure_bundle(project_dir: Path) -> Path:
     bundle_path = project_dir / "scripts" / "checks-bundle.js"
-    sources = (project_dir / "src").rglob("*.ts")
+    # This file names the bundle's global, so a change here makes it stale too.
+    sources = [Path(__file__), *(project_dir / "src").rglob("*.ts")]
     if bundle_path.exists() and all(
         src.stat().st_mtime <= bundle_path.stat().st_mtime for src in sources
     ):

@@ -8,7 +8,7 @@ beside the ~/.camoucat the profiles are kept in (#1172).
 
 Run against a specific build:
     CAMOUCAT_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/home-directory-hidden.py
-(without the env var it uses the camoucat-managed browser download.)
+(without the env var it uses the in-tree build.)
 
 What PASS means, after a launch with an empty directory as HOME:
     * the directory the browser made for itself there is .camoucat;

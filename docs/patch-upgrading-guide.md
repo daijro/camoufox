@@ -261,7 +261,7 @@ mouseOrPointerEvent.convertToPointer = aOptions.mConvertToPointer;
 
 ```bash
 # Search across the codebase
-grep -r "FunctionName" camoucat-<version>/ --include="*.cpp"
+grep -r "FunctionName" browser/camoucat-<version>-<release>/ --include="*.cpp"
 ```
 
 ### Type 4: New Parameter Added to Function Calls

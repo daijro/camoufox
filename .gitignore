@@ -1,5 +1,6 @@
 # Local builds
 /browser/camoucat-*
+/browser/camoufox-*
 /browser/firefox-*
 /browser/mozilla-unified
 dist/

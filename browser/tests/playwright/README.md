@@ -49,7 +49,7 @@ so they run against its harness. See `camoucat/README.md` for when to add one.
 
 This directory used to hold a fork of a v1.55-era playwright-python suite. It
 was deleted because it was weaker than upstream's own: 73 of the 74 tests it
-skipped as "Not supported by Camoucat" passed in upstream's copy, and only eight
+skipped as "Not supported by Camoufox" passed in upstream's copy, and only eight
 of its passing tests had no upstream counterpart (six now live in `camoucat/`,
 the other two had been renamed upstream).
 
