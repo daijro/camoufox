@@ -38,15 +38,11 @@ name: Release
 # missing from either registry. A browser release is found by the source
 # digest in its manifest.json asset (ci.browser_inputs).
 #
-# The same wrapper is also published as `camoufox`, the name before Camoucat,
-# at the same version and depending on that `camoucat` (ci.release alias writes
-# it from the stamped checkout). Its jobs (build-camoufox, publish-camoufox-*)
-# run after camoucat's and nothing waits on them, so a camoufox failure never
-# blocks a camoucat release; it publishes to a registry exactly when camoucat
-# does.
+# `camoufox`, the name before Camoucat, is a package of its own (camoufox/) that
+# installs the latest camoucat, so no release publishes it.
 #
-# Packages are built once, in build-library and build-camoufox (both through
-# .github/actions/wrapper), and the publish jobs upload exactly those files.
+# Packages are built once, in build-library (through .github/actions/wrapper),
+# and the publish jobs upload exactly those files.
 # PyPI and npm both use trusted publishing (OIDC): no token is stored, and
 # each registry accepts uploads only from this file in this
 # repository, as the top-level workflow -- so the publish jobs cannot move into
@@ -393,43 +389,11 @@ jobs:
       - id: wrapper
         uses: ./.github/actions/wrapper
         with:
-          name: camoucat
           browser-tag: ${{ needs.plan.outputs.browser_tag }}
           py-version: ${{ needs.plan.outputs.py_version }}
           npm-version: ${{ needs.plan.outputs.npm_version }}
           channel: ${{ needs.plan.outputs.channel }}
 
-  build-camoufox:
-    # The same wrapper as `camoufox`, the name before Camoucat, at the same
-    # version and depending on that camoucat (ci.release alias). After
-    # build-library and in jobs of its own, so a camoufox failure never stops
-    # or half-publishes a camoucat release.
-    needs: [plan, build-library]
-    if: >-
-      !cancelled() && needs.build-library.result == 'success'
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          ref: ${{ needs.plan.outputs.sha }}
-          persist-credentials: false
-
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-
-      - uses: ./.github/actions/wrapper
-        with:
-          name: camoufox
-          requires: camoucat
-          browser-tag: ${{ needs.plan.outputs.browser_tag }}
-          py-version: ${{ needs.plan.outputs.py_version }}
-          npm-version: ${{ needs.plan.outputs.npm_version }}
-          channel: ${{ needs.plan.outputs.channel }}
-
-  # ---------------------------------------------------------------------------
   promote-browser:
     # After both packages are built and checked, so a broken package never
     # leaves a promoted browser behind.
@@ -493,49 +457,6 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: camoucat-npm-dist
-          path: npm-dist
-      # `./` keeps npm from reading `npm-dist/<file>.tgz` as a GitHub owner/repo.
-      - run: npm publish ./npm-dist/*.tgz --access public --tag "${{ needs.plan.outputs.dist_tag }}"
-
-  publish-camoufox-pypi:
-    # Exactly when camoucat went to PyPI: camoufox depends on that version, so
-    # it is published with every camoucat and never without one. Its own
-    # failure leaves the camoucat release whole; "Re-run failed jobs"
-    # publishes the same files.
-    needs: [build-camoufox, publish-pypi]
-    if: >-
-      !cancelled() && needs.build-camoufox.result == 'success' &&
-      needs.publish-pypi.result == 'success'
-    runs-on: ubuntu-24.04
-    permissions:
-      id-token: write # trusted publishing and attestations
-    steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: camoufox-python-dist
-          path: dist
-      - uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # v1.14.2
-
-  publish-camoufox-npm:
-    # Exactly when camoucat went to npm, after camoufox's PyPI upload when
-    # both publish.
-    needs: [plan, build-camoufox, publish-npm, publish-camoufox-pypi]
-    if: >-
-      !cancelled() && needs.build-camoufox.result == 'success' &&
-      needs.publish-npm.result == 'success' &&
-      (needs.publish-camoufox-pypi.result == 'success' || needs.publish-camoufox-pypi.result == 'skipped')
-    runs-on: ubuntu-24.04
-    permissions:
-      id-token: write # trusted publishing and provenance
-    steps:
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-        with:
-          # Trusted publishing needs npm >= 11.5.1, which Node 24 ships.
-          node-version: "24"
-          registry-url: https://registry.npmjs.org
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: camoufox-npm-dist
           path: npm-dist
       # `./` keeps npm from reading `npm-dist/<file>.tgz` as a GitHub owner/repo.
       - run: npm publish ./npm-dist/*.tgz --access public --tag "${{ needs.plan.outputs.dist_tag }}"

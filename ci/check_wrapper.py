@@ -9,7 +9,7 @@ camoucat/ shadows the installed one:
     <venv>/bin/python ci/check_wrapper.py [--launcher camoufox] [--pin-tag TAG] [--exact-camoucore] [--npm-dir DIR]
 
 --launcher names the wrapper: `camoucat` (the default), or `camoufox`, its old
-name, which `python3 -m ci.release alias` gives the same wrapper.
+name, whose package is camoufox/.
 
 A script, not `-m ci.check_wrapper`: importing the ci package would put this
 checkout on the path.

@@ -15,9 +15,8 @@ description: >-
   can be tested before either ships (ci/README.md, "A paired change").
   ci/check_wrapper.py then checks the install against camoucore's wrapper
   contract. See ci/README.md, "The driver".
-  With `wrapper: camoufox` the wrapper is the same one under its old name, as
-  release.yml also publishes it (`python3 -m ci.release alias`), which needs
-  ci/requirements.txt installed first.
+  With `wrapper: camoufox` the package in camoufox/, Camoucat's old name, is
+  installed on top of it, as `pip install camoufox` would.
 
   The Python driver goes into a virtualenv made with --system-site-packages
   (anything the job installed before stays importable), and the venv's bin/ is
@@ -25,7 +24,7 @@ description: >-
 
 inputs:
   wrapper:
-    description: The wrapper to install, camoucat or an alias in ci/release.py's ALIASES
+    description: camoucat, or camoufox for the package under the old name as well
     required: false
     default: camoucat
   extras:
@@ -57,9 +56,8 @@ runs:
       run: |
         src="$GITHUB_WORKSPACE" also=""
         if [ "$WRAPPER" != camoucat ]; then
-          # An old name depends on this checkout's camoucat wrapper, which has the pin.
-          src="$RUNNER_TEMP/$WRAPPER-wrapper" also="$GITHUB_WORKSPACE"
-          (cd "$GITHUB_WORKSPACE" && python3 -m ci.release alias --name "$WRAPPER" --out "$src")
+          # The old name installs camoucat, which here is this checkout's.
+          src="$GITHUB_WORKSPACE/$WRAPPER" also="$GITHUB_WORKSPACE"
         fi
         ref=""
         if [ -f "$GITHUB_WORKSPACE/ci/driver-ref" ]; then
