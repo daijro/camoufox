@@ -49,10 +49,10 @@ PROBE = """(uiFamily) => {
 
 
 async def run(binary):
-    from camoufox.async_api import AsyncCamoufox, AsyncNewContext
+    from camoucat.async_api import AsyncCamoucat, AsyncNewContext
 
     results = []
-    async with AsyncCamoufox(headless=True, os="windows", canvas_noise=True,
+    async with AsyncCamoucat(headless=True, os="windows", canvas_noise=True,
                              executable_path=str(binary), i_know_what_im_doing=True) as browser:
         launch_page = await browser.new_page()
         await launch_page.set_content("<body></body>")

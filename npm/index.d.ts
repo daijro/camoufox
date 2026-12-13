@@ -1,1 +1,1 @@
-export * from "camoucore/camoufox";
+export * from "camoucore/camoucat";

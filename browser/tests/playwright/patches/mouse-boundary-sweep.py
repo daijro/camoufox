@@ -33,7 +33,7 @@ all. Without it the first undelivered coordinate wedges the browser and the
 sweep dies there, reporting one point instead of the whole failing set.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoufox-bin python3 browser/tests/playwright/patches/mouse-boundary-sweep.py
+    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python3 browser/tests/playwright/patches/mouse-boundary-sweep.py
 
 What PASS means: every ring coordinate, on every spoofed OS,
 was acked and seen by the page; and input is still live at the end of each run.
@@ -42,7 +42,7 @@ was acked and seen by the page; and input is still live at the end of each run.
 import asyncio
 import sys
 
-from camoufox.async_api import AsyncCamoufox
+from camoucat.async_api import AsyncCamoucat
 from helpers import launch_kwargs
 
 SPOOFED_OSES = ["windows", "macos", "linux"]
@@ -64,7 +64,7 @@ def _ring(w, h):
 async def _sweep(spoofed_os) -> list:
     """Returns the coordinates that did not reach the renderer."""
     undelivered = []
-    async with AsyncCamoufox(**launch_kwargs(os=spoofed_os)) as browser:
+    async with AsyncCamoucat(**launch_kwargs(os=spoofed_os)) as browser:
         page = await browser.new_page()
         await page.set_content('<body style="margin:0;height:1600px"></body>')
         await page.evaluate(RECORDER)

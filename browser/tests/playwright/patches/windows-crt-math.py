@@ -35,9 +35,9 @@ TIMEOUT_MS = 120_000
 
 
 async def run_probe(binary, prefs):
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
-    async with AsyncCamoufox(headless=True, executable_path=str(binary), os="windows",
+    async with AsyncCamoucat(headless=True, executable_path=str(binary), os="windows",
                              firefox_user_prefs=prefs, i_know_what_im_doing=True) as browser:
         page = await browser.new_page()
         page.set_default_timeout(TIMEOUT_MS)
