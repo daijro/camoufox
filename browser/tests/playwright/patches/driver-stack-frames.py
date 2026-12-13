@@ -71,14 +71,14 @@ def foreign_frames(stack, url, driver_code):
 
 
 def main() -> int:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{srv.server_port}/"
     failures = []
     try:
-        with Camoufox(**launch_kwargs(os="linux", main_world_eval=True, i_know_what_im_doing=True)) as browser:
+        with Camoucat(**launch_kwargs(os="linux", main_world_eval=True, i_know_what_im_doing=True)) as browser:
             page = browser.new_page()
             page.goto(url, wait_until="load")
             for label, call, driver_code in CALLS:

@@ -11,7 +11,7 @@ def patcher(tmp_path, monkeypatch, load_patch_py):
     one addition and a tree where a patch has since changed that file."""
     for shared in ("scripts", "assets", "settings"):
         (tmp_path / shared).symlink_to(BROWSER_ROOT / shared)
-    branding = tmp_path / "additions" / "browser" / "branding" / "camoufox"
+    branding = tmp_path / "additions" / "browser" / "branding" / "camoucat"
     branding.mkdir(parents=True)
     (branding / "Assets.car").write_bytes(b"")
     (tmp_path / "additions" / "owned.cpp").write_text("as added\n")

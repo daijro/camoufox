@@ -73,10 +73,10 @@ def xdotool(*args: str) -> None:
 
 
 def measure(os_name: str, binary: Path) -> dict:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     got = {}
-    with Camoufox(os=os_name, headless=False, executable_path=str(binary),
+    with Camoucat(os=os_name, headless=False, executable_path=str(binary),
                   i_know_what_im_doing=True) as browser:
         page = browser.new_page()
         page.set_content(PAGE)

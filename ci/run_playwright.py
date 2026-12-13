@@ -29,8 +29,8 @@ Running main-world-only (the previous behaviour) hid that number entirely. A
 test failing in both worlds and on retry is a plain failure.
 
 Run:
-    python3 -m ci.run_playwright --binary path/to/camoufox-bin
-    python3 -m ci.run_playwright --binary path/to/camoufox-bin --shard 3/6
+    python3 -m ci.run_playwright --binary path/to/camoucat-bin
+    python3 -m ci.run_playwright --binary path/to/camoucat-bin --shard 3/6
 """
 
 from __future__ import annotations
