@@ -725,11 +725,10 @@ export class PageAgent {
   // Key by key on a US keyboard, at a person's rate. A character it has no key
   // for arrives as an input method commits it.
   async _typeText(text, field) {
-    const keys = [...text].map(character => ({
-      character,
-      shifted: this._needsShift(character),
-      event: {...(usKey(character) ?? {key: 'Process', code: '', keyCode: 229}), location: 0, repeat: false},
-    }));
+    const keys = [...text].map(character => {
+      const key = usKey(character) ?? {key: 'Process', code: '', keyCode: 229};
+      return {character, code: key.code, shifted: this._needsShift(character), event: {...key, location: 0, repeat: false}};
+    });
     await typeKeys(keys, {
       press: async ({character, event}) => {
         // Keys sent on would land in whatever took the focus.

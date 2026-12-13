@@ -43,7 +43,9 @@ export const keyInterval = (random = Math.random) => logNormalDelay(216.19, 0.44
  * before it and comes up a keyHold after its own. A press due while a key is
  * still down goes down first, as a person rolls over (a quarter of keystrokes
  * in the study), unless either key is `shifted`: each key comes up under the
- * Shift it went down with. `press(key)` and `release(key)` dispatch, `clock()` reads
+ * Shift it went down with. A key typed twice running comes up before it goes
+ * down again, so its hold and interval are drawn together until the interval is
+ * the longer. Keys are the same when their `code` is. `press(key)` and `release(key)` dispatch, `clock()` reads
  * the time in ms and `sleep(ms)` waits.
  */
 export async function typeKeys(keys, {press, release, clock, sleep, random = Math.random}) {
@@ -58,14 +60,20 @@ export async function typeKeys(keys, {press, release, clock, sleep, random = Mat
   };
   let dueAt = clock();
   try {
-    for (const key of keys) {
-      await releaseDue(key.shifted || held.some(h => h.key.shifted) ? Infinity : dueAt);
+    for (const [i, key] of keys.entries()) {
+      const own = held.find(h => h.key.code === key.code);
+      await releaseDue(key.shifted || held.some(h => h.key.shifted) ? Infinity : Math.max(dueAt, own?.upAt ?? 0));
       await until(dueAt);
       const started = clock();
       await press(key);
-      held.push({key, upAt: clock() + keyHold(random)});
+      let hold, interval;
+      do {
+        hold = keyHold(random);
+        interval = keyInterval(random);
+      } while (keys[i + 1]?.code === key.code && interval <= hold);
+      held.push({key, upAt: clock() + hold});
       held.sort((a, b) => a.upAt - b.upAt);
-      dueAt = started + keyInterval(random);
+      dueAt = started + interval;
     }
   } finally {
     await releaseDue(Infinity);

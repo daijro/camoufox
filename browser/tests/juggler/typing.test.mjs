@@ -46,7 +46,7 @@ test('no key interval piles up on its floor', () => {
 async function typed(text, seed) {
   let now = 0;
   const events = [];
-  const keys = [...text].map(character => ({character, shifted: /[A-Z!?]/.test(character)}));
+  const keys = [...text].map(character => ({character, code: character.toLowerCase(), shifted: /[A-Z!?]/.test(character)}));
   await typeKeys(keys, {
     press: key => events.push({type: 'down', key, at: now}),
     release: key => events.push({type: 'up', key, at: now}),
@@ -85,6 +85,20 @@ test('a press due before the key before it is up rolls over it', async () => {
     held += e.type === 'down' ? 1 : -1;
   }
   assert.ok(rolled > 0, 'no key went down while another was held');
+});
+
+test('a key typed twice running comes up before it goes down again', async () => {
+  for (let seed = 0; seed < 200; seed++) {
+    const down = new Map();
+    for (const [i, e] of (await typed('hello book', seed)).entries()) {
+      const {code} = e.key;
+      if (e.type === 'down')
+        assert.ok(!down.get(code)?.held, `${code} pressed while it is down (event ${i}, seed ${seed})`);
+      if (e.type === 'down' && down.has(code))
+        assert.ok(e.at > down.get(code).at, `${code} pressed the instant it came up (seed ${seed})`);
+      down.set(code, {held: e.type === 'down', at: e.at});
+    }
+  }
 });
 
 test('no key is held across a press under Shift, nor pressed while one is', async () => {

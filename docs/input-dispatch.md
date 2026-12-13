@@ -335,7 +335,8 @@ as it was gets the text typed instead, as a person types what they cannot paste:
 key by key on a US keyboard, 238.66 ms press to press (SD 111.60, the same study).
 A key due before the one ahead of it is up goes down first, as a person rolls
 over keys; one that needs Shift, or follows one, waits for the keys held, so
-each key comes up under the Shift it went down with.
+each key comes up under the Shift it went down with, and a key typed twice
+running comes up before it goes down again.
 A character with no US key arrives as an input method commits it. Typing stops
 with an error if the focus leaves the field, and a read-only field takes nothing,
 without error. A page that writes the pasted text in later than the shortcut's
