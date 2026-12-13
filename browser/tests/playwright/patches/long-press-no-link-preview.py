@@ -48,10 +48,10 @@ def serve():
 
 
 def panel_after_long_press(binary: Path, url: str, prefs: dict):
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     port = free_port()
-    with Camoufox(headless=False, executable_path=str(binary), args=marionette_args(), env=marionette_env(),
+    with Camoucat(headless=False, executable_path=str(binary), args=marionette_args(), env=marionette_env(),
                   firefox_user_prefs={"marionette.port": port, **prefs}, i_know_what_im_doing=True) as browser:
         page = browser.new_page()
         page.goto(url)

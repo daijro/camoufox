@@ -1,5 +1,5 @@
 diff --git a/widget/gtk/ScreenHelperGTK.cpp b/widget/gtk/ScreenHelperGTK.cpp
-index 7139efb9..6d55ea71 100644
+index 7139efb9ed..c1186cfff6 100644
 --- a/widget/gtk/ScreenHelperGTK.cpp
 +++ b/widget/gtk/ScreenHelperGTK.cpp
 @@ -16,9 +16,11 @@
@@ -14,7 +14,7 @@ index 7139efb9..6d55ea71 100644
  #include "mozilla/StaticPrefs_widget.h"
  #include "mozilla/StaticPtr.h"
  #include "mozilla/ToString.h"
-@@ -149,6 +151,40 @@ static already_AddRefed<Screen> MakeScreenGtk(unsigned int aMonitor,
+@@ -149,6 +151,30 @@ static already_AddRefed<Screen> MakeScreenGtk(unsigned int aMonitor,
      rect = availRect;
    }
  
@@ -28,26 +28,16 @@ index 7139efb9..6d55ea71 100644
 +  // in the device pixels the page's CSS pixels map to (Screen.cpp's scale).
 +  // An X screen that holds the claimed one is left as it is.
 +  if (GdkIsX11Display() && aMonitor == 0) {
-+    auto width = MaskConfig::GetUint32("screen.width");
-+    auto height = MaskConfig::GetUint32("screen.height");
 +    const double prefScale = StaticPrefs::layout_css_devPixelsPerPx();
-+    const double scale = prefScale > 0.0 ? prefScale : geometryScaleFactor;
-+    if (width && *width && height && *height) {
-+      const int32_t w = NSToIntRound(*width * scale);
-+      const int32_t h = NSToIntRound(*height * scale);
-+      if (rect.width < w || rect.height < h) {
-+        rect = LayoutDeviceIntRect(0, 0, w, h);
-+        auto avail = MaskConfig::GetRect("screen.availLeft", "screen.availTop",
-+                                         "screen.availWidth",
-+                                         "screen.availHeight");
++    if (auto claimed = MaskConfig::GetClaimedScreen(
++            prefScale > 0.0 ? prefScale : geometryScaleFactor)) {
++      const auto& [r, a] = *claimed;
++      if (rect.width < r[2] || rect.height < r[3]) {
++        rect = LayoutDeviceIntRect(r[0], r[1], r[2], r[3]);
 +        availRect =
-+            avail ? LayoutDeviceIntRect(NSToIntRound((*avail)[0] * scale),
-+                                        NSToIntRound((*avail)[1] * scale),
-+                                        NSToIntRound((*avail)[2] * scale),
-+                                        NSToIntRound((*avail)[3] * scale))
-+                        .Intersect(rect)
-+                  : rect;
-+        LOG_SCREEN("  X screen smaller than the claimed one: [%d x %d]", w, h);
++            LayoutDeviceIntRect(a[0], a[1], a[2], a[3]).Intersect(rect);
++        LOG_SCREEN("  X screen smaller than the claimed one: [%d x %d]",
++                   r[2], r[3]);
 +      }
 +    }
 +  }

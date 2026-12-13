@@ -1,15 +1,15 @@
-# Camoufox Build Tester
+# Camoucat Build Tester
 
-Tests a raw Camoufox binary (Firefox) directly against the same antibot-detection checks used in the service tests. Use this to validate a binary before packaging/releasing — it bypasses the Python package entirely.
+Tests a raw Camoucat binary (Firefox) directly against the same antibot-detection checks used in the service tests. Use this to validate a binary before packaging/releasing — it bypasses the Python package entirely.
 
 To test against unreleased driver code, install it into `.venv/` first from a
 [camoucore](https://github.com/CamouBrowser/camoucore) checkout
 (`pip install -e <camoucore>/python`); `run_tests.sh` keeps it and
-installs this repository's `camoufox` wrapper on top without dependencies.
+installs this repository's `camoucat` wrapper on top without dependencies.
 
 ## Prerequisites
 
-- Python 3.10+ (what the `camoufox` driver requires)
+- Python 3.10+ (what the `camoucat` driver requires)
 - Node.js (for building the TypeScript checks bundle via `esbuild`)
 
 ## Setup
@@ -19,7 +19,7 @@ installs this repository's `camoufox` wrapper on top without dependencies.
 npm install
 
 # Install Python deps
-pip install -r requirements.txt   # the camoufox driver from PyPI, unless one is installed
+pip install -r requirements.txt   # the camoucat driver from PyPI, unless one is installed
 ```
 
 ## Usage
@@ -30,11 +30,11 @@ python scripts/run_tests.py <binary_path> [options]
 
 **Example:**
 ```bash
-python scripts/run_tests.py /path/to/camoufox-bin/camoufox
+python scripts/run_tests.py /path/to/camoucat-bin/camoucat
 ```
 
 `./run_tests.sh <binary_path> [options]` does the setup for you: it installs the
-npm dependencies and creates `.venv/` with the `camoufox` driver on first
+npm dependencies and creates `.venv/` with the `camoucat` driver on first
 run, then calls `run_tests.py`. It forwards every option below except `--json`.
 
 In CI the suite runs through `python3 -m ci.run_build_tester --binary <path>`
@@ -43,7 +43,7 @@ from the repository root (see [`ci/README.md`](../../../ci/README.md)).
 ## Options
 
 ```
-  binary_path           Path to the Camoufox (Firefox) binary
+  binary_path           Path to the Camoucat (Firefox) binary
   --profile-count N     Number of profiles to test (1-8, default: 8)
   --secret KEY          HMAC signing key for certificate
   --save-cert PATH      Save certificate text to a file
@@ -87,7 +87,7 @@ service tests).
 
 | | Build Tester | Service Tests |
 |---|---|---|
-| Entry point | Raw binary path | `pip install camoufox` |
+| Entry point | Raw binary path | `pip install camoucat` |
 | Fingerprint injection | Manual (`generate_context_fingerprint` + init script) | Via `AsyncNewContext` API |
 | Global mode | Yes (`CAMOU_CONFIG` env var) | No |
 | Match validation | Yes (checks injected values match page) | No |

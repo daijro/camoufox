@@ -1,0 +1,159 @@
+diff --git a/gfx/thebes/SharedFontList.cpp b/gfx/thebes/SharedFontList.cpp
+index 1f3bd63aa5..9982848957 100644
+--- a/gfx/thebes/SharedFontList.cpp
++++ b/gfx/thebes/SharedFontList.cpp
+@@ -556,13 +556,13 @@ void Family::SearchAllFontsForChar(FontList* aList,
+           continue;
+         }
+         if (aMatchData->mPresentation != FontPresentation::Any) {
+-          RefPtr<gfxFont> font = fe->FindOrMakeFont(&aMatchData->mStyle);
+-          if (!font) {
++          Maybe<bool> hasColorGlyph = fe->HasColorGlyphFor(
++              aMatchData->mStyle, aMatchData->mCh, aMatchData->mNextCh,
++              aMatchData->mColorGlyphs);
++          if (!hasColorGlyph) {
+             continue;
+           }
+-          bool hasColorGlyph =
+-              font->HasColorGlyphFor(aMatchData->mCh, aMatchData->mNextCh);
+-          if (hasColorGlyph != PrefersColor(aMatchData->mPresentation)) {
++          if (*hasColorGlyph != PrefersColor(aMatchData->mPresentation)) {
+             distance += kPresentationMismatch;
+             if (distance >= aMatchData->mMatchDistance) {
+               continue;
+diff --git a/gfx/thebes/gfxFcPlatformFontList.cpp b/gfx/thebes/gfxFcPlatformFontList.cpp
+index 129c8417dd..afd35c880c 100644
+--- a/gfx/thebes/gfxFcPlatformFontList.cpp
++++ b/gfx/thebes/gfxFcPlatformFontList.cpp
+@@ -1009,6 +1009,18 @@ static double ChooseFontSize(gfxFontconfigFontEntry* aEntry,
+   return bestSize;
+ }
+ 
++void gfxFontconfigFontEntry::GetResourceKey(nsACString& aKey) {
++  aKey.Truncate();
++  FcChar8* filename = mFontPattern ? GetPatternFilename(mFontPattern) : nullptr;
++  if (!filename) {
++    return;
++  }
++  // FC_INDEX's high 16 bits number a variable font's named instance; the
++  // instances of one face share its data.
++  aKey.Assign(reinterpret_cast<const char*>(filename));
++  aKey.AppendPrintf(":%d", GetPatternIndex(mFontPattern) & 0xffff);
++}
++
+ gfxFont* gfxFontconfigFontEntry::CreateFontInstance(
+     const gfxFontStyle* aFontStyle) {
+   RefPtr<FcPattern> pattern = dont_AddRef(FcPatternCreate());
+diff --git a/gfx/thebes/gfxFcPlatformFontList.h b/gfx/thebes/gfxFcPlatformFontList.h
+index 28f3feb31c..77feff2956 100644
+--- a/gfx/thebes/gfxFcPlatformFontList.h
++++ b/gfx/thebes/gfxFcPlatformFontList.h
+@@ -106,6 +106,8 @@ class gfxFontconfigFontEntry final : public gfxFT2FontEntryBase {
+ 
+   double GetAspect(uint8_t aSizeAdjustBasis);
+ 
++  void GetResourceKey(nsACString& aKey) override;
++
+  protected:
+   virtual ~gfxFontconfigFontEntry();
+ 
+diff --git a/gfx/thebes/gfxFontEntry.cpp b/gfx/thebes/gfxFontEntry.cpp
+index 8dcb93137d..e71f1ded92 100644
+--- a/gfx/thebes/gfxFontEntry.cpp
++++ b/gfx/thebes/gfxFontEntry.cpp
+@@ -279,6 +279,27 @@ nsCString gfxFontEntry::RealFaceName() {
+   return Name();
+ }
+ 
++Maybe<bool> gfxFontEntry::HasColorGlyphFor(
++    const gfxFontStyle& aStyle, uint32_t aCh, uint32_t aNextCh,
++    nsTHashMap<nsCStringHashKey, bool>& aKnown) {
++  nsAutoCString key;
++  GetResourceKey(key);
++  if (!key.IsEmpty()) {
++    if (Maybe<bool> known = aKnown.MaybeGet(key)) {
++      return known;
++    }
++  }
++  RefPtr<gfxFont> font = FindOrMakeFont(&aStyle);
++  if (!font) {
++    return Nothing();
++  }
++  bool hasColorGlyph = font->HasColorGlyphFor(aCh, aNextCh);
++  if (!key.IsEmpty()) {
++    aKnown.InsertOrUpdate(key, hasColorGlyph);
++  }
++  return Some(hasColorGlyph);
++}
++
+ already_AddRefed<gfxFont> gfxFontEntry::FindOrMakeFont(
+     const gfxFontStyle* aStyle, gfxCharacterMap* aUnicodeRangeMap) {
+   RefPtr<gfxFont> font =
+@@ -1873,13 +1894,13 @@ void gfxFontFamily::SearchAllFontsForChar(GlobalFontMatch* aMatchData) {
+     if (fe && fe->HasCharacter(aMatchData->mCh)) {
+       float distance = WeightStyleWidthDistance(fe, aMatchData->mStyle);
+       if (aMatchData->mPresentation != FontPresentation::Any) {
+-        RefPtr<gfxFont> font = fe->FindOrMakeFont(&aMatchData->mStyle);
+-        if (!font) {
++        Maybe<bool> hasColorGlyph =
++            fe->HasColorGlyphFor(aMatchData->mStyle, aMatchData->mCh,
++                                 aMatchData->mNextCh, aMatchData->mColorGlyphs);
++        if (!hasColorGlyph) {
+           continue;
+         }
+-        bool hasColorGlyph =
+-            font->HasColorGlyphFor(aMatchData->mCh, aMatchData->mNextCh);
+-        if (hasColorGlyph != PrefersColor(aMatchData->mPresentation)) {
++        if (*hasColorGlyph != PrefersColor(aMatchData->mPresentation)) {
+           distance += kPresentationMismatch;
+         }
+       }
+diff --git a/gfx/thebes/gfxFontEntry.h b/gfx/thebes/gfxFontEntry.h
+index b4bb5867fd..0611b0460d 100644
+--- a/gfx/thebes/gfxFontEntry.h
++++ b/gfx/thebes/gfxFontEntry.h
+@@ -21,6 +21,7 @@
+ #include "mozilla/AlreadyAddRefed.h"
+ #include "mozilla/Assertions.h"
+ #include "mozilla/FontPropertyTypes.h"
++#include "mozilla/Maybe.h"
+ #include "mozilla/MemoryReporting.h"
+ #include "mozilla/Mutex.h"
+ #include "mozilla/RWLock.h"
+@@ -34,6 +35,7 @@
+ #include "nsISupports.h"
+ #include "nsStringFwd.h"
+ #include "nsTArray.h"
++#include "nsTHashMap.h"
+ #include "nscore.h"
+ 
+ #ifdef MOZ_FONTATIONS
+@@ -417,6 +419,19 @@ class gfxFontEntry {
+   already_AddRefed<gfxFont> FindOrMakeFont(
+       const gfxFontStyle* aStyle, gfxCharacterMap* aUnicodeRangeMap = nullptr);
+ 
++  // Names the font data this face is drawn from (a file and face index), or
++  // is empty if the platform cannot say. Faces with the same key, such as a
++  // variable font's named instances, have the same glyphs and tables.
++  virtual void GetResourceKey(nsACString& aKey) { aKey.Truncate(); }
++
++  // Whether the font for aStyle has a color glyph for aCh (followed by
++  // aNextCh), or Nothing if no font could be made. The answer is remembered
++  // in aKnown by resource key: making a font for each of a variable font's
++  // named instances to ask cost hundreds of MB (daijro/camoufox#1198).
++  mozilla::Maybe<bool> HasColorGlyphFor(
++      const gfxFontStyle& aStyle, uint32_t aCh, uint32_t aNextCh,
++      nsTHashMap<nsCStringHashKey, bool>& aKnown);
++
+   // Get an existing font table cache entry in aBlob if it has been
+   // registered, or return false if not.  Callers must call
+   // hb_blob_destroy on aBlob if true is returned.
+@@ -1008,6 +1023,8 @@ struct GlobalFontMatch {
+   uint32_t mCount = 0;               // number of fonts matched
+   uint32_t mCmapsTested = 0;         // number of cmaps tested
+   double mMatchDistance = INFINITY;  // metric indicating closest match
++  // HasColorGlyphFor's answers for mCh, by resource key
++  nsTHashMap<nsCStringHashKey, bool> mColorGlyphs;
+ };
+ 
+ class gfxFontFamily {

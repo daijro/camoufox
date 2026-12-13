@@ -42,15 +42,13 @@ so upstream can refactor its conftest freely without breaking us. Four jobs:
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 _EXECUTABLE_ENV = "CAMOUFOX_EXECUTABLE_PATH"
 _SHARD_ENV = "CI_SHARD"
-_SKIPLIST_ENV = "CI_SKIPLIST"
 _WORLD_ENV = "CI_WORLD"
 
 MAIN_WORLD = "main"
@@ -58,101 +56,23 @@ ISOLATED_WORLD = "isolated"
 
 
 # ---------------------------------------------------------------------------
-# skiplist
+# skiplist and shards: camoucore's browser-ci (camou_browser_ci.skiplist), on
+# the path here because ci/_pytest.run_pytest puts it there, or beside this
+# file in a checkout ci.suite prepared, for a re-run by hand.
 # ---------------------------------------------------------------------------
+
+from camou_browser_ci.skiplist import parse_shard, shard_of, skip_reason  # noqa: E402
+from camou_browser_ci.skiplist import load_skiplist as _load_skiplist  # noqa: E402
+from camou_browser_ci.skiplist import skiplist_path as _skiplist_path  # noqa: E402
 
 
 def skiplist_path(path: Optional[Path] = None) -> Path:
     """Where the skiplist is read from: $CI_SKIPLIST, else next to this file."""
-    if path is not None:
-        return path
-    # Path("") is Path("."), which exists and is a directory -- so an unset
-    # CI_SKIPLIST must be treated as unset, not as a path.
-    override = os.environ.get(_SKIPLIST_ENV, "").strip()
-    return Path(override) if override else Path(__file__).resolve().parent / "skiplist.yml"
+    return _skiplist_path(path, default=Path(__file__).resolve().parent / "skiplist.yml")
 
 
 def load_skiplist(path: Optional[Path] = None) -> List[Dict[str, str]]:
-    path = skiplist_path(path)
-    if not path.is_file():
-        print(f"camoufox: skiplist not found at {path}; running with no skips")
-        return []
-    try:
-        import yaml
-    except ImportError as exc:  # pragma: no cover -- environment problem
-        raise RuntimeError(
-            "PyYAML is missing from the interpreter running this suite, so "
-            f"{path} cannot be read. Refusing to continue: without the skiplist "
-            "roughly 200 tests Camoufox cannot pass by design would run and fail, "
-            "which looks like a broken browser rather than a broken environment."
-        ) from exc
-
-    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    entries = []
-    for entry in data.get("skip") or []:
-        if not isinstance(entry, dict):
-            continue
-        if not str(entry.get("reason", "")).strip():
-            # Mirrors ci/summarize.py, which fails the run on an unreasoned
-            # entry. Ignoring it here would let one skip tests silently.
-            raise RuntimeError(f"skiplist entry has no reason: {entry!r}")
-        entries.append(entry)
-    return entries
-
-
-def skip_reason(nodeid: str, entries: List[Dict[str, str]]) -> Optional[str]:
-    """The reason this node id is skipped, or None to run it."""
-    # Node ids arrive as `...[firefox]`; matching the bare id too keeps a `test:`
-    # entry copied from a failure report from being a silent no-op.
-    base = nodeid.partition("[")[0]
-    # pytest node ids are posix-style even on Windows.
-    for entry in entries:
-        if "module" in entry:
-            module = str(entry["module"]).lstrip("./")
-            if nodeid.startswith(module + "::") or nodeid == module:
-                return str(entry["reason"])
-        elif "test" in entry:
-            target = str(entry["test"]).lstrip("./")
-            if nodeid == target or base == target:
-                return str(entry["reason"])
-        elif "pattern" in entry:
-            if str(entry["pattern"]) in nodeid:
-                return str(entry["reason"])
-    return None
-
-
-# ---------------------------------------------------------------------------
-# sharding
-# ---------------------------------------------------------------------------
-
-
-def parse_shard(raw: Optional[str]) -> Optional[Tuple[int, int]]:
-    """"3/6" -> (3, 6). One-based, like every CI UI that will display it.
-
-    Also ci/run_native.py's: this plugin is copied into the Playwright checkout
-    on its own, so it cannot import ci/_util.py.
-    """
-    if not raw:
-        return None
-    try:
-        index, _, total = raw.partition("/")
-        shard, count = int(index), int(total)
-    except ValueError:
-        raise RuntimeError(f"a shard must look like '3/6', got {raw!r}") from None
-    if not (1 <= shard <= count):
-        raise RuntimeError(f"shard {raw!r} is out of range")
-    return shard, count
-
-
-def shard_of(nodeid: str, count: int) -> int:
-    """Stable one-based shard for a node id.
-
-    Hashed rather than positional: adding a test in the middle of a file must
-    not reshuffle which shard every later test lands in, or a flake starts
-    looking like it moved between runners.
-    """
-    digest = hashlib.sha256(nodeid.encode("utf-8")).digest()
-    return (int.from_bytes(digest[:8], "big") % count) + 1
+    return _load_skiplist(skiplist_path(path), label="camoufox")
 
 
 # ---------------------------------------------------------------------------

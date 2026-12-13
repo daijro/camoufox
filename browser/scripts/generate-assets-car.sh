@@ -1,13 +1,13 @@
 #!/bin/bash
-# Generates Assets.car for macOS builds from the camoufox branding icons
+# Compiles Assets.car for macOS builds from the branding's Assets.xcassets,
+# which scripts/gen-branding-icons.py writes at every size the app icon needs.
 # This script must be run on macOS (requires actool from Xcode)
 
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BRANDING_DIR="$SCRIPT_DIR/../additions/browser/branding/camoufox"
+BRANDING_DIR="$SCRIPT_DIR/../additions/browser/branding/camoucat"
 XCASSETS_DIR="$BRANDING_DIR/Assets.xcassets"
-APPICONSET_DIR="$XCASSETS_DIR/AppIcon.appiconset"
 OUTPUT_FILE="$BRANDING_DIR/Assets.car"
 
 # Check if running on macOS
@@ -50,121 +50,7 @@ fi
 
 ACTOOL=$(xcrun --find actool)
 
-echo "Generating Assets.car from camoufox branding icons..."
-
-# Create xcassets structure
-mkdir -p "$APPICONSET_DIR"
-
-# Create Contents.json for the asset catalog
-cat > "$XCASSETS_DIR/Contents.json" << 'EOF'
-{
-  "info" : {
-    "author" : "xcode",
-    "version" : 1
-  }
-}
-EOF
-
-# Create Contents.json for AppIcon with all icon sizes macOS needs
-cat > "$APPICONSET_DIR/Contents.json" << 'EOF'
-{
-  "images" : [
-    {
-      "filename" : "icon_16x16.png",
-      "idiom" : "mac",
-      "scale" : "1x",
-      "size" : "16x16"
-    },
-    {
-      "filename" : "icon_16x16@2x.png",
-      "idiom" : "mac",
-      "scale" : "2x",
-      "size" : "16x16"
-    },
-    {
-      "filename" : "icon_32x32.png",
-      "idiom" : "mac",
-      "scale" : "1x",
-      "size" : "32x32"
-    },
-    {
-      "filename" : "icon_32x32@2x.png",
-      "idiom" : "mac",
-      "scale" : "2x",
-      "size" : "32x32"
-    },
-    {
-      "filename" : "icon_128x128.png",
-      "idiom" : "mac",
-      "scale" : "1x",
-      "size" : "128x128"
-    },
-    {
-      "filename" : "icon_128x128@2x.png",
-      "idiom" : "mac",
-      "scale" : "2x",
-      "size" : "128x128"
-    },
-    {
-      "filename" : "icon_256x256.png",
-      "idiom" : "mac",
-      "scale" : "1x",
-      "size" : "256x256"
-    },
-    {
-      "filename" : "icon_256x256@2x.png",
-      "idiom" : "mac",
-      "scale" : "2x",
-      "size" : "256x256"
-    },
-    {
-      "filename" : "icon_512x512.png",
-      "idiom" : "mac",
-      "scale" : "1x",
-      "size" : "512x512"
-    },
-    {
-      "filename" : "icon_512x512@2x.png",
-      "idiom" : "mac",
-      "scale" : "2x",
-      "size" : "512x512"
-    }
-  ],
-  "info" : {
-    "author" : "xcode",
-    "version" : 1
-  }
-}
-EOF
-
-# Copy/resize icons to the required sizes
-# We'll use sips (macOS built-in) to resize if needed
-copy_or_resize() {
-    local src="$1"
-    local dst="$2"
-    local size="$3"
-
-    if [[ -f "$src" ]]; then
-        cp "$src" "$dst"
-        sips -z "$size" "$size" "$dst" >/dev/null 2>&1 || true
-    elif [[ -f "$BRANDING_DIR/default256.png" ]]; then
-        # Fallback to default256 and resize
-        cp "$BRANDING_DIR/default256.png" "$dst"
-        sips -z "$size" "$size" "$dst" >/dev/null 2>&1 || true
-    fi
-}
-
-# Map branding icons to xcassets icons
-copy_or_resize "$BRANDING_DIR/default16.png" "$APPICONSET_DIR/icon_16x16.png" 16
-copy_or_resize "$BRANDING_DIR/default32.png" "$APPICONSET_DIR/icon_16x16@2x.png" 32
-copy_or_resize "$BRANDING_DIR/default32.png" "$APPICONSET_DIR/icon_32x32.png" 32
-copy_or_resize "$BRANDING_DIR/default64.png" "$APPICONSET_DIR/icon_32x32@2x.png" 64
-copy_or_resize "$BRANDING_DIR/default128.png" "$APPICONSET_DIR/icon_128x128.png" 128
-copy_or_resize "$BRANDING_DIR/default256.png" "$APPICONSET_DIR/icon_128x128@2x.png" 256
-copy_or_resize "$BRANDING_DIR/default256.png" "$APPICONSET_DIR/icon_256x256.png" 256
-copy_or_resize "$BRANDING_DIR/default256.png" "$APPICONSET_DIR/icon_256x256@2x.png" 512
-copy_or_resize "$BRANDING_DIR/default256.png" "$APPICONSET_DIR/icon_512x512.png" 512
-copy_or_resize "$BRANDING_DIR/default256.png" "$APPICONSET_DIR/icon_512x512@2x.png" 1024
+echo "Compiling Assets.car from $XCASSETS_DIR..."
 
 # Generate Assets.car using actool
 TEMP_DIR=$(mktemp -d)

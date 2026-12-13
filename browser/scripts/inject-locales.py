@@ -14,7 +14,7 @@ locale is selectable by intl.locale.requested before any bundle exists.
 
 Usage: inject-locales.py --source-tree <firefox src> <app-resources-dir> <langpack.xpi> [...]
   app-resources-dir: dir holding omni.ja + browser/omni.ja
-  (Linux/Windows: the install dir; macOS: Camoufox.app/Contents/Resources)
+  (Linux/Windows: the install dir; macOS: Camoucat.app/Contents/Resources)
 Skips the `branding` package so the build keeps its own branding.
 """
 import json, os, sys, zipfile
