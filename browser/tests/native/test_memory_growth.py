@@ -184,7 +184,7 @@ async def test_the_parent_frees_closed_pages(binary, psutil_mod, closing):
     tracks the number of pages closed, whether each in its own context or all
     in one long-lived context; bounded growth does not.
     """
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
     async def cycle(browser, shared, n: int) -> None:
         for _ in range(n):
@@ -195,7 +195,7 @@ async def test_the_parent_frees_closed_pages(binary, psutil_mod, closing):
             if not shared:
                 await context.close()
 
-    async with AsyncCamoufox(
+    async with AsyncCamoucat(
         executable_path=str(binary), headless=True, i_know_what_im_doing=True
     ) as browser:
         shared = await browser.new_context() if closing == "pages" else None
