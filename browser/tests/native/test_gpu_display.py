@@ -1,12 +1,12 @@
 """headless='virtual-gpu' on a real GPU.
 
 Needs the card named by CAMOUFOX_GPU, Xorg with the card's driver and, without
-root, the machine set up for it (`python -m camoufox gpu-setup <gpu> | sudo sh`).
+root, the machine set up for it (`python -m camoucat gpu-setup <gpu> | sudo sh`).
 CI has no GPU runner, so this is a subset of its own, run on a machine with one:
 
-    CAMOUFOX_GPU=01:00.0 python3 -m ci.run_native --subset gpu --binary path/to/camoufox-bin
+    CAMOUFOX_GPU=01:00.0 python3 -m ci.run_native --subset gpu --binary path/to/camoucat-bin
 
-The GPU-free half is python/tests/test_gpudisplay.py.
+The GPU-free half is the driver's tests/test_gpudisplay.py, in CamouBrowser/camoucore.
 """
 
 from __future__ import annotations
@@ -22,9 +22,9 @@ from typing import Set
 import pytest
 from playwright.sync_api import sync_playwright
 
-from camoufox.gpudisplay import ACTIVE_VT, GPU_PREFS, GpuDisplay, select_gpu
-from camoufox.sync_api import Camoufox
-from camoufox.utils import launch_options, sync_attach_vd
+from camoucat.gpudisplay import ACTIVE_VT, GPU_PREFS, GpuDisplay, select_gpu
+from camoucat.sync_api import Camoucat
+from camoucat.utils import launch_options, sync_attach_vd
 
 READ_GPU = """() => {
     const gl = document.createElement('canvas').getContext('webgl');
@@ -33,7 +33,7 @@ READ_GPU = """() => {
 }"""
 
 
-# Opt-in, like typescript/tests/gpu-display.test.ts: without a card named, a
+# Opt-in, like the camoufox TypeScript driver's gpu-display test: without a card named, a
 # plain `pytest browser/tests/native` skips this file. `ci.run_native --subset
 # gpu` refuses to run without one, so a requested GPU run never passes empty.
 pytestmark = pytest.mark.skipif(
@@ -103,7 +103,7 @@ def test_the_browser_renders_on_the_named_card(binary: Path, gpu):
 
 def test_camoufox_on_the_gpu_leaves_no_server_behind(binary: Path, gpu):
     before = xorg_servers()
-    with Camoufox(headless="virtual-gpu", os="linux", executable_path=str(binary)) as browser:
+    with Camoucat(headless="virtual-gpu", os="linux", executable_path=str(binary)) as browser:
         started = xorg_servers() - before
         assert len(started) == 1
         browser.new_page().goto("about:blank")
@@ -117,7 +117,7 @@ def test_the_server_serves_a_browser_on_the_gpu(binary: Path, gpu):
         [
             sys.executable,
             "-c",
-            "import sys; from camoufox.server import launch_server; "
+            "import sys; from camoucat.server import launch_server; "
             "launch_server(headless='virtual-gpu', os='linux', executable_path=sys.argv[1])",
             str(binary),
         ],

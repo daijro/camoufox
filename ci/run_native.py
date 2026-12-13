@@ -19,8 +19,8 @@ half gives fast feedback:
 
 Run:
     python3 -m ci.run_native --subset rules
-    python3 -m ci.run_native --subset browser --binary path/to/camoufox-bin
-    CAMOUFOX_GPU=01:00.0 python3 -m ci.run_native --subset gpu --binary path/to/camoufox-bin
+    python3 -m ci.run_native --subset browser --binary path/to/camoucat-bin
+    CAMOUFOX_GPU=01:00.0 python3 -m ci.run_native --subset gpu --binary path/to/camoucat-bin
 """
 
 from __future__ import annotations
@@ -45,10 +45,10 @@ FILES = {
         "test_contexts_vs_browsers.py",
         "test_crash_recovery.py",
     ],
-    # Slow by construction: each mechanism is churned twice, at n and 4n, to
-    # measure whether growth scales with the count -- ~38 minutes in one
-    # process. Kept out of "browser" and run with --shard, one test per
-    # runner, so a pull request waits minutes for it rather than most of an hour.
+    # Each mechanism is churned twice, at n and 4n, under each identity OS, to
+    # measure whether growth scales with the count -- ~6 minutes in one
+    # process. Kept out of "browser" and run with --shard, so it runs beside
+    # that suite rather than after it.
     "growth": ["test_memory_growth.py"],
     # Needs a GPU, which no CI runner has, so "all" leaves it out; run it on a
     # machine with one, with CAMOUFOX_GPU naming the card.
@@ -98,13 +98,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         else FILES[args.subset]
     )
 
-    env = {
-        # browser/tests/native/conftest.py puts pythonlib on sys.path itself; this is
-        # for the browser half, which needs a binary to point at.
-        "PYTHONPATH": os.pathsep.join(
-            filter(None, [str(REPO_ROOT / "python" / "src"), os.environ.get("PYTHONPATH", "")])
-        ),
-    }
+    # The tests import the installed camoufox driver (.github/actions/driver);
+    # the browser half also needs a binary to point at.
+    env: dict = {}
     if args.subset != "rules":
         binary = args.binary
         if binary is None:

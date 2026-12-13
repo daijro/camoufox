@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 const {Helper} = ChromeUtils.importESModule('resource://gre/modules/juggler/Helper.js');
+const {usesSystemProxy} = ChromeUtils.importESModule('resource://gre/modules/juggler/SystemProxy.js');
 const {Preferences} = ChromeUtils.importESModule("resource://gre/modules/Preferences.sys.mjs");
 const {ContextualIdentityService} = ChromeUtils.importESModule("moz-src:///toolkit/components/contextualidentity/ContextualIdentityService.sys.mjs");
 const {NetUtil} = ChromeUtils.importESModule('resource://gre/modules/NetUtil.sys.mjs');
@@ -111,22 +112,16 @@ function recordProxied(owner) {
   Services.prefs.getDefaultBranch('network.dns.').setBoolPref('disablePrefetch', true);
 }
 
-// A system proxy is not in network.proxy.* either, and a content process
-// cannot ask the OS for it.
-function usesSystemProxy() {
-  if (Services.prefs.getIntPref('network.proxy.type') !== 5)
+// Whether a channel was made for a page (a document, a frame, a worker), as
+// opposed to the browser's own traffic, which has no browsing context and the
+// system principal.
+function belongsToPage(loadInfo) {
+  if (!loadInfo)
     return false;
-  const settings = Cc['@mozilla.org/system-proxy-settings;1'].getService(Ci.nsISystemProxySettings);
-  if (settings.PACURI)
+  if (loadInfo.browsingContextID || loadInfo.workerAssociatedBrowsingContextID)
     return true;
-  try {
-    return settings.getProxyForURI('https://camoufox.invalid/', 'https', 'camoufox.invalid', 443) !== 'DIRECT';
-  } catch (e) {
-    // This is how Linux answers when no proxy is set.
-    if (e.result === Cr.NS_ERROR_FAILURE)
-      return false;
-    throw e;
-  }
+  const principal = loadInfo.loadingPrincipal || loadInfo.triggeringPrincipal;
+  return !!principal && !principal.isSystemPrincipal;
 }
 
 // Camoufox: every juggler browser context is a Firefox container. A PUBLIC
@@ -268,8 +263,12 @@ export class TargetRegistry {
 
     this._proxiesWithClashingAuthCacheKeys = new Set();
     this._browserProxy = null;
+    this._sharedTrafficContext = null;
     this._launchProxyAuth = readLaunchProxyAuth();
-    if (usesSystemProxy())
+    // A system proxy is not in network.proxy.* either, and a content process
+    // cannot ask the OS for it.
+    const systemProxySettings = Cc['@mozilla.org/system-proxy-settings;1']?.getService(Ci.nsISystemProxySettings);
+    if (usesSystemProxy(Services.prefs.getIntPref('network.proxy.type'), systemProxySettings))
       recordProxied('browser');
 
     // Cleanup containers from previous runs (if any)
@@ -432,6 +431,9 @@ export class TargetRegistry {
     const allProxies = [...this._browserContextIdToBrowserContext.values()].map(bc => bc._proxy).filter(Boolean);
     if (this._browserProxy)
       allProxies.push(this._browserProxy);
+    // A closed context's proxy still carries the browser's own traffic.
+    if (this._sharedTrafficContext?._proxy)
+      allProxies.push(this._sharedTrafficContext._proxy);
     const proxyAuthCacheKeyAndProxy = allProxies.map(proxy => [
       JSON.stringify({
         type: proxy.type,
@@ -468,10 +470,18 @@ export class TargetRegistry {
   }
 
   getProxyInfo(channel) {
-    const originAttributes = channel.loadInfo && channel.loadInfo.originAttributes;
+    const loadInfo = channel.loadInfo;
+    const originAttributes = loadInfo && loadInfo.originAttributes;
     const browserContext = originAttributes ? this.browserContextForUserContextId(originAttributes.userContextId) : null;
     // Prefer context proxy and fallback to browser-level proxy.
-    const proxyInfo = (browserContext && browserContext._proxy) || this._browserProxy;
+    let proxyInfo = (browserContext && browserContext._proxy) || this._browserProxy;
+    // Camoufox: with proxies on contexts only, the browser's own traffic (the
+    // push websocket every context shares, media plugin update checks) went
+    // out direct, from this machine's address. It takes the first proxied
+    // context's proxy instead, for the browser's life, so it never moves as
+    // contexts open and close. A page's own request keeps its context's choice.
+    if (!proxyInfo && !belongsToPage(loadInfo))
+      proxyInfo = this._sharedTrafficContext?._proxy || null;
     if (!proxyInfo || proxyInfo.bypass.some(domainSuffix => channel.URI.host.endsWith(domainSuffix)))
       return null;
     return proxyInfo;
@@ -1197,10 +1207,11 @@ export class PageTarget {
 
       // drawSnapshot rejects with NS_ERROR_LOSS_OF_SIGNIFICANT_DATA while a
       // navigation is in flight. Drop that frame rather than ending the video.
+      // No rect: the visible viewport. A rect is of the document, so one at
+      // the origin draws the top of the page however far it has scrolled.
       let snapshot;
       try {
-        snapshot = await windowGlobal.drawSnapshot(
-          new DOMRect(0, 0, rect.width, rect.height), scale, 'rgb(255,255,255)');
+        snapshot = await windowGlobal.drawSnapshot(null, scale, 'rgb(255,255,255)');
       } catch (e) {
         return;
       }
@@ -1464,6 +1475,8 @@ class BrowserContext {
     // Clear AuthCache.
     Services.obs.notifyObservers(null, "net:clear-active-logins");
     this._proxy = withProxyAuth(proxy, this._proxyAuth);
+    if (this._proxy && !this._registry._sharedTrafficContext)
+      this._registry._sharedTrafficContext = this;
     recordProxied(this.userContextId);
     this._registry._updateProxiesWithSameAuthCacheAndDifferentCredentials();
   }

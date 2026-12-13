@@ -163,7 +163,7 @@ def main():
     sub.add_parser("resolve")
     sub.add_parser("newest")
     p = sub.add_parser("stage")
-    p.add_argument("directory", help="the build directory the launchers find files in (beside camoufox-bin)")
+    p.add_argument("directory", help="the build directory the launchers find files in (beside camoucat-bin)")
     args = parser.parse_args()
     if args.cmd == "resolve":
         pin = json.dumps(resolve(), separators=(",", ":"))

@@ -52,7 +52,9 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import re
+import struct
 import sys
 import zipfile
 from pathlib import Path
@@ -72,7 +74,7 @@ BROWSER_DIRS = (
     "browser/scripts",
     "browser/bundle/fontconfig",
 )
-BROWSER_FILES = ("browser/upstream.sh", "browser/Makefile", "browser/multibuild.py")
+BROWSER_FILES = ("browser/upstream.sh", "browser/Makefile", "browser/multibuild.py", "browser/INTERFACE")
 
 # Tools under browser/scripts/ that no build runs, so touching one must not
 # invalidate a cached browser and cost an hour of compiling. ci/tests/test_ci.py
@@ -80,6 +82,7 @@ BROWSER_FILES = ("browser/upstream.sh", "browser/Makefile", "browser/multibuild.
 # run would serve a stale binary to every suite downstream.
 NON_NATIVE_SCRIPTS = frozenset(
     {
+        "browser/scripts/_camoufox_package.py",
         "browser/scripts/_font_bundle.py",
         "browser/scripts/check-input-dispatch.py",
         "browser/scripts/gen-contentaccessible-manifest.py",
@@ -197,6 +200,21 @@ def source_digest(root: Optional[Path] = None) -> str:
     return digest.hexdigest()[:32]
 
 
+def open_omni(path: Path) -> zipfile.ZipFile:
+    """The jar, readable by zipfile.
+
+    Mozilla's packager puts the central directory at the front of an optimized
+    jar, where zipfile does not look. Moved back before the end record, the
+    entries read normally; their offsets are from the start of the file.
+    """
+    data = path.read_bytes()
+    end = data.rfind(b"PK\x05\x06")
+    size, offset = struct.unpack_from("<II", data, end + 12)
+    directory = data[offset:offset + size]
+    return zipfile.ZipFile(io.BytesIO(
+        data[:end] + directory + data[end:end + 16] + struct.pack("<I", end) + data[end + 20:]))
+
+
 def overlay(install: Path, root: Optional[Path] = None) -> List[str]:
     """Lay the current resources over a packaged browser, in its omni.ja.
 
@@ -210,7 +228,7 @@ def overlay(install: Path, root: Optional[Path] = None) -> List[str]:
                  for source, destination in resource_entries(root).items()}
     jar = install / "omni.ja"
     rewritten = jar.with_name(jar.name + ".new")
-    with zipfile.ZipFile(jar) as old, zipfile.ZipFile(rewritten, "w", zipfile.ZIP_DEFLATED) as new:
+    with open_omni(jar) as old, zipfile.ZipFile(rewritten, "w", zipfile.ZIP_DEFLATED) as new:
         for info in old.infolist():
             if info.filename not in resources:
                 new.writestr(info, old.read(info))
