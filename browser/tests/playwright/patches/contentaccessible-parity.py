@@ -187,13 +187,13 @@ PROBE_MARK = "PROBE-RESULT "
 
 def run_probe(binary: Path) -> dict:
     """The probe itself, run in a child process (see live_check)."""
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     urls = [u for u, _ in LIVE_PROBES]
     # i_know_what_im_doing is what makes executable_path stick; without it the
     # launcher falls back to the downloaded official build and this guard would
     # silently measure a different browser.
-    with Camoufox(
+    with Camoucat(
         headless=True, executable_path=str(binary), env={}, i_know_what_im_doing=True
     ) as browser:
         page = browser.new_page()

@@ -58,13 +58,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
 def main() -> int:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_address[1]}/"
     failures = []
-    with Camoufox(headless=True, executable_path=str(resolve_binary()), os="linux", i_know_what_im_doing=True) as browser:
+    with Camoucat(headless=True, executable_path=str(resolve_binary()), os="linux", i_know_what_im_doing=True) as browser:
         for i in range(PAGES):
             page = browser.new_page()
             page.goto(f"{url}?{i}")

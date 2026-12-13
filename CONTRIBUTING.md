@@ -1,11 +1,11 @@
-# Contributing to Camoufox
+# Contributing to Camoucat
 
 Thanks for your interest in contributing.
 
 | Contribution | How |
 |---|---|
 | Bug report | Open an issue with steps to reproduce, expected behaviour and actual behaviour. |
-| Detection report | Use the "Camoufox detected" issue template. |
+| Detection report | Use the "Camoucat detected" issue template. |
 | Feature request | Open an issue describing the use case. |
 | Code or docs | Fork, branch, and open a pull request tied to an issue. |
 
@@ -19,9 +19,21 @@ The browser builds on Linux; the steps are in the
 enables it, so a rebuild after a small change takes about 5 minutes instead of
 40.
 
-The launchers need no browser build to develop:
-[`python/README.md`](python/README.md#development) and
-[`typescript/README.md`](typescript/README.md#development).
+### What goes where
+
+| Change | Repository |
+|---|---|
+| The launchers, Python and TypeScript: launch options, fingerprint generation and its data files, geoip, `camoucat fetch` and the rest of the CLI, the MCP server | [CamouBrowser/camoucore](https://github.com/CamouBrowser/camoucore), where they ship in the one `camoucore` package as `camoucore.camoucat` (npm: `camoucore/camoucat`). Code, tests and issues go there ([Python](https://github.com/CamouBrowser/camoucore/blob/main/python/camoucat/docs/README.md#development), [TypeScript](https://github.com/CamouBrowser/camoucore/blob/main/typescript/camoucat/docs/README.md#development)). |
+| The browser: patches, settings, fonts, the build, its tests and CI | Here. |
+| The `camoucat` release wrapper (`pyproject.toml`, `camoucat/`, `camoucat_pin/`, `npm/`): camoucore's launcher under the `camoucat` name, an exact `camoucore` pin and the browser pin | Here, but it holds no launcher code: one alias `__init__.py` and version pins. |
+
+A change that needs both is a pair of pull requests that test against each
+other; the browser lands and ships first, then the launcher
+([`ci/README.md`](ci/README.md#a-paired-change)). The static CI job fails a pull
+request here that adds launcher code (`python/`, `typescript/`, a
+`camoucat/` module other than `__init__.py` and `__main__.py`, or Python or TypeScript
+outside `browser/`, `ci/` and `.github/`); open it against camoucore
+instead.
 
 ## Pull request rules
 
@@ -56,7 +68,7 @@ While you work, run the suite that covers your change:
 | Which suite for which change | the table in `AGENTS.md` | [`AGENTS.md`](AGENTS.md#testing) |
 | Any CI job, locally | `python3 -m ci.<runner>` | [`ci/README.md`](ci/README.md#running-a-piece-by-hand) |
 | Browser patches, C++, Juggler | build-tester: the raw binary, no launcher | [`browser/tests/build-tester/README.md`](browser/tests/build-tester/README.md) |
-| `python/`, proxy handling | service tests: the installed package with real proxies | [`browser/tests/service/README.md`](browser/tests/service/README.md) |
+| Proxy handling | service tests: the installed driver with real proxies | [`browser/tests/service/README.md`](browser/tests/service/README.md) |
 
 build-tester and the service tests check different layers, and passing one
 does not stand in for the other. How they differ:
@@ -64,8 +76,10 @@ does not stand in for the other. How they differ:
 
 ## Reporting issues
 
-Search existing issues first. Include:
+Search existing issues first. A launcher problem (options, identities, install,
+`camoucat fetch`) belongs in [camoucore's issues](https://github.com/CamouBrowser/camoucore/issues);
+a browser one (a patch, a detection, a crash) here. Include:
 
-- Camoufox package and browser version (`camoufox version`)
+- Camoucat package and browser version (`camoucat version`)
 - OS, and your Python or Node.js version
 - A minimal reproducible example

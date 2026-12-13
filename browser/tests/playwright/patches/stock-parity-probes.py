@@ -185,10 +185,10 @@ PAGE = PAGE.replace(b"%PROBES%", PROBES.encode())
 
 
 def run_probes(binary, port):
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     config = {"webrtc:ipv4": "203.0.113.7", "timezone": "Asia/Tokyo"}
-    with Camoufox(headless=True, executable_path=str(binary), os="linux", config=config,
+    with Camoucat(headless=True, executable_path=str(binary), os="linux", config=config,
                   i_know_what_im_doing=True) as b:
         page = b.new_page()
         page.goto(f"http://localhost:{port}/")
@@ -205,9 +205,9 @@ def run_probes(binary, port):
 
 def probe_wheel(binary, port, prefs=None):
     """One scroll of 300px, quantised into the notches a physical wheel produces."""
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
-    with Camoufox(headless=True, executable_path=str(binary), os="linux",
+    with Camoucat(headless=True, executable_path=str(binary), os="linux",
                   firefox_user_prefs=prefs or {}, i_know_what_im_doing=True) as b:
         page = b.new_page()
         page.goto(f"http://localhost:{port}/")
@@ -220,12 +220,12 @@ def probe_wheel(binary, port, prefs=None):
 
 
 def relaunch_timezones(binary, port):
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     seen = []
     with tempfile.TemporaryDirectory(prefix="parity-profile-") as profile:
         for tz in ("Asia/Tokyo", "America/Chicago"):
-            with Camoufox(headless=True, executable_path=str(binary), persistent_context=True,
+            with Camoucat(headless=True, executable_path=str(binary), persistent_context=True,
                           user_data_dir=profile, config={"timezone": tz}, i_know_what_im_doing=True) as ctx:
                 page = ctx.pages[0] if ctx.pages else ctx.new_page()
                 page.goto(f"http://localhost:{port}/")

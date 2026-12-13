@@ -44,7 +44,7 @@ HOW THIS TEST WORKS
   fix, every page completes quickly and the run passes.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoufox-bin python3 browser/tests/playwright/patches/noop-mousemove-deadlock.py
+    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python3 browser/tests/playwright/patches/noop-mousemove-deadlock.py
 
 Before the fix the child hangs on whichever page first reproduces and is killed.
 After it, every page completes and a genuine move still fires a mousemove.
@@ -64,12 +64,12 @@ NOOP_TARGETS = [(0.0, 0.0), (0.4, 0.4)]
 
 def _run_child() -> int:
     """Open several fresh pages; each does a no-op first move then a real move."""
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
     from helpers import launch_kwargs
 
     # Default fingerprint on purpose — see the module docstring on why (0,0) must
     # land on the window corner for the stock build to coalesce it into a no-op.
-    with Camoufox(**launch_kwargs()) as browser:
+    with Camoucat(**launch_kwargs()) as browser:
         for i in range(PAGES_PER_RUN):
             x, y = NOOP_TARGETS[i % len(NOOP_TARGETS)]
             print(f"    page {i + 1}/{PAGES_PER_RUN}: first move -> ({x}, {y})", flush=True)

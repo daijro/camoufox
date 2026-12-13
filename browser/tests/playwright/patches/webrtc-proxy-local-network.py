@@ -102,12 +102,12 @@ async def serve_proxy(reader: asyncio.StreamReader, writer: asyncio.StreamWriter
 
 
 async def main() -> int:
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
     proxy = await asyncio.start_server(serve_proxy, "127.0.0.1", 0)
     port = proxy.sockets[0].getsockname()[1]
 
-    async with AsyncCamoufox(headless=True, os="linux", config={"webrtc:ipv4": SPOOFED_IP},
+    async with AsyncCamoucat(headless=True, os="linux", config={"webrtc:ipv4": SPOOFED_IP},
                              proxy={"server": f"http://127.0.0.1:{port}"}, geoip=False,
                              i_know_what_im_doing=True,
                              executable_path=str(resolve_binary())) as browser:

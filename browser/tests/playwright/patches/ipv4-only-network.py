@@ -126,10 +126,10 @@ class DualStackServer(http.server.ThreadingHTTPServer):
 
 
 async def probe(port: int, ipv4_only: bool) -> dict:
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
     config = {"network:ipv4Only": True} if ipv4_only else {}
-    async with AsyncCamoufox(headless=True, config=config, i_know_what_im_doing=True,
+    async with AsyncCamoucat(headless=True, config=config, i_know_what_im_doing=True,
                              firefox_user_prefs={"media.peerconnection.ice.obfuscate_host_addresses": False},
                              executable_path=str(resolve_binary())) as browser:
         page = await browser.new_page()

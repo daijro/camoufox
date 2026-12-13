@@ -76,11 +76,11 @@ class QuietServer(http.server.ThreadingHTTPServer):
 
 
 def check_values(binary, url, failures):
-    from camoufox.sync_api import Camoufox
-    from camoufox.fingerprints import generate_context_fingerprint
+    from camoucat.sync_api import Camoucat
+    from camoucat.fingerprints import generate_context_fingerprint
 
     fp = generate_context_fingerprint(os="macos", timezone="Asia/Tokyo")
-    with Camoufox(os="windows", headless=True, executable_path=str(binary),
+    with Camoucat(os="windows", headless=True, executable_path=str(binary),
                   i_know_what_im_doing=True) as browser:
         ctx = browser.new_context(**fp["context_options"])
         ctx.add_init_script(fp["init_script"])
@@ -95,9 +95,9 @@ def check_values(binary, url, failures):
 
 
 def check_race(binary, url, failures):
-    from camoufox import DefaultAddons
-    from camoufox.sync_api import Camoufox
-    from camoufox.fingerprints import generate_context_fingerprint
+    from camoucat import DefaultAddons
+    from camoucat.sync_api import Camoucat
+    from camoucat.fingerprints import generate_context_fingerprint
 
     fps = [generate_context_fingerprint(os=o) for o in ("macos", "linux", "windows")]
     crashed = []
@@ -108,7 +108,7 @@ def check_race(binary, url, failures):
     # Without uBlock Origin, which is reinstalled for every window (#185): on
     # beta.30 the fourth context's navigation hung for 45 s in 3 of 3 runs even
     # with no workers, a harness error that would hide the race.
-    with Camoufox(os="windows", headless=True, executable_path=str(binary),
+    with Camoucat(os="windows", headless=True, executable_path=str(binary),
                   firefox_user_prefs=ONE_PROCESS, exclude_addons=[DefaultAddons.UBO],
                   i_know_what_im_doing=True) as browser:
         spin = browser.new_page()

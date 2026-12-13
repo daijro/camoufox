@@ -19,7 +19,7 @@ while [[ $# -gt 0 ]]; do
             ;;
         -h|--help)
             echo "Usage: $0 <binary_path> [--profile-count N] [--secret KEY] [--save-cert PATH] [--no-cert]"
-            echo "  e.g. $0 ../../camoufox-<version>-<release>/obj-x86_64-pc-linux-gnu/dist/bin/camoufox-bin"
+            echo "  e.g. $0 ../../camoufox-<version>-<release>/obj-x86_64-pc-linux-gnu/dist/bin/camoucat-bin"
             exit 0
             ;;
         -*)
@@ -56,9 +56,17 @@ fi
 PYTHON=".venv/bin/python"
 PIP=".venv/bin/pip"
 
-echo "==> Installing camoufox from local source + playwright..."
+echo "==> Installing camoucat + playwright..."
 $PIP uninstall -y cloverlabs-camoufox >/dev/null 2>&1 || true
-$PIP install -q -e ../../../python playwright
+# A camoucore already in the venv (say, an editable checkout) is kept and the
+# root wrapper goes on top of it without deps; otherwise the wrapper brings
+# the camoucore release it pins.
+if $PYTHON -c "import camoucore.camoucat" >/dev/null 2>&1; then
+    $PIP install -q --no-deps ../../..
+else
+    $PIP install -q ../../..
+fi
+$PIP install -q -r requirements.txt
 
 echo "==> Running build tester..."
 $PYTHON scripts/run_tests.py "$BINARY" "${EXTRA_ARGS[@]}"
