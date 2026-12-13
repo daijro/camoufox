@@ -52,13 +52,13 @@ PROBE = """async ([stun, count]) => {
 
 
 async def main() -> int:
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
     stun = AnsweringStun()
 
     passed = True
     for os_name, (lo, hi) in RANGES.items():
-        async with AsyncCamoufox(headless=True, os=os_name, config={"webrtc:ipv4": "203.0.113.9"},
+        async with AsyncCamoucat(headless=True, os=os_name, config={"webrtc:ipv4": "203.0.113.9"},
                                  i_know_what_im_doing=True,
                                  executable_path=str(resolve_binary())) as browser:
             page = await browser.new_page()

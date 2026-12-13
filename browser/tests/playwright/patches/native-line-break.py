@@ -48,9 +48,9 @@ EXPECTED = {"windows": [4, "x\r\n\r\ny"], "linux": [3, "x\n\ny"]}
 
 
 async def probe(binary, os):
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
-    async with AsyncCamoufox(headless=True, os=os, executable_path=str(binary),
+    async with AsyncCamoucat(headless=True, os=os, executable_path=str(binary),
                              i_know_what_im_doing=True) as browser:
         page = await browser.new_page()
         await page.set_content("<body></body>")
