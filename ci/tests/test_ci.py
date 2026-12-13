@@ -1344,18 +1344,51 @@ def test_juggler_moz_build_itself_is_native(tmp_path):
     assert native_digest(root) != before
 
 
-def test_the_overlay_writes_where_moz_build_says(tmp_path):
+def _optimize_jar(path):
+    """Lay a zip out as Mozilla's packager does: a preload size, the central directory, the entries, the end record."""
+    import struct
+
+    data = path.read_bytes()
+    end = data.rfind(b"PK\x05\x06")
+    size, offset = struct.unpack_from("<II", data, end + 12)
+    directory = bytearray(data[offset:offset + size])
+    at = 0
+    while at < size:
+        name, extra, comment = struct.unpack_from("<HHH", directory, at + 28)
+        struct.pack_into("<I", directory, at + 42, struct.unpack_from("<I", directory, at + 42)[0] + 4 + size)
+        at += 46 + name + extra + comment
+    path.write_bytes(struct.pack("<I", 0) + directory + data[:offset]
+                     + data[end:end + 16] + struct.pack("<I", 4) + data[end + 20:])
+
+
+@pytest.mark.parametrize("optimized", [True, False])
+def test_the_overlay_writes_where_moz_build_says(tmp_path, optimized):
+    """Into the package's omni.ja, leaving every other entry as it was. zipfile
+    cannot open the optimized jar a package holds; one overlay leaves a plain one."""
+    import zipfile
+
     from ci.browser_inputs import overlay
 
     root = _fake_repo(tmp_path)
-    dist = tmp_path / "bin"
+    install = tmp_path / "bin"
+    install.mkdir()
+    with zipfile.ZipFile(install / "omni.ja", "w") as jar:
+        jar.writestr("modules/juggler/content/FrameTree.js", "old js\n")
+        jar.writestr("greprefs.js", "prefs\n")
+    if optimized:
+        _optimize_jar(install / "omni.ja")
+        with pytest.raises(zipfile.BadZipFile):
+            zipfile.ZipFile(install / "omni.ja")
     (root / "browser" / "additions" / "juggler" / "content" / "FrameTree.js").write_text("new js\n")
-    written = overlay(dist, root)
+    written = overlay(install, root)
     assert sorted(written) == [
         "modules/juggler/Helper.js",
         "modules/juggler/content/FrameTree.js",
     ]
-    assert (dist / "modules/juggler/content/FrameTree.js").read_text() == "new js\n"
+    with zipfile.ZipFile(install / "omni.ja") as jar:
+        assert sorted(jar.namelist()) == sorted([*written, "greprefs.js"])
+        assert jar.read("modules/juggler/content/FrameTree.js") == b"new js\n"
+        assert jar.read("greprefs.js") == b"prefs\n"
 
 
 def test_the_overlay_runs_only_on_a_hit_and_before_the_upload():
