@@ -414,8 +414,8 @@ def seed(binary, out=None):
     """
     import http.server, queue, threading  # noqa: E401 - only this command serves
 
-    from camoufox.addons import DefaultAddons, get_addon_path
-    from camoufox.sync_api import Camoufox
+    from camoucat.addons import DefaultAddons, get_addon_path
+    from camoucat.sync_api import Camoucat
 
     addon = get_addon_path(DefaultAddons.UBO.name, binary)
     with open(os.path.join(addon, "js", "cachestorage.js"), encoding="utf-8") as f:
@@ -440,7 +440,7 @@ def seed(binary, out=None):
         copy = os.path.join(tmp, "UBO")
         hooked_copy(addon, copy, f"http://127.0.0.1:{srv.server_address[1]}/")
         started = time.monotonic()
-        with Camoufox(headless=True, executable_path=str(binary), i_know_what_im_doing=True, geoip=False,
+        with Camoucat(headless=True, executable_path=str(binary), i_know_what_im_doing=True, geoip=False,
                       addons=[copy], exclude_addons=[DefaultAddons.UBO]) as browser:
             browser.new_page()
             try:
@@ -502,9 +502,9 @@ def main():
     sub.add_parser("resolve")
     sub.add_parser("newest")
     p = sub.add_parser("stage")
-    p.add_argument("directory", help="the build directory the launchers find files in (beside camoufox-bin)")
+    p.add_argument("directory", help="the build directory the launchers find files in (beside camoucat-bin)")
     p = sub.add_parser("seed")
-    p.add_argument("binary", help="camoufox-bin of a build whose addons/UBO this script staged")
+    p.add_argument("binary", help="camoucat-bin of a build whose addons/UBO this script staged")
     p.add_argument("--out", help=f"write {SEED_DIR}/ here instead of beside the build's uBO")
     p = sub.add_parser("inject")
     p.add_argument("zip", help="a packaged release")

@@ -314,7 +314,7 @@ def package(tmp_path, manifest_name, version="1.76.0"):
     path = tmp_path / "camoufox.zip"
     with zipfile.ZipFile(path, "w") as z:
         z.writestr(manifest_name, json.dumps({"version": version}))
-        z.writestr("camoufox-bin", "")
+        z.writestr("camoucat-bin", "")
     return path
 
 
@@ -379,4 +379,4 @@ def test_every_browser_ci_tests_or_ships_carries_the_seed():
         < run.rindex('unzip -q "$zip"') < run.index("ubo-seeded-start.py --binary"), \
         "every package takes the seed, then the Linux one is checked as shipped"
     seed_sh = (BROWSER_ROOT / "scripts" / "seed-ubo.sh").read_text(encoding="utf-8")
-    assert 'fetch-ubo.py seed "$bin_dir/camoufox-bin"' in seed_sh
+    assert 'fetch-ubo.py seed "$bin_dir/camoucat-bin"' in seed_sh

@@ -100,7 +100,7 @@ index b6696c70c4..57ce1586db 100644
  
  static void ReleaseFontData(void* aInfo, const void* aData, size_t aSize) {
 diff --git a/gfx/thebes/gfxDWriteFontList.cpp b/gfx/thebes/gfxDWriteFontList.cpp
-index a804e7154b..ec81e42dc7 100644
+index a804e7154b..469f89861f 100644
 --- a/gfx/thebes/gfxDWriteFontList.cpp
 +++ b/gfx/thebes/gfxDWriteFontList.cpp
 @@ -5,6 +5,7 @@
@@ -120,7 +120,7 @@ index a804e7154b..ec81e42dc7 100644
    if (StaticPrefs::gfx_bundled_fonts_activate_AtStartup() != 0) {
      RefPtr<IDWriteFactory> factory = Factory::EnsureDWriteFactory();
      mBundledFonts = CreateBundledFontsCollection(factory);
-@@ -2647,22 +2650,48 @@ class BundledFontFileEnumerator : public IDWriteFontFileEnumerator {
+@@ -2647,22 +2650,50 @@ class BundledFontFileEnumerator : public IDWriteFontFileEnumerator {
    nsCOMPtr<nsIFile> mFontDir;
    nsCOMPtr<nsIDirectoryEnumerator> mEntries;
    nsCOMPtr<nsISupports> mCurrent;
@@ -129,7 +129,8 @@ index a804e7154b..ec81e42dc7 100644
  };
  
 +// Camoufox: the fonts/ directory holds Firefox's own bundled font AND the font
-+// sets camoufox ships for identities of other OSes. A native Windows identity
++// sets camoufox ships for identities of other OSes. A native Windows identity,
++// and a launch that claims no OS and so presents this host's (#1045),
 +// must use the real system fonts, so those sets stay inactive -- but skipping
 +// the whole directory (as this patch once did) also dropped Twemoji Mozilla,
 +// the emoji font stock Firefox bundles and names first in font.name-list.emoji:
@@ -149,7 +150,8 @@ index a804e7154b..ec81e42dc7 100644
 +    : mFactory(aFactory),
 +      mFontDir(aFontDir),
 +      mStockFilesOnly(
-+          MaskConfig::GetSpoofedOS() == MaskConfig::SpoofedOS::Windows) {
++          MaskConfig::GetSpoofedOS() == MaskConfig::SpoofedOS::Windows ||
++          MaskConfig::GetSpoofedOS() == MaskConfig::SpoofedOS::None) {
    mFontDir->GetDirectoryEntries(getter_AddRefs(mEntries));
  }
  

@@ -18,8 +18,9 @@ redirect to its neutered surrogate, so its first success is when uBO filters.
     seeded   the build carries camoufox-seed/ beside its uBO
     stall    no same-origin request waits over STALL_S in the first OBSERVE_S
     filters  uBO filters within FILTER_S of the page's navigation
-    kept     the same, on a second launch of a profile kept past uBO's selfie
-             delay: the seed was saved to storage, not read once and lost
+    served   uBO saved a selfie and no compiled list, so it compiled none
+    kept     stall and filters again, on a second launch of that profile: the
+             seed was saved to storage, not read once and lost
 
     python browser/tests/playwright/patches/ubo-seeded-start.py
 """
@@ -36,13 +37,21 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from helpers import resolve_binary  # noqa: E402
+from helpers import Marionette, free_port, marionette_args, marionette_env, resolve_binary  # noqa: E402
 
 OBSERVE_S = 20
+# Sanity bounds on a warm start; `served` is what tells a seeded uBO from a slow one.
 STALL_S = 4.0
 FILTER_S = 8.0
-# Past uBO's selfieDelayInSeconds (53), when the seed layer saves what it served.
-KEEP_OPEN_S = 75
+# uBO saves what it was served selfieDelayInSeconds (53) after reading it.
+SAVE_DEADLINE_S = 180
+SELFIE = "cache/selfie/staticMain"
+STORED = """
+const { ExtensionStorageIDB } = ChromeUtils.importESModule("resource://gre/modules/ExtensionStorageIDB.sys.mjs");
+const { extension } = WebExtensionPolicy.getByID("uBlock0@raymondhill.net");
+return ExtensionStorageIDB.open(ExtensionStorageIDB.getStoragePrincipal(extension))
+  .then(async db => "SELFIE" in await db.get("SELFIE") ? Object.keys(await db.get(null)) : []);
+""".replace("SELFIE", SELFIE)
 AD_URL = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"
 PAGE = """<!doctype html><body><script>
 let n = 0;
@@ -131,6 +140,18 @@ def observe(context, url: str, reports: queue.Queue) -> dict:
     }
 
 
+def stored_keys(port: int) -> list:
+    """What uBO's storage holds once it saved its selfie; empty if it has not by the deadline."""
+    session = Marionette(port)
+    try:
+        deadline = time.monotonic() + SAVE_DEADLINE_S
+        while not (keys := session.js(STORED)) and time.monotonic() < deadline:
+            time.sleep(1)
+        return keys
+    finally:
+        session.close()
+
+
 def verdicts(name: str, got: dict) -> list:
     failures = []
     if not got["ticks"]:
@@ -146,8 +167,8 @@ def verdicts(name: str, got: dict) -> list:
 
 
 def main() -> int:
-    from camoufox.addons import DefaultAddons, get_addon_path
-    from camoufox.sync_api import Camoufox
+    from camoucat.addons import DefaultAddons, get_addon_path
+    from camoucat.sync_api import Camoucat
 
     binary = resolve_binary()
     seed = Path(get_addon_path(DefaultAddons.UBO.name, binary), "camoufox-seed", "index.json")
@@ -155,21 +176,22 @@ def main() -> int:
         print(f"FAIL: the build carries no uBO seed at {seed} (scripts/fetch-ubo.py seed)")
         return 1
 
+    port = free_port()
     reports: queue.Queue = queue.Queue()
     srv = serve(reports)
     proxy = refusing_proxy()
     profile = tempfile.mkdtemp(prefix="ubo-seeded-")
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
     kwargs = dict(headless=True, executable_path=str(binary), i_know_what_im_doing=True, geoip=False,
-                  persistent_context=True, user_data_dir=profile,
+                  persistent_context=True, user_data_dir=profile, args=marionette_args(),
+                  env=marionette_env(), firefox_user_prefs={"marionette.port": port},
                   proxy={"server": f"http://127.0.0.1:{proxy.getsockname()[1]}"})
     results = {}
     try:
-        started = time.monotonic()
-        with Camoufox(**kwargs) as context:
+        with Camoucat(**kwargs) as context:
             results["fresh"] = observe(context, url, reports)
-            time.sleep(max(0.0, KEEP_OPEN_S - (time.monotonic() - started)))
-        with Camoufox(**kwargs) as context:
+            saved = stored_keys(port)
+        with Camoucat(**kwargs) as context:
             results["kept"] = observe(context, url, reports)
     finally:
         proxy.close()
@@ -182,6 +204,12 @@ def main() -> int:
         filters = f"{got['filters_s']:.1f}s" if got["filters_s"] is not None else "never"
         print(f"{name}: longest same-origin wait {stall}, uBO filters {filters} after the page")
         failures += verdicts(name, got)
+    compiled = [key for key in saved if key.startswith("cache/compiled/")]
+    print(f"uBO saved {len(saved)} entries, {len(compiled)} of them lists it compiled")
+    if not saved:
+        failures.append(f"uBO saved no selfie within {SAVE_DEADLINE_S}s")
+    if compiled:
+        failures.append(f"uBO compiled {', '.join(compiled)}: it did not start from the seed")
     print()
     if failures:
         for f in failures:

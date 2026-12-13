@@ -36,10 +36,10 @@ SUBSCRIBE_SECONDS = 20
 
 
 def launch(proxy: RefusingProxy, **prefs):
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     port = proxy.server_address[1]
-    return Camoufox(
+    return Camoucat(
         headless=True,
         os="linux",
         executable_path=str(resolve_binary()),

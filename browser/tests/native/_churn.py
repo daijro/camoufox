@@ -27,17 +27,16 @@ _PAGE = """<!doctype html>
 <body>
 <div id="host"></div>
 <script>
-window.__done = false;
-window.__iterations = 0;
 async function run() {{
   const N = Number(new URLSearchParams(location.search).get('n') || '{default_n}');
   for (let i = 0; i < N; i++) {{
     {body}
-    window.__iterations = i + 1;
     // Yield often enough that the parent can collect and the page stays alive.
     if (i % 25 === 0) await new Promise(r => setTimeout(r, 0));
   }}
-  window.__done = true;
+  // On the DOM, not window: a driver's evaluate runs in an isolated world and
+  // cannot see the page's globals.
+  document.documentElement.dataset.done = '';
 }}
 run();
 </script>

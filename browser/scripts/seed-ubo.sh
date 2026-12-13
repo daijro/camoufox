@@ -6,7 +6,7 @@
 # fpgen model (.github/actions/driver and fpgen-model); on CI it installs the
 # browser's runtime libraries.
 #
-#     browser/scripts/seed-ubo.sh <dir with camoufox-bin> [OUT]
+#     browser/scripts/seed-ubo.sh <dir with camoucat-bin> [OUT]
 set -euo pipefail
 
 bin_dir="$1"
@@ -16,4 +16,4 @@ if [ -n "${CI:-}" ]; then
   sudo apt-get install -y --no-install-recommends \
     libgtk-3-0 libasound2t64 libdbus-glib-1-2 libx11-xcb1 libxtst6
 fi
-python3 browser/scripts/fetch-ubo.py seed "$bin_dir/camoufox-bin" ${2:+--out "$2"}
+python3 browser/scripts/fetch-ubo.py seed "$bin_dir/camoucat-bin" ${2:+--out "$2"}

@@ -122,9 +122,9 @@ def host_vendor() -> str:
 
 
 def render(**kwargs) -> dict:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
-    with Camoufox(**launch_kwargs(os="linux", **kwargs)) as browser:
+    with Camoucat(**launch_kwargs(os="linux", **kwargs)) as browser:
         page = browser.new_page()
         # WebCodecs needs a secure context; about:blank is not one.
         page.route(PAGE, lambda route: route.fulfill(body="<p>x</p>", content_type="text/html"))
@@ -149,7 +149,7 @@ def arch_keys(cpu: str) -> dict:
 
 def probe(**kwargs) -> dict:
     """What browser/tests/cpu-probe/page.html POSTs, served from PAGE."""
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     def serve(route):
         path = CPU_PROBE / route.request.url.removeprefix(PAGE).split("?")[0]
@@ -160,7 +160,7 @@ def probe(**kwargs) -> dict:
         else:
             route.fulfill(status=404)
 
-    with Camoufox(**launch_kwargs(os="linux", **kwargs)) as browser:
+    with Camoucat(**launch_kwargs(os="linux", **kwargs)) as browser:
         page = browser.new_page()
         page.route(PAGE + "**", serve)
         with page.expect_request(lambda r: r.method == "POST", timeout=240_000) as posted:
