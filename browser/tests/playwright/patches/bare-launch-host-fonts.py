@@ -3,7 +3,7 @@ A launch without the launcher's config renders the host's fonts, as stock Firefo
 
 Every package ships the font sets of all three OSes under fonts/, for identities
 the launcher draws. A launch with no CAMOU_CONFIG claims no OS, so it is the
-host's (plain Playwright on camoufox-bin, for example): its fonts must be the
+host's (plain Playwright on camoucat-bin, for example): its fonts must be the
 host's own plus what stock Firefox bundles (Twemoji Mozilla), never the OS sets.
 Before #997, Linux added fonts/ recursively (FcConfigAppFontAddDir), so a bare
 launch on Linux rendered every set: Segoe UI, Lucida Console and Cambria Math
@@ -56,7 +56,7 @@ document.documentElement.dataset.probe = JSON.stringify({rendered, spans});
 
 
 def bundle_families() -> List[str]:
-    lists = json.loads((files("camoucore.camoufox") / "fonts.json").read_text())
+    lists = json.loads((files("camoucore.camoucat") / "fonts.json").read_text(encoding="utf-8"))
     return sorted(set().union(*lists.values()))
 
 
@@ -65,10 +65,17 @@ async def probe(binary: Path, bundled_fonts: bool) -> Dict[str, Any]:
 
     page_html = PAGE.replace("%FAMILIES%", json.dumps(bundle_families()))
     with tempfile.TemporaryDirectory() as profile:
+        # The font list reads these prefs once, at startup, so they go in the
+        # profile before the browser starts. A family's other names (Yu Gothic
+        # UI Semibold, Segoe UI Light) otherwise load on an idle task after the
+        # first lookup misses, so a measurement on Windows saw a different few
+        # each time; a zero loader delay loads them at that lookup, as
+        # Firefox's reftests do.
+        prefs = {"gfx.font_loader.delay": 0}
         if not bundled_fonts:
-            # The font list reads this pref once, at startup, so it goes in the
-            # profile before the browser starts.
-            Path(profile, "prefs.js").write_text('user_pref("gfx.bundled-fonts.activate", 0);\n')
+            prefs["gfx.bundled-fonts.activate"] = 0
+        Path(profile, "prefs.js").write_text(
+            "".join(f'user_pref("{name}", {value});\n' for name, value in prefs.items()))
         async with async_playwright() as p:
             context = await p.firefox.launch_persistent_context(
                 profile, executable_path=str(binary), headless=True)

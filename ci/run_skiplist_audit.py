@@ -31,7 +31,7 @@ outcome does not depend on which entries ran before it.
 Cheap, because a correct skiplist is short -- it runs only what the list names.
 
 Run:
-    python3 -m ci.run_skiplist_audit --binary path/to/camoufox-bin
+    python3 -m ci.run_skiplist_audit --binary path/to/camoucat-bin
 """
 
 from __future__ import annotations

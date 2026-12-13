@@ -1,11 +1,11 @@
 # Bundled fonts: what ships, what is reported, how to verify
 
-Camoufox ships its own fonts so that font enumeration and text rendering are a
+Camoucat ships its own fonts so that font enumeration and text rendering are a
 property of the *claimed* OS rather than of the host. There are two halves: a
 font bundle (`browser/bundle/fonts/`) and one fontconfig per OS
 (`browser/bundle/fontconfig/<os>/fonts.conf`). The data the launcher draws from
 (`fonts.json`, `font-bases.json`, `font-groups.json` and `essential-fonts.json`
-in the driver's [`camoucore/camoufox/`](https://github.com/CamouBrowser/camoucore/blob/main/python/camoufox/src), in
+in the driver's [`camoucore/camoucat/`](https://github.com/CamouBrowser/camoucore/blob/main/python/camoucat/src), in
 camoucore) is generated against that bundle and must be regenerated
 with it. The marker fonts and Windows 11 marker fonts, in `markerFonts` and
 `windows11MarkerFonts` of the driver's `launcher-constants.json`, are
@@ -83,6 +83,9 @@ fonts actually available. What differs is how they are gated:
   `font-hijacker.patch` adds only the files directly in `fonts/` (Firefox's
   `TwemojiMozilla.ttf`), as stock does, never the group subdirectories.
   `browser/tests/playwright/patches/bare-launch-host-fonts.py` checks it.
+- **On Windows, a launch without the launcher's config gets the host's fonts
+  too.** It claims no OS, so it is treated as a native Windows identity: of
+  `fonts/`, DirectWrite registers `TwemojiMozilla.ttf` alone (#1045).
 - **On a macOS host, a file holding a hidden system face (a PostScript name
   starting with `.`) is never activated.** WebRender loads those by name and gets
   the host's copy, so the UI drew wrong glyphs (#918). Check it on a Mac with

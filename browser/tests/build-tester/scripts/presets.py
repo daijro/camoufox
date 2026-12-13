@@ -50,12 +50,12 @@ def generate_presets(ff_version: str) -> dict:
     """Identities for the binary under test, claiming its Firefox version as the
     launchers do (NewContext defaults ff_version to the browser's own)."""
     try:
-        from camoufox.fingerprints import generate_context_fingerprint
+        from camoucat.fingerprints import generate_context_fingerprint
     except ImportError:
         print(
             "ERROR: camoufox Python package not installed.\n"
             "  Use the wrapper: ./run_tests.sh <binary_path>\n"
-            "  Or install manually: pip install camoufox",
+            "  Or install manually: pip install camoucat",
             file=sys.stderr,
         )
         sys.exit(1)
