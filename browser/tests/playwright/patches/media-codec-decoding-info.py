@@ -63,9 +63,9 @@ PROBE = """async () => {
 
 
 def probe(**kwargs) -> dict:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
-    with Camoufox(**launch_kwargs(os="windows", **kwargs)) as browser:
+    with Camoucat(**launch_kwargs(os="windows", **kwargs)) as browser:
         page = browser.new_page()
         page.set_content("<p>x</p>")
         return page.evaluate(PROBE)
