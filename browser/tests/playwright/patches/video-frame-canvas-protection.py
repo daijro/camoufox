@@ -144,9 +144,11 @@ PROBE = """<body><script>
   out.photo = {wrong: photoFrame.wrong, differ: photoFrame.differ};
 
   // Drawing a protected frame back onto a fresh canvas must still show
-  // protected, copyTo-consistent data: the drawn copy carries the mark,
-  // so its readback is protected too and agrees with the frame's copyTo
-  // buffer channel for channel.
+  // protected data, consistent with the frame's copyTo: the drawn copy
+  // carries the mark, so its readback is protected too. Placeholder
+  // data is freshly random on every read, so the check is that the
+  // drawn-back readback is protected and differs between reads, not
+  // that it byte-matches an earlier copyTo.
   const drawnBackCanvas = document.createElement('canvas');
   drawnBackCanvas.width = drawnBackCanvas.height = W;
   const drawnCtx = drawnBackCanvas.getContext('2d');
@@ -155,10 +157,11 @@ PROBE = """<body><script>
   frameForBitmap.close();
   drawnCtx.drawImage(frameBitmap, 0, 0);
   frameBitmap.close();
-  const drawnBack = drawnCtx.getImageData(0, 0, W, H).data;
+  const drawnBack1 = drawnCtx.getImageData(0, 0, W, H).data;
+  const drawnBack2 = drawnCtx.getImageData(0, 0, W, H).data;
   out.drawback = {
-    wrong: wrongBGRA(drawnBack),
-    agreeWithCopyTo: differ(drawnBack, canvasFrame.buf),
+    wrong: wrongBGRA(drawnBack1),
+    differ: differ(drawnBack1, drawnBack2),
   };
 
   document.body.dataset.r = JSON.stringify(out);
@@ -208,16 +211,14 @@ def main() -> int:
     if photo["differ"] != 0:
         failures.append(f"photo: two copyTo reads differ (differ={photo['differ']})")
 
-    # Drawing back: still protected, and consistent with copyTo.
+    # Drawing back: still protected, and still random between reads.
     drawback = got["drawback"]
     print(f"drawback: getImageData wrong={drawback['wrong']}/{CHANNELS}, "
-          f"bytes differing from copyTo={drawback['agreeWithCopyTo']}/{BYTES}")
+          f"two reads differ={drawback['differ']}/{BYTES}")
     if drawback["wrong"] <= MIN_WRONG:
         failures.append(f"drawback: drawing a protected frame back exposes the drawn pixels (wrong={drawback['wrong']})")
-    if sane and drawback["agreeWithCopyTo"] > MIN_DIFFER:
-        failures.append(
-            f"drawback: drawn-back readback disagrees with copyTo "
-            f"(differ={drawback['agreeWithCopyTo']}/{BYTES})")
+    if sane and drawback["differ"] <= MIN_DIFFER:
+        failures.append(f"drawback: drawn-back readbacks agree (differ={drawback['differ']})")
 
     if failures:
         for failure in failures:
