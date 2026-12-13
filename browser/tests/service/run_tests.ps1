@@ -56,7 +56,7 @@ $env:PYTHONIOENCODING     = "utf-8"
 # --- Resolve paths ---
 $ScriptDir      = Split-Path -Parent $MyInvocation.MyCommand.Definition
 $BuildTesterDir = [IO.Path]::Combine($ScriptDir, "..", "build-tester")
-$PythonDir      = [IO.Path]::Combine($ScriptDir, "..", "..", "..", "python")
+$Driver         = if ($env:CAMOUFOX_DRIVER) { $env:CAMOUFOX_DRIVER } else { "camoucat" }
 $VenvDir        = Join-Path $ScriptDir ".venv"
 $PythonExe      = [IO.Path]::Combine($VenvDir, "Scripts", "python.exe")
 $PipExe         = [IO.Path]::Combine($VenvDir, "Scripts", "pip.exe")
@@ -87,32 +87,18 @@ if (-not (Test-Path $VenvDir)) {
     python -m venv $VenvDir
 }
 
-# --- Build camoufox wheel ---
-Write-Host "==> Building camoufox wheel from $PythonDir ..."
-& $PipExe install -q build
-$DistDir = [IO.Path]::Combine($PythonDir, "dist")
-if (Test-Path $DistDir) {
-    Remove-Item -Recurse -Force $DistDir
-}
-Push-Location $PythonDir
-& $PythonExe -m build --wheel -o dist | Out-Null
-Pop-Location
-
-# --- Install wheel ---
-Write-Host "==> Installing camoufox from local wheel..."
-try { & $PipExe uninstall -y camoufox cloverlabs-camoufox 2>&1 | Out-Null } catch {}
-$Wheel = Get-ChildItem ([IO.Path]::Combine($PythonDir, "dist", "*.whl")) | Select-Object -First 1
-if (-not $Wheel) {
-    Write-Error "ERROR: No wheel found in $PythonDir\dist"
-    exit 1
-}
-& $PipExe install -q --force-reinstall $Wheel.FullName
+# --- Install the driver ---
+# Published from CamouBrowser/camoucore. CAMOUFOX_DRIVER picks another one:
+# a version ("camoucat==0.6.0") or a camoucore checkout ("<camoucore>\python").
+Write-Host "==> Installing the camoucat driver ($Driver)..."
+try { & $PipExe uninstall -y camoucat camoufox cloverlabs-camoufox 2>&1 | Out-Null } catch {}
+& $PipExe install -q --force-reinstall $Driver
 
 # --- Locate locally compiled Windows binary ---
-# Build output: ../../camoufox-*/obj-*-windows-msvc/dist/bin/camoufox.exe
+# Build output: ../../camoufox-*/obj-*-windows-msvc/dist/bin/camoucat.exe
 $LocalBin = $null
 if ($Binary -ne "fetched") {
-    $GlobPattern = [IO.Path]::Combine($ScriptDir, "..", "..", "camoufox-*", "obj-*-windows-msvc", "dist", "bin", "camoufox.exe")
+    $GlobPattern = [IO.Path]::Combine($ScriptDir, "..", "..", "camoufox-*", "obj-*-windows-msvc", "dist", "bin", "camoucat.exe")
     $Candidates  = Get-ChildItem $GlobPattern -ErrorAction SilentlyContinue |
                    Sort-Object LastWriteTime -Descending
     if ($Candidates) {
@@ -161,9 +147,9 @@ if ($Binary -ne "local") {
     Write-Host ("=" * 60)
 
     Write-Host "==> Setting browser version: $BrowserVersion"
-    & $PythonExe -m camoufox set $BrowserVersion
+    & $PythonExe -m camoucat set $BrowserVersion
     Write-Host "==> Fetching browser..."
-    & $PythonExe -m camoufox fetch
+    & $PythonExe -m camoucat fetch
 
     $Phase2Args = [System.Collections.Generic.List[string]]::new()
     $Phase2Args.Add([IO.Path]::Combine($ScriptDir, "run_tests.py"))

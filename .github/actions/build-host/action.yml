@@ -56,7 +56,7 @@ runs:
       # is built with, and the LTO link needs that lld, which reads the bitcode
       # the same LLVM wrote.
       run: |
-        sudo apt-get update
+        bash ci/apt-update.sh
         # ccache: the mozconfig sets --with-ccache when it is installed, and
         # every build here is meant to have it.
         # fontconfig: browser/scripts/verify-fonts.py resolves every reportable

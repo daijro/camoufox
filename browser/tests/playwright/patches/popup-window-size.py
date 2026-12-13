@@ -65,9 +65,9 @@ FRAME_SIZE = f"""() => new Promise(resolve => {{
 
 
 async def probe(binary):
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
-    async with AsyncCamoufox(headless=True, executable_path=str(binary), config=CONFIG,
+    async with AsyncCamoucat(headless=True, executable_path=str(binary), config=CONFIG,
                              i_know_what_im_doing=True) as browser:
         page = await browser.new_page()
         await page.goto("about:blank")

@@ -1,7 +1,8 @@
 # Media devices
 
-How Camoufox presents `navigator.mediaDevices` (`media-device-spoofing.patch`,
-`python/src/camoufox/media-devices.json`, `draw_media_devices()`).
+How Camoucat presents `navigator.mediaDevices` (`media-device-spoofing.patch`,
+the driver's `media-devices.json` and `draw_media_devices()` in
+[camoucore](https://github.com/CamouBrowser/camoucore)).
 
 ## What a page can see
 
@@ -12,7 +13,7 @@ names, per-origin hashed ids, and shared `groupId`s for devices of the same
 hardware. The captured track's `label` and `getSettings().deviceId/groupId`
 are those of one listed device.
 
-Camoufox reproduces exactly that for a spoofed machine:
+Camoucat reproduces exactly that for a spoofed machine:
 
 - The fake media engine (`MediaEngineFake::EnumerateDevices`) emits the
   identity's microphones, cameras and speakers, with labels, raw ids and

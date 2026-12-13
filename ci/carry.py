@@ -12,20 +12,31 @@ The run must still hold the browser it tested (`camoufox-dist`, kept three
 days): the suites a pull request from a fork cannot run, the stealth check,
 run on main against it.
 
+The summary then takes the carried run's results with `--results`. A job
+re-run on the pull request uploads its results again, so the results only the
+first attempt wrote can lie past the first 100 artifacts, the one page
+actions/download-artifact reads; this reads every page.
+
     python3 -m ci.carry --sha <main commit>
+    python3 -m ci.carry --results <run id> --into <dir>
 """
 from __future__ import annotations
 
 import argparse
+import io
 import sys
+import urllib.request
+import zipfile
 from dataclasses import dataclass
-from typing import Callable, List, Optional
+from pathlib import Path
+from typing import Callable, Dict, List, Optional
 
 from ci._util import gh_headers, http_json, run, set_output
 from ci.release import REPO_ROOT, repo_name
 
 API = "https://api.github.com"
 TREE_ARTIFACT = "tested-tree-"
+RESULTS_ARTIFACT = "results-"
 
 
 @dataclass
@@ -64,10 +75,43 @@ def find(sha: str, tree: str, get: Callable[[str], object]) -> tuple[Optional[Ca
     return None, f"no passing run of #{pr['number']} tested this tree; main moved after it ran"
 
 
+def download_results(run_id: int, into: Path, get: Callable[[str], object],
+                     fetch: Callable[[str], bytes]) -> List[str]:
+    """Unpack into `into` the newest of each results artifact run `run_id` holds; their names."""
+    newest: Dict[str, dict] = {}
+    for a in _pages(get, f"{API}/repos/{repo_name()}/actions/runs/{run_id}/artifacts", "artifacts"):
+        if a["name"].startswith(RESULTS_ARTIFACT) and not a["expired"]:
+            if a["id"] > newest.get(a["name"], {"id": -1})["id"]:
+                newest[a["name"]] = a
+    into.mkdir(parents=True, exist_ok=True)
+    for a in newest.values():
+        with zipfile.ZipFile(io.BytesIO(fetch(a["archive_download_url"]))) as z:
+            z.extractall(into)
+    return sorted(newest)
+
+
+def _fetch(url: str) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": "camoufox-ci"})
+    # The archive URL redirects to storage that refuses a request still carrying the token.
+    for key, value in gh_headers().items():
+        req.add_unredirected_header(key, value)
+    with urllib.request.urlopen(req, timeout=120) as resp:  # noqa: S310
+        return resp.read()
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--sha", required=True)
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--sha", help="the main commit to find a run to carry for")
+    mode.add_argument("--results", type=int, help="the carried run to take the results of")
+    ap.add_argument("--into", type=Path, help="where --results unpacks them")
     args = ap.parse_args(argv)
+    if args.results is not None:
+        if args.into is None:
+            ap.error("--results needs --into")
+        names = download_results(args.results, args.into, lambda url: http_json(url, headers=gh_headers()), _fetch)
+        print(f"carried from run {args.results}: {', '.join(names)}")
+        return 0
     tree = run(["git", "rev-parse", f"{args.sha}^{{tree}}"], cwd=REPO_ROOT, check=True).stdout.strip()
     carry, why = find(args.sha, tree, lambda url: http_json(url, headers=gh_headers()))
     print(f"::notice::{'Carrying' if carry else 'Testing in full'}: {why}.")
