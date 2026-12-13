@@ -340,10 +340,10 @@ packages on PyPI and npm are released from this repository: each is that
 launcher under the `camoucat` name, pins one exact `camoucore` and records the
 browser release it was tested with (`camoucat_pin/browser-pin.json`), so
 `import camoucat` and the `camoucat` command are camoucore's, and `camoucat
-fetch` installs that browser. The old `camoufox` packages still install and
-work: each depends on `camoucat` at the same version, `import camoufox` and the
-`camoufox` command are the same launcher, and they warn once that the name is
-now `camoucat`.
+fetch` installs that browser. The old `camoufox` packages still
+work: they install the latest `camoucat`, and `import camoufox` and the
+`camoufox` command are the same launcher with a warning that the name is now
+`camoucat`.
 
 ## Quick start
 

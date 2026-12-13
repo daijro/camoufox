@@ -78,8 +78,8 @@ Both manifests must pin the same exact camoucore version, and the two pin
 copies must agree; `python3 -m ci.release driver` prints the version and fails
 otherwise. `ci/check_wrapper.py` checks an installed wrapper against the
 contract (every module aliased, the pin read is the wrapper's, both commands
-run); `.github/actions/driver` and `release.yml` run it. The same wrapper is
-also published under its old name, `camoufox` (see "Releases"). Raising the pin
+run); `.github/actions/driver` and `release.yml` run it. The old `camoufox`
+name has [packages of its own](#the-camoufox-packages). Raising the pin
 is a pull request here, after camoucore has published that version.
 
 Every job that drives the browser installs the driver the same way, through
@@ -397,7 +397,6 @@ dispatch on main ─► ubo ─► tests ─► plan ─► build-browser ─►
 | uBlock Origin | Every browser package bundles the uBO release pinned in [`browser/scripts/data/ubo.json`](../browser/scripts/data/ubo.json) under `addons/UBO/` ([`browser/scripts/fetch-ubo.py`](../browser/scripts/fetch-ubo.py)), and the drivers load it from there. A cut reads the pin once, in the `ubo` job before `tests`, and hands it to the tests and every build, so the browser ships the uBO it was tested with. A bump is a reviewed commit (`fetch-ubo.py newest` prints the candidate). Its `manifest.json` (`ubo`) and release notes name it. A reused browser keeps the uBO it was built with. |
 | Builds are attested | `gh attestation verify <file> --repo daijro/camoucat` |
 | The pairing | `build-library` stamps the browser release built from the same sources into both copies of `browser-pin.json` and the wrapper versions into both manifests (`ci.release stamp --browser-tag <tag> --py-version <v> --npm-version <v>`), builds the wheel, sdist and npm tarball once, and checks that each installs and exposes the pin. To test a branch against a browser release, `ci.release stamp --browser-tag <tag>` without versions writes the pin into the installed packages, as `fetch-browser` does. |
-| `camoufox` | The package's old name is published with every `camoucat`, at the same version, as camoucore's RELEASING.md has an old name's wrapper: `ci.release alias --name camoufox --out <dir>` writes it from the stamped checkout, renamed (`camoufox/`, the `camoufox` command and npm bin, `camoucore.camoufox`, which warns once that the name is now camoucat), depending on `camoucat` at its own version instead of on camoucore, and with no pin of its own, so it cannot drift from `camoucat`. `build-camoufox` builds and checks it, installed with the `camoucat` packages `build-library` built, and `publish-camoufox-pypi` and `publish-camoufox-npm` publish it exactly when `camoucat` went to that registry. No camoucat job waits on a camoufox one, so a camoufox failure leaves the camoucat release whole; re-run the failed jobs once it is fixed. The version counter counts both names on both registries. Pull requests check it too: the static job installs it with `.github/actions/driver` (`wrapper: camoufox`). |
 | What publishes a wrapper | `ci.release lib-plan` publishes when anything the wrapper ships changed (`pyproject.toml`, `camoucat/`, `camoucat_pin/`, `npm/`, or the browser), each registry only if its package differs from the newest one there (`lib-diff`). It refuses a wrapper while `ci/driver-ref` is set or the pinned `camoucore` is missing from PyPI or npm: a stable tag fails, a prerelease publishes the browser alone. |
 | Promotion | Refused unless the tag is a browser release, its commit is on `main`, and `All tests passed` succeeded on it. The release becomes stable and latest without a rebuild. |
 | Failed publish | Re-run the failed jobs; every tag comes from `plan`. |
@@ -405,6 +404,24 @@ dispatch on main ─► ubo ─► tests ─► plan ─► build-browser ─►
 
 Releases cut before manifests existed (up to `v156.0.1-beta.32`) pair by the tag
 `upstream.sh` names.
+
+### The camoufox packages
+
+Camoucat was called Camoufox. [`camoufox/`](../camoufox) holds the PyPI and npm
+packages under that name. They carry no launcher and no pins: they depend on
+`camoucat>=0.5.10`, so a new install gets the latest `camoucat`, and importing
+or running them warns that the name changed. Because nothing in them follows a
+release, they are published once, by hand, and again only if `camoufox/` itself
+changes (raise both versions in it together). The version stays below 0.6, so
+a project on npm's `^0.5.x` moves over on its next update. From `camoufox/`:
+
+```bash
+python3 -m build && twine upload dist/*             # PyPI's camoufox
+cd npm && npm publish && npm deprecate camoufox "Camoufox is now Camoucat. Install camoucat instead."
+```
+
+The static job of every pull request installs both on the checkout's `camoucat`
+and runs `ci/check_wrapper.py --launcher camoufox` on them.
 
 ### Real pages
 
@@ -443,7 +460,6 @@ check another release.
 | `python3 -m ci.release paired` | | The release built from this tree |
 | `python3 -m ci.release driver` | | The `camoucore` version the wrapper pins |
 | `<venv>/bin/python ci/check_wrapper.py [--launcher camoufox] [--npm-dir DIR]` | | An installed wrapper is camoucore's launcher (run outside the checkout) |
-| `python3 -m ci.release alias --name camoufox --out <dir>` | | The wrapper under the `camoufox` name, as `release.yml` publishes it |
 | `python3 -m ci.check_no_driver` | | No launcher code in this repository, and no import of an unaliased `camoucat.<module>` |
 | `python3 -m ci.check_driver_ref --on-main` | | `ci/driver-ref` is empty or a full camoucore commit, as `main` requires |
 | `python3 browser/scripts/fetch-ubo.py resolve` | | The uBlock Origin release a cut would bundle |

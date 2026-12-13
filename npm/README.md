@@ -18,9 +18,8 @@ one exact camoucore version, plus the browser release it was tested with
 (`camoucat/camoucat_pin/browser-pin.json`). `npx camoucat mcp` serves the
 browser over MCP.
 
-Camoucat was called Camoufox. The `camoufox` package is still published: it
-depends on this one at the same version, exports the same launcher and warns
-once that the name is now `camoucat`.
+Camoucat was called Camoufox. The old `camoufox` package only installs this one
+and warns that the name changed.
 
 - Usage and launch options: [camoucore's camoucat docs](https://github.com/CamouBrowser/camoucore/blob/main/typescript/camoucat/docs/README.md)
 - MCP server: [docs/mcp.md](https://github.com/CamouBrowser/camoucore/blob/main/typescript/core/docs/mcp.md)
