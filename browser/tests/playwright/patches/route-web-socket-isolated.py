@@ -22,10 +22,12 @@ What PASS means:
       world isolation, instead of reporting success;
     * ordinary automation still works on that same launch: expose_function
       registers and answers, and an ordinary add_init_script lands;
-    * with isolation off ('disableWorldIsolation': true), route_web_socket()
-      registration does not raise that error -- the upstream main-world path
-      is untouched. The launch proves isolation really is off by reading a
-      page global through evaluate(), which only the main world allows.
+    * with isolation off ('disableWorldIsolation': true), both
+      page.route_web_socket() and context.route_web_socket() register without
+      any error -- the upstream main-world path is untouched, on both the Page
+      and the Browser init-script handlers. The launch proves isolation really
+      is off by reading a page global through evaluate(), which only the main
+      world allows.
 """
 
 import asyncio
@@ -121,7 +123,8 @@ async def _run_main_world() -> bool:
             i_know_what_im_doing=True,
         )
     ) as browser:
-        page = await browser.new_page()
+        context = await browser.new_context()
+        page = await context.new_page()
         await page.set_content(
             "<!doctype html><script>window.pageSecret = 41;</script>"
         )
@@ -132,11 +135,19 @@ async def _run_main_world() -> bool:
             41,
         )
         message = await _error_of(page.route_web_socket("**/*", _handler))
-        print(f"       registration error: {message}")
+        print(f"       page registration error: {message}")
         _check(
             results,
-            "route_web_socket does not raise our error",
-            message is None or "world isolation" not in message,
+            "page.route_web_socket registers without error",
+            message is None,
+            True,
+        )
+        message = await _error_of(context.route_web_socket("**/*", _handler))
+        print(f"       context registration error: {message}")
+        _check(
+            results,
+            "context.route_web_socket registers without error",
+            message is None,
             True,
         )
     return all(results.values())

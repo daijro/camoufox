@@ -49,7 +49,6 @@ function hashConsoleMessage(params) {
 // WebSocket routing -- other Playwright-internal bindings (__pwWebAuthnBinding,
 // __pw_fn_* evaluate callbacks, the recorder's) keep working under isolation.
 const kWebSocketRouteBinding = '__pwWebSocketBinding';
-const kWebSocketRouteDispatch = '__pwWebSocketDispatch';
 
 function rejectWebSocketRoute() {
   if (ChromeUtils.camouGetBool('disableWorldIsolation', false))
@@ -68,13 +67,22 @@ export function rejectWebSocketRouteBinding(name) {
     rejectWebSocketRoute();
 }
 
-// Current clients register each binding from an init script body
-// (`...addBinding("__pwWebSocketBinding", ...)`, via the bindings controller)
-// and install the WebSocket mock the same way, so the markers arrive inside
-// setInitScripts script sources rather than as a binding name.
+// Current clients register each binding from an init script body and install
+// the WebSocket mock through another, both via setInitScripts rather than as a
+// binding name. Playwright 1.62.0 (camoucore 0.8.1) generates these exact
+// fragments: the bindings controller's addBinding template produces
+//   globalThis['__playwright__binding__controller__'].addBinding("__pwWebSocketBinding", false)
+// and packages/injected/src/webSocketMock.ts produces
+//   globalThis.__pwWebSocketDispatch = (request) => {
+// Match the fragments, not the bare names: an ordinary init script mentioning
+// a name in a string or comment must keep working under isolation.
+const kWebSocketRouteBindingInit = 'addBinding("__pwWebSocketBinding"';
+const kWebSocketRouteDispatchInit = 'globalThis.__pwWebSocketDispatch';
+
 export function rejectWebSocketRouteInitScripts(scripts) {
   if ((scripts || []).some(({script}) => script &&
-      (script.includes(kWebSocketRouteBinding) || script.includes(kWebSocketRouteDispatch))))
+      (script.includes(kWebSocketRouteBindingInit) ||
+       script.includes(kWebSocketRouteDispatchInit))))
     rejectWebSocketRoute();
 }
 
