@@ -154,3 +154,8 @@ runs:
         if [ -n "$NPM_DIR" ]; then args+=(--npm-dir "$NPM_DIR"); fi
         cd "$RUNNER_TEMP"
         "$VENV/bin/python" "$GITHUB_WORKSPACE/ci/check_wrapper.py" "${args[@]}"
+        # The contract imports the npm package. CommonJS projects require() it,
+        # which Node refuses for a module that awaits at its top level.
+        if [ -n "$NPM_DIR" ]; then
+          cd "$NPM_DIR" && node -e 'require(process.argv[1])' "$WRAPPER"
+        fi
