@@ -14,11 +14,11 @@
 #     same sources as this package. The checked-in copy is `{}` (unpinned);
 #     .github/workflows/release.yml stamps it (ci/release.py stamp).
 #
-# Keep the two camoucore pins below and the one in npm/package.json the same
+# Keep the two camoucore pins below and the one in ../npm/package.json the same
 # version (ci/release.py checks). Launcher changes go to camoucore, not here.
 #
-# `camoufox`, the name before Camoucat, is a package of its own (camoufox/),
-# which installs the latest camoucat.
+# `camoufox`, the name before Camoucat, is a package of its own
+# (packages/camoufox), which installs the latest camoucat.
 #
 # The wrapper is MIT, like camoucore (camoucat/LICENSE); the browser sources in
 # this repository are under the repository's LICENSE (MPL-2.0), and none of

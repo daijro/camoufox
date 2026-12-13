@@ -65,7 +65,9 @@ BROWSER = configure(Browser(
     title="Camoucat",
     engine=FIREFOX,
     repo_root=REPO_ROOT,
-    code_roots=("browser", "ci", ".github", "camoufox"),
+    code_roots=("browser", "ci", ".github", "packages/camoufox"),
+    pypi_dir="packages/camoucat/pypi",
+    npm_dir="packages/camoucat/npm",
     # A constant on purpose: inverting it still needs the private vector list.
     id_salt="camoufox-harness/v1",
     require_binary=_require_binary,

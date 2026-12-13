@@ -190,8 +190,8 @@ def _git(repo, *args):
 @pytest.fixture
 def library_repo(tmp_path):
     """A repo whose last library release, v0.5.7b1, is tagged on HEAD."""
-    for rel in ("pyproject.toml", "npm/index.js", "npm/package.json", "camoucat/sync_api.py",
-                "camoucat_pin/browser-pin.json", "README.md",
+    for rel in ("packages/camoucat/pypi/pyproject.toml", "packages/camoucat/npm/index.js",
+                "packages/camoucat/pypi/camoucat/sync_api.py", "packages/camoufox/npm/index.js", "README.md",
                 "docs/a.md", "browser/patches/a.patch", "browser/upstream.sh"):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / rel).write_text("a\n")
@@ -205,10 +205,10 @@ def library_repo(tmp_path):
 @pytest.mark.parametrize("changed, publish", [
     ("docs/a.md", False),
     ("README.md", False),
-    ("pyproject.toml", True),  # e.g. a new driver pin
-    ("npm/index.js", True),
-    ("npm/package.json", True),
-    ("camoucat/sync_api.py", True),
+    ("packages/camoufox/npm/index.js", False),
+    ("packages/camoucat/pypi/pyproject.toml", True),  # e.g. a new driver pin
+    ("packages/camoucat/npm/index.js", True),
+    ("packages/camoucat/pypi/camoucat/sync_api.py", True),
     ("browser/patches/a.patch", True),  # a new browser means a new pin
 ])
 def test_a_library_prerelease_is_published_only_when_what_it_ships_changed(library_repo, changed, publish):
@@ -263,9 +263,10 @@ def test_the_source_digest_ignores_the_release_number_and_nothing_else(tmp_path)
 
 def _wrapper(tmp_path):
     root = tmp_path / "wrapper"
-    for rel in ("pyproject.toml", *release.PIN_PATHS, "npm/package.json"):
+    for rel in ("README.md", f"{release.PYPI_DIR}/pyproject.toml", *release.PIN_PATHS, f"{release.NPM_DIR}/package.json"):
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(release.REPO_ROOT / rel, root / rel)
+    (root / release.PYPI_DIR / "README.md").symlink_to("../../../README.md")
     return root
 
 
@@ -278,9 +279,12 @@ def test_stamp_writes_the_pin_and_every_version(tmp_path):
             "tag": "v156.0.1-beta.33", "repo": "daijro/camoucat", "repo_name": "Official",
             "version": "156.0.1", "build": "beta.33",
         }, rel
-    assert 'version = "0.5.8b2"' in (root / "pyproject.toml").read_text()
-    pkg = json.loads((root / "npm/package.json").read_text())
+    assert 'version = "0.5.8b2"' in (root / release.PYPI_DIR / "pyproject.toml").read_text()
+    pkg = json.loads((root / release.NPM_DIR / "package.json").read_text())
     assert pkg["version"] == "0.5.8-beta.2"
+    # The README is a link in the checkout, which an sdist would ship broken.
+    readme = root / release.PYPI_DIR / "README.md"
+    assert not readme.is_symlink() and readme.read_bytes() == (root / "README.md").read_bytes()
     # Only the wrapper's own version moves; the camoucore pin stays exact.
     assert release.driver_version(root) == release.driver_version()
 
@@ -290,7 +294,7 @@ def test_stamp_names_the_repository_that_publishes(tmp_path):
     provenance names, so a release after a rename publishes nothing (0.5.10)."""
     root = _wrapper(tmp_path)
     release.stamp_checkout("v156.0.1-beta.33", "0.5.8", "0.5.8", "someone/renamed", root)
-    pkg = json.loads((root / "npm/package.json").read_text())
+    pkg = json.loads((root / release.NPM_DIR / "package.json").read_text())
     assert pkg["repository"]["url"] == "git+https://github.com/someone/renamed.git"
 
 
@@ -305,7 +309,7 @@ def test_the_pin_and_the_driver_agree_on_its_format(tmp_path):
     browser_pin = pytest.importorskip("camoucat.browser_pin")
     root = _wrapper(tmp_path)
     release.stamp_checkout("v156.0.1-beta.33", "0.5.8", "0.5.8", "daijro/camoucat", root)
-    pin = browser_pin.load_pin(root / "camoucat_pin" / "browser-pin.json")
+    pin = browser_pin.load_pin(root / release.PIN_PATHS[0])
     assert (pin.repo_name, pin.version, pin.build, pin.tag) == \
         ("official", "156.0.1", "beta.33", "v156.0.1-beta.33")
 
@@ -315,7 +319,7 @@ def test_the_checked_in_wrapper_is_unpinned_and_pins_one_exact_camoucore():
         assert json.loads((release.REPO_ROOT / rel).read_text()) == {}, f"{rel} is stamped only by a release"
     assert re.fullmatch(r"\d+\.\d+\.\d+(-beta\.\d+)?", release.driver_version())
     # Both extras' lines name camoucore itself, not a renamed or second package.
-    pyproject = (release.REPO_ROOT / "pyproject.toml").read_text()
+    pyproject = release.PYPROJECT.read_text()
     assert re.findall(r'"(camoucore[^"=]*)==', pyproject) == ["camoucore", "camoucore[geoip]"]
 
 
@@ -326,11 +330,11 @@ def test_the_checked_in_wrapper_is_unpinned_and_pins_one_exact_camoucore():
 ])
 def test_a_loose_or_split_camoucore_pin_is_refused(tmp_path, py, npm, why):
     root = _wrapper(tmp_path)
-    text = (root / "pyproject.toml").read_text()
-    (root / "pyproject.toml").write_text(re.sub(r'"camoucore==[^"]+"', py, text, count=1))
-    pkg = json.loads((root / "npm/package.json").read_text())
+    text = (root / release.PYPI_DIR / "pyproject.toml").read_text()
+    (root / release.PYPI_DIR / "pyproject.toml").write_text(re.sub(r'"camoucore==[^"]+"', py, text, count=1))
+    pkg = json.loads((root / release.NPM_DIR / "package.json").read_text())
     pkg["dependencies"]["camoucore"] = npm
-    (root / "npm/package.json").write_text(json.dumps(pkg))
+    (root / release.NPM_DIR / "package.json").write_text(json.dumps(pkg))
     with pytest.raises(ValueError, match=why):
         release.driver_version(root)
 
@@ -344,9 +348,9 @@ def test_the_two_browser_pins_must_agree(tmp_path):
 
 def test_the_npm_wrapper_keeps_playwright_core_a_peer(tmp_path):
     root = _wrapper(tmp_path)
-    pkg = json.loads((root / "npm/package.json").read_text())
+    pkg = json.loads((root / release.NPM_DIR / "package.json").read_text())
     del pkg["peerDependencies"]
-    (root / "npm/package.json").write_text(json.dumps(pkg))
+    (root / release.NPM_DIR / "package.json").write_text(json.dumps(pkg))
     with pytest.raises(ValueError, match="playwright-core"):
         release.driver_version(root)
 
@@ -527,12 +531,12 @@ def test_tested_reads_the_gate_on_the_commit(monkeypatch):
 
 
 def test_the_camoufox_packages_install_the_latest_camoucat():
-    """camoufox/ is published once and left, so it must not hold camoucat at a
+    """packages/camoufox is published once and left, so it must not hold camoucat at a
     release, and both packages must be one version that npm's ^0.5.x takes."""
     import tomllib
 
-    old = release.REPO_ROOT / "camoufox"
-    project = tomllib.loads((old / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    old = release.REPO_ROOT / "packages" / "camoufox"
+    project = tomllib.loads((old / "pypi/pyproject.toml").read_text(encoding="utf-8"))["project"]
     pkg = json.loads((old / "npm/package.json").read_text(encoding="utf-8"))
     floor = pkg["dependencies"]["camoucat"]
     assert re.fullmatch(r">=\d+\.\d+\.\d+", floor)
@@ -541,6 +545,6 @@ def test_the_camoufox_packages_install_the_latest_camoucat():
     ours = tomllib.loads(release.PYPROJECT.read_text(encoding="utf-8"))["project"]["optional-dependencies"]
     assert project["optional-dependencies"] == {extra: [f"camoucat[{extra}]{floor}"] for extra in ours}
     assert project["version"] == pkg["version"] and release.release_tuple(pkg["version"])[:2] == (0, 5)
-    for copy, of in (("camoufox/__init__.py", "camoucat/__init__.py"), ("camoufox/LICENSE", "camoucat/LICENSE"),
-                     ("npm/LICENSE", "npm/LICENSE")):
-        assert (old / copy).read_bytes() == (release.REPO_ROOT / of).read_bytes(), copy
+    for copy, of in (("pypi/camoufox/__init__.py", "pypi/camoucat/__init__.py"),
+                     ("pypi/camoufox/LICENSE", "pypi/camoucat/LICENSE"), ("npm/LICENSE", "npm/LICENSE")):
+        assert (old / copy).read_bytes() == (old.parent / "camoucat" / of).read_bytes(), copy

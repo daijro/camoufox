@@ -13,7 +13,7 @@ them (its `camoufox` package is only the release wrapper's stubs).
   CAMOUCORE_DIR environment variable; the default is a `camoucore` directory
   beside this repository. Their output lands through a camoucore pull request,
   and reaches this repository's CI once that driver is released and pinned in
-  the root pyproject.toml / npm/package.json (or, before that, through ci/driver-ref).
+  packages/camoucat (or, before that, through ci/driver-ref).
 """
 
 import importlib.util

@@ -1,8 +1,7 @@
 name: Build a release wrapper
 description: >-
-  Build and check the `camoucat` release wrapper for release.yml (the
-  checkout's pyproject.toml, camoucat/, camoucat_pin/ and npm/). The checkout
-  is stamped with the release's versions and browser pin, the Python and npm
+  Build and check the `camoucat` release wrapper for release.yml 
+  (packages/camoucat/pypi and packages/camoucat/npm). The checkout is stamped with the release's versions and browser pin, the Python and npm
   packages are built and installed into fresh environments, ci/check_wrapper.py
   checks both against camoucore's wrapper contract, `ci.release lib-diff` says
   which registries the release changes, and the packages are uploaded as
@@ -47,13 +46,13 @@ runs:
       run: |
         .venv/bin/python -m ci.release stamp \
           --browser-tag "$BROWSER_TAG" --py-version "$PY_VERSION" --npm-version "$NPM_VERSION"
-        cat camoucat_pin/browser-pin.json
-        cmp camoucat_pin/browser-pin.json npm/camoucat_pin/browser-pin.json
+        cat packages/camoucat/pypi/camoucat_pin/browser-pin.json
+        cmp packages/camoucat/pypi/camoucat_pin/browser-pin.json packages/camoucat/npm/camoucat_pin/browser-pin.json
 
     - name: Build the Python package
       shell: bash
       run: |
-        .venv/bin/python -m build --outdir camoucat-python-dist .
+        .venv/bin/python -m build --outdir camoucat-python-dist packages/camoucat/pypi
         .venv/bin/twine check camoucat-python-dist/*
 
     - name: The wheel carries its browser pin and is camoucore's launcher
@@ -77,7 +76,6 @@ runs:
         "$RUNNER_TEMP/smoke/bin/pip" install camoucat-python-dist/*.whl
         test "$("$RUNNER_TEMP/smoke/bin/python" -c 'import importlib.metadata as m; print(m.version("camoucore"))')" \
           = "$(echo "$driver" | sed 's/-beta\./b/')"
-        # Out of the checkout, whose camoucat/ would shadow the installed one.
         (cd "$RUNNER_TEMP" && "$RUNNER_TEMP/smoke/bin/python" "$GITHUB_WORKSPACE/ci/check_wrapper.py" \
           --exact-camoucore --pin-tag "$BROWSER_TAG")
 
@@ -91,13 +89,11 @@ runs:
       env:
         BROWSER_TAG: ${{ inputs.browser-tag }}
       run: |
-        tag=$(node -p "require('$GITHUB_WORKSPACE/npm/camoucat_pin/browser-pin.json').tag")
+        tag=$(node -p "require('$GITHUB_WORKSPACE/packages/camoucat/npm/camoucat_pin/browser-pin.json').tag")
         test "$tag" = "$BROWSER_TAG" || {
           echo "::error::camoucat_pin pins '$tag', expected $BROWSER_TAG"; exit 1; }
         mkdir camoucat-npm-dist
-        # Packed from npm/, so the tarball's LICENSE is npm/LICENSE (MIT):
-        # npm adds a package root's LICENSE whatever `files` says.
-        (cd npm && npm pack --ignore-scripts --pack-destination "$GITHUB_WORKSPACE/camoucat-npm-dist")
+        (cd packages/camoucat/npm && npm pack --ignore-scripts --pack-destination "$GITHUB_WORKSPACE/camoucat-npm-dist")
         tar -xOzf camoucat-npm-dist/*.tgz package/LICENSE | grep -q "^MIT License"
         # The wrapper resolves its camoucore, exports camoucore/camoucat, runs
         # the CLI and the MCP server, and its pin wins.

@@ -27,8 +27,8 @@ name: Release
 #                  the stable, latest release (no rebuild), and X.Y.Z goes to
 #                  PyPI and to npm `latest`.
 #
-# The packages are the `camoucat` release wrapper (PyPI: pyproject.toml,
-# camoucat/, camoucat_pin/ at the repository root; npm: npm/): the
+# The packages are the `camoucat` release wrapper (packages/camoucat/pypi and
+# packages/camoucat/npm): the
 # camoucore.camoucat launcher from the one `camoucore` package
 # (https://github.com/CamouBrowser/camoucore) under its own name, pinned to one
 # exact camoucore version, plus camoucat_pin/browser-pin.json. Each is stamped
@@ -38,7 +38,7 @@ name: Release
 # missing from either registry. A browser release is found by the source
 # digest in its manifest.json asset (ci.browser_inputs).
 #
-# `camoufox`, the name before Camoucat, is a package of its own (camoufox/) that
+# `camoufox`, the name before Camoucat, is a package of its own (packages/camoufox) that
 # installs the latest camoucat, so no release publishes it.
 #
 # Packages are built once, in build-library (through .github/actions/wrapper),

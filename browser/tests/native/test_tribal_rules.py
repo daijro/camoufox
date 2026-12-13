@@ -413,8 +413,8 @@ def test_no_third_party_camoufox_distribution_is_installed():
     That is `camoufox` from PyPI (this repository's release wrapper) or the
     package it pins, `camoucore` (whose camoucore.camoucat is the launcher),
     optionally with extras and a version, or camoucore's source (an editable
-    install of a camoucore checkout's python/ folder). The root pyproject.toml's dependency lines are checked
-    like any requirement, quotes and trailing commas aside.
+    install of a camoucore checkout's python/ folder). The
+    packages' dependency lines are checked like any requirement, quotes and trailing commas aside.
 
     build-tester generates the fingerprints it grades with, so whichever
     distribution provides `camoufox` *is* the thing under test. This caught a
