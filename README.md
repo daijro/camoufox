@@ -8,17 +8,17 @@
 
 <div align="center">
   <a href="https://trendshift.io/repositories/12224" target="_blank">
-    <img src="https://trendshift.io/api/badge/repositories/12224" alt="daijro%2Fcamoufox | Trendshift" width="250" height="55"/>
+    <img src="https://trendshift.io/api/badge/repositories/12224" alt="daijro%2Fcamoucat | Trendshift" width="250" height="55"/>
   </a><br>
-  <a href="https://pepy.tech/projects/camoufox"><img src="https://static.pepy.tech/personalized-badge/camoufox?period=total&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=GREEN&left_text=downloads" alt="Total Downloads"</a>
-  <a href="https://pepy.tech/projects/camoufox"><img src="https://static.pepy.tech/personalized-badge/camoufox?period=monthly&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=GREEN&left_text=downloads%2Fmonth" alt="Monthly Downloads"></a>
-    <a href="https://pepy.tech/projects/camoufox"><img src="https://static.pepy.tech/personalized-badge/camoufox?period=weekly&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=GREEN&left_text=downloads%2Fweek" alt="Weekly Downloads"></a>
+  <a href="https://pepy.tech/projects/camoucat"><img src="https://static.pepy.tech/personalized-badge/camoucat?period=total&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=GREEN&left_text=downloads" alt="Total Downloads"</a>
+  <a href="https://pepy.tech/projects/camoucat"><img src="https://static.pepy.tech/personalized-badge/camoucat?period=monthly&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=GREEN&left_text=downloads%2Fmonth" alt="Monthly Downloads"></a>
+    <a href="https://pepy.tech/projects/camoucat"><img src="https://static.pepy.tech/personalized-badge/camoucat?period=weekly&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=GREEN&left_text=downloads%2Fweek" alt="Weekly Downloads"></a>
 </div>
 
 ---
 
 > [!NOTE]
-> **All of the latest documentation is available at [camoufox.com](https://camoufox.com).**
+> **All of the latest documentation is available at [camoubrowser.com](https://camoubrowser.com).**
 
 ---
 
@@ -126,7 +126,7 @@ Get 10% off Byteful Residential Bandwidth with the code: CAMOUFOX10
   <tr>
     <td width="25%" align="center" valign="middle">
       <a href="https://scrapfly.io/?utm_source=github&utm_medium=sponsoring&utm_campaign=camoufox" target="_blank">
-        <img src="https://raw.githubusercontent.com/daijro/camoufox/main/browser/assets/scrapfly.png" alt="Scrapfly.io" width="200">
+        <img src="https://raw.githubusercontent.com/daijro/camoucat/main/browser/assets/scrapfly.png" alt="Scrapfly.io" width="200">
       </a>
     </td>
     <td valign="middle">
@@ -549,7 +549,7 @@ claims the host's OS. Details are in
 
 | Feature | Where |
 |---|---|
-| Load extracted addons without a debug server: `addons=["/path/to/addon"]` | launcher, `camoufox-window-module` patch |
+| Load extracted addons without a debug server: `addons=["/path/to/addon"]` | launcher, `camoucat-window-module` patch |
 | uBlock Origin installed by default: each browser release bundles the uBO release pinned in `browser/scripts/data/ubo.json` (`browser/scripts/fetch-ubo.py`), blocking with the default filter lists packaged in it, never downloaded at launch (`exclude_addons=[DefaultAddons.UBO]` to drop it) | packaging (`fetch-ubo.py` freeze_lists), launcher |
 | Addons cannot open tabs unless `allow_addon_new_tab=True` | `disable-extension-newtab` patch |
 | Addons run in private browsing | `all-addons-private-mode` patch |
@@ -578,7 +578,7 @@ The full option list is in the [Python driver README](https://github.com/CamouBr
 |---|---|
 | Telemetry and data reporting removed at compile time | `librewolf/` patches |
 | Onboarding messages disabled | `ghostery/` patch |
-| Mozilla services and background traffic turned off | [`browser/settings/camoufox.cfg`](browser/settings/camoufox.cfg) |
+| Mozilla services and background traffic turned off | [`browser/settings/camoucat.cfg`](browser/settings/camoucat.cfg) |
 | Firefox's bundled certificate revocations (OneCRL) enforced in every profile, with no network fetch | Stock Firefox since 159 |
 | Stock browser UI: no theme, toolbar or dialog changes | |
 
@@ -605,7 +605,7 @@ input handlers, so it is handled as a user's would be.
 
 Camoucat can still be detected. Thousands of values must agree with each other,
 and anti-bot vendors look for the one that does not. File a
-[detection report](https://github.com/daijro/camoufox/issues/new?template=camoufox-detected.md)
+[detection report](https://github.com/daijro/camoucat/issues/new?template=camoucat-detected.md)
 when you find one.
 
 ## Human input
@@ -749,8 +749,8 @@ flowchart TB
 ```
 
 ```bash
-git clone --depth 1 https://github.com/daijro/camoufox
-cd camoufox/browser
+git clone --depth 1 https://github.com/daijro/camoucat
+cd camoucat/browser
 make dir                        # fetch Firefox, copy additions, apply every patch
 make bootstrap                  # one time: host packages and mach bootstrap
 make build                      # ./mach build
@@ -824,7 +824,7 @@ flowchart TD
 
     Q2 -- no --> CFG["Apply config.patch (5)<br/>and rebuild (2)"]
     CFG --> Q5{"Still passes (3)?"}
-    Q5 -- no --> PREFS["Remove prefs from camoufox.cfg (6)<br/>until it passes"]
+    Q5 -- no --> PREFS["Remove prefs from camoucat.cfg (6)<br/>until it passes"]
     Q5 -- yes --> PW["Apply playwright/0-playwright.patch (5)<br/>and rebuild (2)"]
     PW --> Q6{"Still passes (3)?"}
     Q6 -- no --> JUG["Debug Juggler"]
@@ -848,7 +848,7 @@ flowchart TD
 | 3 | `make run` | Run the build |
 | 4 | `make run args="--headless https://example.com"` | Run headless |
 | 5 | `make patch ./patches/<name>.patch` | Apply one patch (`make unpatch` reverses it) |
-| 6 | `make edit-cfg` | Edit `camoufox.cfg` |
+| 6 | `make edit-cfg` | Edit `camoucat.cfg` |
 
 </details>
 

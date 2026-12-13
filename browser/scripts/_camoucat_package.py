@@ -1,11 +1,11 @@
-"""Where the camoufox driver keeps its launcher data.
+"""Where the camoucat driver keeps its launcher data.
 
 fonts.json, font-groups.json, font-bases.json, essential-fonts.json,
 font-prefs.json and launcher-constants.json ship inside the launcher,
 camoucore.camoucat (the `camoucore` package), whose source is
 python/camoucat/src in
 https://github.com/CamouBrowser/camoucore. This repository does not carry
-them (its `camoufox` package is only the release wrapper's stubs).
+them (its `camoucat` package is only the release wrapper's stubs).
 
 * Checks (verify-fonts.py, the tests) read the INSTALLED driver: package_dir().
 * Generators (gen-fonts-json.py, gen-font-groups.py) read and write a camoucore
@@ -25,21 +25,21 @@ from typing import Optional
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CAMOUCORE_ENV = "CAMOUCORE_DIR"
 # The driver package inside a camoucore checkout.
-DRIVER_SOURCE = Path("python") / "camoufox" / "src"
+DRIVER_SOURCE = Path("python") / "camoucat" / "src"
 
 
 def package_dir() -> Path:
-    """The installed driver package (CAMOUFOX_PACKAGE_DIR overrides it)."""
-    override = os.environ.get("CAMOUFOX_PACKAGE_DIR")
+    """The installed driver package (CAMOUCAT_PACKAGE_DIR overrides it)."""
+    override = os.environ.get("CAMOUCAT_PACKAGE_DIR")
     if override:
         return Path(override).resolve()
-    # The launcher's data is in camoucore.camoucat; the `camoufox` package is
+    # The launcher's data is in camoucore.camoucat; the `camoucat` package is
     # the release wrapper's stubs, which carry none.
     found = launcher_dir()
     if found is None:
         raise SystemExit(
-            "the camoufox driver (camoucore) is not installed; install it (see "
-            "ci/README.md, 'The driver') or set CAMOUFOX_PACKAGE_DIR"
+            "the camoucat driver (camoucore) is not installed; install it (see "
+            "ci/README.md, 'The driver') or set CAMOUCAT_PACKAGE_DIR"
         )
     return found.resolve()
 

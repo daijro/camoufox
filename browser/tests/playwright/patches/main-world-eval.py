@@ -1,5 +1,5 @@
 """
-Verify the `mw:` main-world escape hatch (daijro/camoufox#631).
+Verify the `mw:` main-world escape hatch (daijro/camoucat#631).
 
 page.evaluate() runs in an isolated world (tests/playwright/patches/isolated-evaluate.py),
 so the page's own JS state is invisible to it. `main_world_eval=True` plus a
@@ -25,8 +25,8 @@ Two things about that path are easy to break and hard to read when broken:
     returning `{a: 1}` would come back mangled.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/main-world-eval.py
-(without the env var it uses the camoufox-managed browser download.)
+    CAMOUCAT_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/main-world-eval.py
+(without the env var it uses the camoucat-managed browser download.)
 Against an unpackaged objdir build, run `make -C browser stage-fonts` first: these launch
 through AsyncCamoucat, which sets FONTCONFIG_FILE, and a build with no bundled
 fonts fails startup in a way that surfaces as a confusing TargetClosedError.

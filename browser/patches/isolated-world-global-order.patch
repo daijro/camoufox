@@ -14,7 +14,7 @@ index 6cbfbceb53..f9fcca84d6 100644
    return true;
  }
  
-+// Camoufox: set while an interface object is created for Juggler, the
++// Camoucat: set while an interface object is created for Juggler, the
 +// automation driver (see GetPerInterfaceObjectHandle).
 +static bool sCreatingForJuggler = false;
 +
@@ -26,7 +26,7 @@ index 6cbfbceb53..f9fcca84d6 100644
    }
  
 -  if (legacyWindowAliases && NS_IsMainThread()) {
-+  // Camoufox: an interface created for Juggler defines its aliases later,
++  // Camoucat: an interface created for Juggler defines its aliases later,
 +  // with its name (GetPerInterfaceObjectHandle).
 +  if (legacyWindowAliases && NS_IsMainThread() && !sCreatingForJuggler) {
      for (; *legacyWindowAliases; ++legacyWindowAliases) {
@@ -103,7 +103,7 @@ index 6cbfbceb53..f9fcca84d6 100644
 +}
 +}  // namespace binding_detail
 +
-+// Camoufox: whether the innermost script running is Juggler's, either its own
++// Camoucat: whether the innermost script running is Juggler's, either its own
 +// modules or the isolated worlds it evaluates page scripts in. Those sandboxes
 +// carry the location of the Juggler code that created them.
 +bool binding_detail::IsJugglerCaller(JSContext* aCx) {
@@ -158,7 +158,7 @@ index 6cbfbceb53..f9fcca84d6 100644
    if (!protoAndIfaceCache.HasEntryInSlot(aSlotId)) {
      JS::Rooted<JSObject*> rootedGlobal(aCx, global);
 -    aCreator(aCx, rootedGlobal, protoAndIfaceCache, aDefineOnGlobal);
-+    // Camoufox: a window defines an interface's name on itself when the
++    // Camoucat: a window defines an interface's name on itself when the
 +    // interface is first needed, so Object.getOwnPropertyNames(window) lists
 +    // the interfaces in the order the page used them. When Juggler needs one
 +    // (wrapping a node for an isolated world, a driver's evaluate), it is
@@ -197,7 +197,7 @@ index 6cbfbceb53..f9fcca84d6 100644
 +  } else if (aDefineOnGlobal == DefineInterfaceProperty::CheckExposure &&
 +             protoAndIfaceCache.IsUndefinedOnGlobal(aSlotId) &&
 +             !sCreatingForJuggler && !binding_detail::IsJugglerCaller(aCx)) {
-+    // Camoufox: the page's own use of an interface Juggler created defines it
++    // Camoucat: the page's own use of an interface Juggler created defines it
 +    // now, as creating it would have. Only a slot created for Juggler is
 +    // marked, and the interfaces it inherits from were created with it, so
 +    // the mark is checked first: an object the page creates of any other
@@ -229,10 +229,10 @@ index 9ade09b0bc..8a1b08ec1a 100644
  }  // namespace binding_detail
  
 +namespace binding_detail {
-+// Camoufox: whether the innermost script running is Juggler's.
++// Camoucat: whether the innermost script running is Juggler's.
 +bool IsJugglerCaller(JSContext* aCx);
 +
-+// Camoufox: marks the resolve an Xray of a window does on the window itself
++// Camoucat: marks the resolve an Xray of a window does on the window itself
 +// before resolving on the Xray (ResolveOwnPropertyViaResolve in the generated
 +// bindings). Done for Juggler, that resolve creates an interface without
 +// defining it on the window (WebIDLGlobalNameHash::DefineIfEnabled).
@@ -244,7 +244,7 @@ index 9ade09b0bc..8a1b08ec1a 100644
 +
 +bool InXrayUnderlyingResolve();
 +
-+// Camoufox: for each interface prototype, how many windows hold it created
++// Camoucat: for each interface prototype, how many windows hold it created
 +// for Juggler and not yet defined, and the sum. A reflector whose own
 +// interface is counted is checked when it is handed out again
 +// (DoGetOrCreateDOMReflector): Juggler may have wrapped it first. Main
@@ -273,7 +273,7 @@ index 9ade09b0bc..8a1b08ec1a 100644
  
    void Trace(JSTracer* aTracer) { FORWARD_OPERATION(Trace, (aTracer)); }
  
-+  // Camoufox: whether interface object i was created for Juggler (the
++  // Camoucat: whether interface object i was created for Juggler (the
 +  // automation driver) and is not yet defined on the global. The page defines
 +  // it when it first uses the name, as if Juggler had never touched it
 +  // (isolated-world-global-order.patch).
@@ -307,7 +307,7 @@ index 9ade09b0bc..8a1b08ec1a 100644
    MOZ_ASSERT_IF(givenProto, js::IsObjectInContextCompartment(givenProto, cx));
    JSObject* obj = value->GetWrapper();
    if (obj) {
-+    // Camoufox: see gDeferredProtoWindows.
++    // Camoucat: see gDeferredProtoWindows.
 +    if (MOZ_UNLIKELY(binding_detail::gDeferredProtoTotal != 0)) {
 +      const DOMJSClass* deferClass = GetDOMClass(obj);
 +      if (deferClass &&
@@ -328,7 +328,7 @@ index 33560ca1e8..edde0318f4 100644
                if (!JS_WrapId(cx, &wrappedId)) {
                  return false;
                }
-+              // Camoufox: see AutoXrayUnderlyingResolve in BindingUtils.h.
++              // Camoucat: see AutoXrayUnderlyingResolve in BindingUtils.h.
 +              binding_detail::AutoXrayUnderlyingResolve underlyingResolve;
                JS::Rooted<mozilla::Maybe<JS::PropertyDescriptor>> objDesc(cx);
                if (!self->DoResolve(cx, obj, wrappedId, &objDesc)) {
@@ -349,7 +349,7 @@ index 8bf9c952d5..f3cba19922 100644
    return interfaceObject;
  }
  
-+// Camoufox: define an interface object Juggler had created on the global, in
++// Camoucat: define an interface object Juggler had created on the global, in
 +// the order its creation defines things (CreateInterfaceObject in
 +// BindingUtils.cpp): its name, its legacy window aliases, then its legacy
 +// factory functions. A namespace object has only its name.
@@ -529,7 +529,7 @@ index 8bf9c952d5..f3cba19922 100644
      return true;
    }
  
-+  // Camoufox: an Xray of the window resolves on the window first. For
++  // Camoucat: an Xray of the window resolves on the window first. For
 +  // Juggler that creates the interface without defining it on the window, as
 +  // creating it for Juggler does anywhere else (GetPerInterfaceObjectHandle);
 +  // the Xray resolve that follows hands Juggler the interface.
@@ -550,7 +550,7 @@ index 8bf9c952d5..f3cba19922 100644
      return Throw(aCx, NS_ERROR_FAILURE);
    }
  
-+  // Camoufox: created for Juggler and not yet defined; define it now, as its
++  // Camoucat: created for Juggler and not yet defined; define it now, as its
 +  // creation would have (GetPerInterfaceObjectHandle).
 +  if (GetProtoAndIfaceCache(global)->IsUndefinedOnGlobal(
 +          entry->mConstructorId) &&
@@ -566,7 +566,7 @@ index 8bf9c952d5..f3cba19922 100644
      const WebIDLNameTableEntry& entry = sEntries[i];
      // If aNameType is not AllNames, only include things whose entry slot in the
      // ProtoAndIfaceCache is null.
-+    // Camoufox: an interface created for Juggler is not on the global yet.
++    // Camoucat: an interface created for Juggler is not on the global yet.
      if ((aNameType == AllNames ||
 -         !cache->HasEntryInSlot(entry.mConstructorId)) &&
 +         !cache->HasEntryInSlot(entry.mConstructorId) ||
@@ -582,7 +582,7 @@ index 080edbd3eb..93755e09aa 100644
   private:
    friend struct WebIDLNameTableEntry;
  
-+  // Camoufox: see GetPerInterfaceObjectHandle in BindingUtils.cpp.
++  // Camoucat: see GetPerInterfaceObjectHandle in BindingUtils.cpp.
 + public:
 +  static bool DefineCreatedForPage(JSContext* aCx,
 +                                   JS::Handle<JSObject*> aGlobal,
@@ -605,7 +605,7 @@ index dba6adb997..8f039e8807 100644
    return ClampToSubject(ScriptSettingsStack::IncumbentGlobal());
  }
  
-+// Camoufox: the incumbent global on the script settings stack, unclamped.
++// Camoucat: the incumbent global on the script settings stack, unclamped.
 +// GetIncumbentGlobal() answers the current global when the subject principal
 +// does not subsume the incumbent, which hides an isolated world's listener
 +// while its event is wrapped in the page's realm (IsJugglerCaller in

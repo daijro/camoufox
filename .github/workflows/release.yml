@@ -229,7 +229,7 @@ jobs:
       # multibuild.py sets the same value again before building.
       BUILD_TARGET: ${{ matrix.target }},${{ matrix.arch }}
       # The uBlock Origin release the tests ran with; scripts/package.py bundles it.
-      CAMOUFOX_UBO: ${{ needs.ubo.outputs.pin }}
+      CAMOUCAT_UBO: ${{ needs.ubo.outputs.pin }}
     strategy:
       # Every target builds to the end, so one release run reports every broken
       # target; publish-browser still needs all of them to succeed.
@@ -307,7 +307,7 @@ jobs:
       - name: Upload artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: CamoufoxBuilds-${{ matrix.target }}-${{ matrix.arch }}
+          name: CamoucatBuilds-${{ matrix.target }}-${{ matrix.arch }}
           path: browser/dist/*
 
   publish-browser:
@@ -327,7 +327,7 @@ jobs:
       - name: Download the builds
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          pattern: CamoufoxBuilds-*
+          pattern: CamoucatBuilds-*
           path: artifacts
 
       - name: Attest where the builds came from

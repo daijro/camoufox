@@ -8,8 +8,8 @@ moved down by the scroll offset. A frame has to be the visible viewport, as
 page.screenshot() is (#1187).
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/screencast-follows-scroll.py
-(without the env var it uses the camoufox-managed browser download.)
+    CAMOUCAT_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/screencast-follows-scroll.py
+(without the env var it uses the camoucat-managed browser download.)
 
 What PASS means, on a page scrolled 400px down, at device scale 1 and 2:
     * the fixed header is at the top of the frame;

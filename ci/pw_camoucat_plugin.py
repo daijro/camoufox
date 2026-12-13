@@ -1,4 +1,4 @@
-"""pytest plugin that lets upstream's own Playwright suite drive a Camoufox build.
+"""pytest plugin that lets upstream's own Playwright suite drive a Camoucat build.
 
 Loaded with `-p` against an *unmodified* checkout of playwright-python's tests,
 so upstream can refactor its conftest freely without breaking us. Four jobs:
@@ -13,7 +13,7 @@ so upstream can refactor its conftest freely without breaking us. Four jobs:
 2. **Choose which world `evaluate()` runs in.** `CI_WORLD` selects it:
    `isolated` (the default, and what users get) or `main`.
 
-   Camoufox evaluates in an isolated world -- the reason the fork exists.
+   Camoucat evaluates in an isolated world -- the reason the fork exists.
    Upstream's suite asserts upstream semantics: tests read globals their own
    page scripts defined and pass handles into `evaluate()`, so a number of them
    fail on "X is not defined" for a global the page really did set. That is a
@@ -26,11 +26,11 @@ so upstream can refactor its conftest freely without breaking us. Four jobs:
    fallback set is the isolated-world conformance gap, and watching it move is
    the point of measuring it this way round.
 
-   Camoufox's own isolated-world behaviour keeps separate coverage in
+   Camoucat's own isolated-world behaviour keeps separate coverage in
    `browser/tests/playwright/patches/isolated-evaluate.py`, which must go on passing regardless --
    that is the file to check if isolation itself regresses, not this suite.
 
-3. **Apply `ci/skiplist.yml`.** Deselects, rather than xfails, the tests Camoufox
+3. **Apply `ci/skiplist.yml`.** Deselects, rather than xfails, the tests Camoucat
    cannot pass by design. Deselection keeps them out of the totals entirely, so
    the pass rate means something.
 
@@ -47,7 +47,7 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-_EXECUTABLE_ENV = "CAMOUFOX_EXECUTABLE_PATH"
+_EXECUTABLE_ENV = "CAMOUCAT_EXECUTABLE_PATH"
 _SHARD_ENV = "CI_SHARD"
 _WORLD_ENV = "CI_WORLD"
 
@@ -72,7 +72,7 @@ def skiplist_path(path: Optional[Path] = None) -> Path:
 
 
 def load_skiplist(path: Optional[Path] = None) -> List[Dict[str, str]]:
-    return _load_skiplist(skiplist_path(path), label="camoufox")
+    return _load_skiplist(skiplist_path(path), label="camoucat")
 
 
 # ---------------------------------------------------------------------------
@@ -83,7 +83,7 @@ def load_skiplist(path: Optional[Path] = None) -> List[Dict[str, str]]:
 def selected_world() -> str:
     """Which world this process evaluates in. Isolated unless asked otherwise.
 
-    Defaulting to isolated means the plain `pytest -p pw_camoufox_plugin`
+    Defaulting to isolated means the plain `pytest -p pw_camoucat_plugin`
     someone runs by hand measures the browser as it actually ships, rather than
     a mode only the conformance suite uses.
     """
@@ -113,7 +113,7 @@ def _install_executable_path(path: str) -> None:
 
     for name in ("launch", "launch_persistent_context"):
         original = getattr(BrowserType, name, None)
-        if original is None or getattr(original, "_camoufox_wrapped", False):
+        if original is None or getattr(original, "_camoucat_wrapped", False):
             continue
 
         def make(original: Any):  # noqa: ANN401
@@ -125,7 +125,7 @@ def _install_executable_path(path: str) -> None:
                     kwargs["executablePath"] = path
                 return await original(self, *args, **kwargs)
 
-            wrapper._camoufox_wrapped = True  # type: ignore[attr-defined]
+            wrapper._camoucat_wrapped = True  # type: ignore[attr-defined]
             return wrapper
 
         setattr(BrowserType, name, make(original))
@@ -137,8 +137,8 @@ def _install_executable_path(path: str) -> None:
 
 
 def pytest_configure(config) -> None:  # noqa: ANN001
-    config._camoufox_world = selected_world()
-    _apply_world(config._camoufox_world)
+    config._camoucat_world = selected_world()
+    _apply_world(config._camoucat_world)
     executable = os.environ.get(_EXECUTABLE_ENV)
     if not executable:
         raise RuntimeError(
@@ -147,21 +147,21 @@ def pytest_configure(config) -> None:  # noqa: ANN001
             "downloaded stock Firefox and report a meaningless pass."
         )
     _install_executable_path(os.path.abspath(executable))
-    config._camoufox_skiplist = load_skiplist()
+    config._camoucat_skiplist = load_skiplist()
     # Report the file we actually read, not where this plugin happens to sit.
     # ci/suite.py copies the plugin into the fetched checkout, so those two are
     # different directories and the header used to name a path with no file at
     # the end of it -- which is worse than saying nothing when a skip is being
     # chased down.
-    config._camoufox_skiplist_path = skiplist_path()
-    config._camoufox_shard = parse_shard(os.environ.get(_SHARD_ENV))
-    config._camoufox_skipped: Dict[str, str] = {}
+    config._camoucat_skiplist_path = skiplist_path()
+    config._camoucat_shard = parse_shard(os.environ.get(_SHARD_ENV))
+    config._camoucat_skipped: Dict[str, str] = {}
 
 
 def pytest_collection_modifyitems(config, items) -> None:  # noqa: ANN001
-    entries = getattr(config, "_camoufox_skiplist", [])
-    shard = getattr(config, "_camoufox_shard", None)
-    skipped: Dict[str, str] = getattr(config, "_camoufox_skipped", {})
+    entries = getattr(config, "_camoucat_skiplist", [])
+    shard = getattr(config, "_camoucat_shard", None)
+    skipped: Dict[str, str] = getattr(config, "_camoucat_skipped", {})
 
     keep = []
     deselected = []
@@ -182,11 +182,11 @@ def pytest_collection_modifyitems(config, items) -> None:  # noqa: ANN001
 
 
 def pytest_report_header(config) -> List[str]:  # noqa: ANN001
-    shard = getattr(config, "_camoufox_shard", None)
-    world = getattr(config, "_camoufox_world", ISOLATED_WORLD)
+    shard = getattr(config, "_camoucat_shard", None)
+    world = getattr(config, "_camoucat_world", ISOLATED_WORLD)
     lines = [
-        f"camoufox: binary={os.environ.get(_EXECUTABLE_ENV)}",
-        f"camoufox: evaluating in the {world} world"
+        f"camoucat: binary={os.environ.get(_EXECUTABLE_ENV)}",
+        f"camoucat: evaluating in the {world} world"
         + (
             " -- this is the main-world FALLBACK pass; a test passing here failed "
             "under isolation"
@@ -194,22 +194,22 @@ def pytest_report_header(config) -> List[str]:  # noqa: ANN001
             else " (as shipped). Failures are re-run in the main world and counted "
             "as fallbacks, not hidden."
         ),
-        f"camoufox: {len(getattr(config, '_camoufox_skiplist', []))} skiplist entries "
-        f"from {getattr(config, '_camoufox_skiplist_path', '(not loaded)')}",
+        f"camoucat: {len(getattr(config, '_camoucat_skiplist', []))} skiplist entries "
+        f"from {getattr(config, '_camoucat_skiplist_path', '(not loaded)')}",
     ]
     if shard:
-        lines.append(f"camoufox: shard {shard[0]} of {shard[1]}")
+        lines.append(f"camoucat: shard {shard[0]} of {shard[1]}")
     return lines
 
 
 def pytest_terminal_summary(terminalreporter, exitstatus, config) -> None:  # noqa: ANN001
     """Say what was skipped and why, so the list stays visible rather than silent."""
-    skipped: Dict[str, str] = getattr(config, "_camoufox_skipped", {})
+    skipped: Dict[str, str] = getattr(config, "_camoucat_skipped", {})
     if not skipped:
         return
     by_reason: Dict[str, int] = {}
     for reason in skipped.values():
         by_reason[reason] = by_reason.get(reason, 0) + 1
-    terminalreporter.write_sep("-", f"camoufox skiplist: {len(skipped)} test(s) deselected")
+    terminalreporter.write_sep("-", f"camoucat skiplist: {len(skipped)} test(s) deselected")
     for reason, count in sorted(by_reason.items(), key=lambda kv: -kv[1]):
         terminalreporter.write_line(f"  {count:>4}  {' '.join(reason.split())[:150]}")

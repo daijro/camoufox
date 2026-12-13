@@ -38,7 +38,7 @@ in full.
 | `preflight` | `ci.run_prepare`, `ci.run_build --preflight` | Each target only a release builds (linux arm64, windows x86_64 and i686, macos x86_64 and arm64) configures, passes the export tiers, and compiles every source file a patch or an addition touches ([below](#what-a-release-builds)) |
 | `patch-guards` | `ci.run_patch_guards --group spoofing\|automation\|parity`, `ci.run_skiplist_audit` | One guard per shipped behaviour ([`browser/tests/playwright/`](../browser/tests/playwright/README.md)); every skiplist entry still fails |
 | `build-tester` | `ci.run_build_tester` | The raw binary against the anti-detect checks ([README](../browser/tests/build-tester/README.md)) |
-| `playwright` | `ci.run_playwright --shard i/6` | Upstream playwright-python's suite, plus [`browser/tests/playwright/camoufox/`](../browser/tests/playwright/camoufox/README.md) |
+| `playwright` | `ci.run_playwright --shard i/6` | Upstream playwright-python's suite, plus [`browser/tests/playwright/camoucat/`](../browser/tests/playwright/camoucat/README.md) |
 | `native` | `ci.run_native --subset browser` | Leaks, context isolation, crash recovery ([below](#camoucats-own-suite)) |
 | `growth` | `ci.run_native --subset growth --shard i/2` | Memory growth, in two shards |
 | `carry-browser` | | A carried push to `main`: the pull request run's browser, cached for `main` when it was built |
@@ -122,7 +122,7 @@ A change that needs both the browser and the driver is one pull request here
 and one in camoucore. Each names the other and is tested on the other's head:
 `ci/driver-ref` here names the camoucore branch, and camoucore's
 `python/camoucat/browser-ref` names this pull request (`pull/<number>`), which
-makes camoucore's CI run the `camoufox-dist` build this pull request's `build`
+makes camoucore's CI run the `camoucat-dist` build this pull request's `build`
 job uploaded. That build is kept for three days; camoucore's CI uses it only
 from a branch of this repository or of a fork its
 [`.github/browser-fork-owners`](https://github.com/CamouBrowser/camoucore/blob/main/.github/browser-fork-owners)
@@ -175,8 +175,8 @@ An upgrade to a new Firefox is therefore a branch that edits `upstream.sh`.
 ## The Playwright suite
 
 Upstream playwright-python at the resolved tag, fetched fresh every run and run
-unmodified. `ci/pw_camoufox_plugin.py` adapts the environment around it, and
-`ci/suite.py` overlays [`browser/tests/playwright/camoufox/`](../browser/tests/playwright/camoufox/README.md).
+unmodified. `ci/pw_camoucat_plugin.py` adapts the environment around it, and
+`ci/suite.py` overlays [`browser/tests/playwright/camoucat/`](../browser/tests/playwright/camoucat/README.md).
 Why there is no vendored copy: [`browser/tests/playwright/README.md`](../browser/tests/playwright/README.md#why-there-is-no-vendored-suite).
 
 `ci/run_playwright.py` names its targets explicitly, so nothing is left out
@@ -219,7 +219,7 @@ world, so anything the page itself does never reaches it. In the sync API no
 timeout can stop such a hang cleanly. Those modules are listed in
 `ISOLATION_HANGS` in `ci/run_playwright.py` and run directly in the main world,
 counted as fallbacks. The `route_web_socket` gap is real for users too:
-[#775](https://github.com/daijro/camoufox/issues/775).
+[#775](https://github.com/daijro/camoucat/issues/775).
 
 ### The skiplist
 
@@ -250,7 +250,7 @@ authority on what fails; a local run is a hypothesis.
 | Crashes | Killing the browser, the X server, a content process or the driver mid-run leaves nothing behind, and the next launch works (`test_crash_recovery.py`) |
 | Memory growth | One mechanism (iframes, canvas readback, WebGL contexts, workers, script compilation, font measurement) driven N and 4N times, under each identity OS, retains a bounded amount once collected (`test_memory_growth.py`, the `growth` job) |
 | Settled decisions | Every mechanically checkable rule in [`ci/tribal-rules.yml`](tribal-rules.yml) (`test_tribal_rules.py`) |
-| GPU display | `headless="virtual-gpu"` renders on the card `CAMOUFOX_GPU` names, the identity claims that card, and the Xorg server exits with the browser (`test_gpu_display.py`). No runner has a GPU, so the `gpu` subset is run by hand and is not part of `all` |
+| GPU display | `headless="virtual-gpu"` renders on the card `CAMOUCAT_GPU` names, the identity claims that card, and the Xorg server exits with the browser (`test_gpu_display.py`). No runner has a GPU, so the `gpu` subset is run by hand and is not part of `all` |
 
 ## Stealth grade
 
@@ -452,7 +452,7 @@ check another release.
 | `python3 -m ci.run_native --subset rules` | | Settled decisions |
 | `python3 -m ci.run_native --subset browser --binary <bin>` | yes | Leaks, contexts, crashes |
 | `python3 -m ci.run_native --subset growth --binary <bin>` | yes | Memory growth; `--shard 1/2` for half |
-| `CAMOUFOX_GPU=<pci> python3 -m ci.run_native --subset gpu --binary <bin>` | yes | `headless="virtual-gpu"` on a real GPU |
+| `CAMOUCAT_GPU=<pci> python3 -m ci.run_native --subset gpu --binary <bin>` | yes | `headless="virtual-gpu"` on a real GPU |
 | `python3 -m ci.run_sundial --binary <bin>` | yes | The stealth grade (needs the credential) |
 | `python3 -m ci.run_real_pages --binary <bin>` | yes | [Real pages](#real-pages) under each identity OS (network, Linux) |
 | `python3 -m ci.summarize --results-dir .ci-work/results` | | The summary table |

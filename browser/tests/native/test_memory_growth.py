@@ -1,6 +1,6 @@
 """Does any one browser mechanism leak when driven hard?
 
-Motivated by daijro/camoufox#762, where an ad-heavy page grows a content process
+Motivated by daijro/camoucat#762, where an ad-heavy page grows a content process
 to ~15 GB while the parent stays flat. Reproducing that needs the real page and
 a couple of minutes; what does not is the *shape* of it.
 
@@ -16,7 +16,7 @@ canvas readback, WebGL contexts, workers, script compilation, font measurement -
 rather than reporting that memory went up. Every page is served from loopback:
 no network, no ad rotation, byte-identical every run.
 
-The theory being tested is that Camoufox adds per-something state stock Firefox
+The theory being tested is that Camoucat adds per-something state stock Firefox
 has no equivalent of -- an isolated world per document, a noise seed per canvas,
 a spoofed list per font family -- and that something churning fast enough
 accumulates it.
@@ -163,7 +163,7 @@ async def test_mechanism_does_not_leak_per_iteration(binary, psutil_mod, mechani
         f"{mechanism} grows with iteration count: {small:.1f} MB at n={BASE_N} vs "
         f"{large:.1f} MB at n={BASE_N * FACTOR} ({slope:.1f}x for {FACTOR}x the work). "
         "Bounded overhead does not scale like that -- something is retained per "
-        "iteration. This is the shape daijro/camoufox#762 reaches on a real page."
+        "iteration. This is the shape daijro/camoucat#762 reaches on a real page."
     )
 
 

@@ -1,5 +1,5 @@
 """
-Verify the `mw:` main-world escape hatch for init scripts (daijro/camoufox#738).
+Verify the `mw:` main-world escape hatch for init scripts (daijro/camoucat#738).
 
 add_init_script() lands in the default world, which since the isolated-world
 change (#707) is a sandbox the page cannot see. A script installed that way to
@@ -22,7 +22,7 @@ into document.title -- not what automation sees. Reading it back through
 page.evaluate() is exactly the probe that cannot see the bug.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/main-world-init-script.py
+    CAMOUCAT_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/main-world-init-script.py
 Against an unpackaged objdir build, run `make -C browser stage-fonts` first.
 
 What PASS means:

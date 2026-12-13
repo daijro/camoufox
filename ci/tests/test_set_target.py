@@ -15,7 +15,7 @@ def patcher(tmp_path, monkeypatch, load_patch_py):
     branding.mkdir(parents=True)
     (branding / "Assets.car").write_bytes(b"")
     (tmp_path / "additions" / "owned.cpp").write_text("as added\n")
-    tree = tmp_path / "camoufox-1.0-r1"
+    tree = tmp_path / "camoucat-1.0-r1"
     (tree / "browser" / "config").mkdir(parents=True)
     (tree / "owned.cpp").write_text("as patched\n")
 
@@ -25,17 +25,17 @@ def patcher(tmp_path, monkeypatch, load_patch_py):
 
 def test_set_target_leaves_the_patched_sources_alone(patcher):
     Patcher, tree = patcher
-    Patcher("x86_64-pc-linux-gnu", "linux", "1.95.0", "/profile").camoufox_patches()
+    Patcher("x86_64-pc-linux-gnu", "linux", "1.95.0", "/profile").camoucat_patches()
     assert (tree / "owned.cpp").read_text() == "as patched\n"
     assert not (tree / "lw").exists()
 
 
 def test_set_target_replaces_the_previous_target(patcher):
     Patcher, tree = patcher
-    Patcher("x86_64-pc-linux-gnu", "linux", "1.95.0", "/profile").camoufox_patches()
-    Patcher("aarch64-apple-darwin", "macos", "1.95.0", "/profile").camoufox_patches()
+    Patcher("x86_64-pc-linux-gnu", "linux", "1.95.0", "/profile").camoucat_patches()
+    Patcher("aarch64-apple-darwin", "macos", "1.95.0", "/profile").camoucat_patches()
     mozconfig = (tree / "mozconfig").read_text()
-    assert mozconfig.startswith("CAMOUFOX_TARGET=aarch64-apple-darwin\n")
-    assert mozconfig.count("CAMOUFOX_TARGET=") == 1
+    assert mozconfig.startswith("CAMOUCAT_TARGET=aarch64-apple-darwin\n")
+    assert mozconfig.count("CAMOUCAT_TARGET=") == 1
     assert (BROWSER_ROOT / "assets" / "base.mozconfig").read_text() in mozconfig
     assert mozconfig.endswith((BROWSER_ROOT / "assets" / "macos.mozconfig").read_text())

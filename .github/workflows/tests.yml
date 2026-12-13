@@ -13,8 +13,8 @@ name: Tests
 # ahead of that browser -- Playwright trails Firefox and skips generations, so
 # the suite's own Firefox pin is usually a release or two behind the browser
 # under test, and that is expected rather than a mismatch. ci/run_playwright.py
-# fetches it fresh, applies ci/skiplist.yml, overlays browser/tests/playwright/camoufox/ and runs
-# it with world isolation ON -- the configuration Camoufox ships -- re-running
+# fetches it fresh, applies ci/skiplist.yml, overlays browser/tests/playwright/camoucat/ and runs
+# it with world isolation ON -- the configuration Camoucat ships -- re-running
 # only what fails with isolation off, and counting those as main-world
 # fallbacks. A test that needs the fallback still passes; the size of that set
 # is reported, because it is the isolated-world conformance gap.
@@ -189,10 +189,10 @@ jobs:
         # Once per run, so every job tests the same one. A release resolves it
         # itself and passes it in, so the browser it ships bundles what was tested.
         env:
-          CAMOUFOX_UBO: ${{ inputs.ubo }}
+          CAMOUCAT_UBO: ${{ inputs.ubo }}
         run: |
-          if [ -n "$CAMOUFOX_UBO" ]; then
-            echo "pin=$CAMOUFOX_UBO" >> "$GITHUB_OUTPUT"
+          if [ -n "$CAMOUCAT_UBO" ]; then
+            echo "pin=$CAMOUCAT_UBO" >> "$GITHUB_OUTPUT"
           else
             python3 browser/scripts/fetch-ubo.py resolve
           fi
@@ -393,7 +393,7 @@ jobs:
         run: |
           python3 -c "
           from ci.summarize import validate_skiplist
-          from ci.pw_camoufox_plugin import load_skiplist
+          from ci.pw_camoucat_plugin import load_skiplist
           problems = validate_skiplist()
           if problems:
               raise SystemExit('\n'.join(problems))
@@ -434,7 +434,7 @@ jobs:
         id: prebuilt
         uses: actions/cache@v4
         with:
-          path: camoufox-dist.tar.zst
+          path: camoucat-dist.tar.zst
           # Keyed on the COMPILED inputs only, so a Juggler JavaScript change
           # still hits: the .js files Juggler's moz.build packages are laid over the restored
           # browser below instead of relinking libxul to deliver them.
@@ -496,7 +496,7 @@ jobs:
         # build and package (ci/tribal-rules.yml: one-build-entry-point).
         env:
           CARGO_BUILD_JOBS: "1"
-          CAMOUFOX_UBO: ${{ needs.resolve.outputs.ubo }}
+          CAMOUCAT_UBO: ${{ needs.resolve.outputs.ubo }}
         run: python3 -m ci.run_build
 
       - run: ccache -s
@@ -505,10 +505,10 @@ jobs:
       - name: Package the binary for the test jobs
         if: steps.prebuilt.outputs.cache-hit != 'true'
         env:
-          CAMOUFOX_UBO: ${{ needs.resolve.outputs.ubo }}
+          CAMOUCAT_UBO: ${{ needs.resolve.outputs.ubo }}
         run: |
           set -euo pipefail
-          src="browser/camoufox-${{ needs.resolve.outputs.browser_version }}-${{ needs.resolve.outputs.browser_release }}/obj-x86_64-pc-linux-gnu/dist/bin"
+          src="browser/camoucat-${{ needs.resolve.outputs.browser_version }}-${{ needs.resolve.outputs.browser_release }}/obj-x86_64-pc-linux-gnu/dist/bin"
           test -x "$src/camoucat-bin" || { echo "::error::no camoucat-bin at $src"; exit 1; }
 
           # `mach build` produces an *unpackaged* tree. Two things
@@ -535,13 +535,13 @@ jobs:
           # browser/bundle/fonts/groups.json), not a copy per OS; groups.json is what
           # utils._generate_fontconfig reads to decide which of them an identity
           # may see, so its absence is the failure that matters.
-          for required in camoucat-bin properties.json camoufox.cfg fonts/groups.json fonts/LMW fontconfig/linux addons/UBO/manifest.json; do
+          for required in camoucat-bin properties.json camoucat.cfg fonts/groups.json fonts/LMW fontconfig/linux addons/UBO/manifest.json; do
             [ -e "$src/$required" ] || { echo "::error::artifact is missing $required"; exit 1; }
           done
 
           # -h (--dereference) is load-bearing, not tidiness. mach builds dist/bin
           # out of symlinks -- 17 of them here, and properties.json and
-          # camoufox.cfg are ABSOLUTE links into the source tree. Archiving the
+          # camoucat.cfg are ABSOLUTE links into the source tree. Archiving the
           # links means they resolve on this runner, where the tree exists, and
           # dangle on every runner that only downloads the artifact. The browser
           # then starts with no config at all, which is where every spoofing pref
@@ -550,8 +550,8 @@ jobs:
           #
           # It also defeats the check above: `[ -e ]` follows a symlink, so the
           # file looked present right up until it was unpacked somewhere else.
-          tar -C "$(dirname "$src")" -chf - bin | zstd -3 -T0 -o camoufox-dist.tar.zst
-          ls -lh camoufox-dist.tar.zst
+          tar -C "$(dirname "$src")" -chf - bin | zstd -3 -T0 -o camoucat-dist.tar.zst
+          ls -lh camoucat-dist.tar.zst
 
       # A restored browser still has to produce the `build` result, or the
       # summary reports a required suite that never ran and the gate goes red --
@@ -562,7 +562,7 @@ jobs:
       - name: Lay this branch's resources over the restored browser
         if: steps.prebuilt.outputs.cache-hit == 'true'
         env:
-          CAMOUFOX_UBO: ${{ needs.resolve.outputs.ubo }}
+          CAMOUCAT_UBO: ${{ needs.resolve.outputs.ubo }}
         # The compiled half is identical by construction -- that is what the key
         # asserts. What can still differ is the JavaScript, and in the
         # unpackaged dist/bin that CI archives there is no omni.ja to rebuild:
@@ -574,7 +574,7 @@ jobs:
           set -euo pipefail
           command -v zstd >/dev/null 2>&1 || { bash ci/apt-update.sh -qq && sudo apt-get install -y zstd; }
           mkdir -p restored
-          zstd -d -c camoufox-dist.tar.zst | tar -C restored -xf -
+          zstd -d -c camoucat-dist.tar.zst | tar -C restored -xf -
           python3 -m ci.browser_inputs --overlay restored/bin
           # The cached browser bundles the uBO of the run that built it; this
           # run's replaces it.
@@ -585,8 +585,8 @@ jobs:
           # proceeding") and exits 1, which failed every cache-hit build as soon
           # as one actually hit. `mv` also means a repack that dies partway
           # cannot leave a truncated archive where the restored one was.
-          tar -C restored -chf - bin | zstd -3 -T0 -o camoufox-dist.tar.zst.new
-          mv -f camoufox-dist.tar.zst.new camoufox-dist.tar.zst
+          tar -C restored -chf - bin | zstd -3 -T0 -o camoucat-dist.tar.zst.new
+          mv -f camoucat-dist.tar.zst.new camoucat-dist.tar.zst
           rm -rf restored
 
       - name: Record that the browser was restored, not built
@@ -606,8 +606,8 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: camoufox-dist
-          path: camoufox-dist.tar.zst
+          name: camoucat-dist
+          path: camoucat-dist.tar.zst
           retention-days: 3
 
       - uses: actions/upload-artifact@v4
@@ -736,7 +736,7 @@ jobs:
         # for its whole IP range.
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          CAMOUFOX_UBO: ${{ needs.resolve.outputs.ubo }}
+          CAMOUCAT_UBO: ${{ needs.resolve.outputs.ubo }}
         run: |
           set -euo pipefail
           # The release built from this tree's sources, installed the way a
@@ -774,13 +774,13 @@ jobs:
           # a build this run's, as the build path does. A release that bundles
           # one is tested with its own.
           [ -e pack/bin/addons/UBO/manifest.json ] || python3 browser/scripts/fetch-ubo.py stage pack/bin
-          tar -C pack -cf - bin | zstd -3 -T0 -o camoufox-dist.tar.zst
-          ls -lh camoufox-dist.tar.zst
+          tar -C pack -cf - bin | zstd -3 -T0 -o camoucat-dist.tar.zst
+          ls -lh camoucat-dist.tar.zst
 
       - uses: actions/upload-artifact@v4
         with:
-          name: camoufox-dist
-          path: camoufox-dist.tar.zst
+          name: camoucat-dist
+          path: camoucat-dist.tar.zst
           retention-days: 3
 
   # ---------------------------------------------------------------------------
@@ -816,7 +816,7 @@ jobs:
         run: |
           xvfb-run -a python3 -m ci.run_playwright \
             --shard "${{ matrix.shard }}" \
-            --binary "$CAMOUFOX_BINARY" \
+            --binary "$CAMOUCAT_BINARY" \
             --browser-version "${{ needs.resolve.outputs.browser_version }}" \
             --playwright-tag "${{ needs.resolve.outputs.playwright_tag }}"
       - uses: actions/upload-artifact@v4
@@ -885,7 +885,7 @@ jobs:
         # This image has GLX for Xvfb but not libEGL or the software rasterizer.
         run: bash ci/apt-update.sh -qq && sudo apt-get install -y --no-install-recommends xdotool x11-xkb-utils libegl1 libgles2 libgl1-mesa-dri
       - if: matrix.leg != 'skiplist'
-        run: xvfb-run -a python3 -m ci.run_patch_guards --group "${{ matrix.leg }}" --binary "$CAMOUFOX_BINARY"
+        run: xvfb-run -a python3 -m ci.run_patch_guards --group "${{ matrix.leg }}" --binary "$CAMOUCAT_BINARY"
       - name: Every skiplist entry is still failing
         if: matrix.leg == 'skiplist'
         # About two minutes: one fresh browser per entry, and a correct skiplist
@@ -896,7 +896,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           xvfb-run -a python3 -m ci.run_skiplist_audit \
-            --binary "$CAMOUFOX_BINARY" \
+            --binary "$CAMOUCAT_BINARY" \
             --browser-version "${{ needs.resolve.outputs.browser_version }}" \
             --playwright-tag "${{ needs.resolve.outputs.playwright_tag }}"
 
@@ -936,8 +936,8 @@ jobs:
         # The release runs the full check before it builds. This quick one, on
         # the fonts the artifact carries, fails the pull request that breaks it.
         run: |
-          python3 browser/scripts/verify-fonts.py --quick --bundle "$(dirname "$CAMOUFOX_BINARY")"
-      - run: xvfb-run -a python3 -m ci.run_build_tester --binary "$CAMOUFOX_BINARY"
+          python3 browser/scripts/verify-fonts.py --quick --bundle "$(dirname "$CAMOUCAT_BINARY")"
+      - run: xvfb-run -a python3 -m ci.run_build_tester --binary "$CAMOUCAT_BINARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -984,7 +984,7 @@ jobs:
         run: |
           xvfb-run -a python3 -m ci.run_native \
             --subset browser \
-            --binary "$CAMOUFOX_BINARY" \
+            --binary "$CAMOUCAT_BINARY" \
             --rounds 4 --browsers 3
       - uses: actions/upload-artifact@v4
         if: always()
@@ -1036,7 +1036,7 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
       - uses: ./.github/actions/driver
       - uses: ./.github/actions/fpgen-model
-      - run: xvfb-run -a python3 -m ci.run_native --subset growth --shard "${{ matrix.shard }}" --binary "$CAMOUFOX_BINARY"
+      - run: xvfb-run -a python3 -m ci.run_native --subset growth --shard "${{ matrix.shard }}" --binary "$CAMOUCAT_BINARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -1061,18 +1061,18 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: camoufox-dist
+          name: camoucat-dist
           run-id: ${{ needs.resolve.outputs.carried }}
           github-token: ${{ github.token }}
       - uses: actions/upload-artifact@v4
         with:
-          name: camoufox-dist
-          path: camoufox-dist.tar.zst
+          name: camoucat-dist
+          path: camoucat-dist.tar.zst
           retention-days: 3
       - if: needs.resolve.outputs.browser_changed == 'true'
         uses: actions/cache/save@v4
         with:
-          path: camoufox-dist.tar.zst
+          path: camoucat-dist.tar.zst
           key: ${{ needs.resolve.outputs.prebuilt_key }}
 
   # ---------------------------------------------------------------------------
@@ -1113,7 +1113,7 @@ jobs:
         env:
           SUNDIAL_USERNAME: ${{ secrets.SUNDIAL_USERNAME }}
           SUNDIAL_AUTOMATION_KEY: ${{ secrets.SUNDIAL_AUTOMATION_KEY }}
-        run: xvfb-run -a python3 -m ci.run_sundial --binary "$CAMOUFOX_BINARY"
+        run: xvfb-run -a python3 -m ci.run_sundial --binary "$CAMOUCAT_BINARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -1212,7 +1212,7 @@ jobs:
         continue-on-error: true
         run: |
           # One rolling comment rather than a new one per push.
-          marker="<!-- camoufox-tests -->"
+          marker="<!-- camoucat-tests -->"
           { echo "$marker"; cat summary.md; } > body.md
           existing=$(gh pr view "${{ github.event.pull_request.number }}" \
             --json comments --jq "[.comments[] | select(.body | startswith(\"$marker\"))][0].id" 2>/dev/null || true)

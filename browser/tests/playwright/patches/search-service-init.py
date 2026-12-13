@@ -10,12 +10,12 @@ its icons as stock does. The network sees that fetch, and a stock install
 with no search engine is not one any user has.
 
 This launches stock Firefox (--stock, else the release stock-gpu-parity
-downloads) and Camoufox on fresh profiles with the region pinned, and checks
+downloads) and Camoucat on fresh profiles with the region pinned, and checks
 that the search service finishes initializing in both and adds the same
 engines in the same order.
 
     python browser/tests/playwright/patches/search-service-init.py
-    python browser/tests/playwright/patches/search-service-init.py --binary CAMOUFOX --stock FIREFOX
+    python browser/tests/playwright/patches/search-service-init.py --binary CAMOUCAT --stock FIREFOX
 """
 
 import importlib.util
@@ -88,7 +88,7 @@ def main() -> int:
     binary = resolve_binary()
     stock = stock_firefox()
     cf, ref = search_state(binary), search_state(stock)
-    for name, state in (("stock", ref), ("camoufox", cf)):
+    for name, state in (("stock", ref), ("camoucat", cf)):
         print(f"  {name:9} init {'completed' if state['completed'] else 'NOT completed'}, "
               f"settings {'written' if state['written'] else 'MISSING'}, engines: {state['engines']}")
 
@@ -96,12 +96,12 @@ def main() -> int:
     if not ref["completed"] or not ref["engines"]:
         failures.append("stock Firefox logged no search init with engines: the check proves nothing")
     if not cf["completed"]:
-        failures.append("Camoufox's search service never logged 'Completed #init'")
-    failures += [f"Camoufox: {line}" for line in cf["failed"]]
+        failures.append("Camoucat's search service never logged 'Completed #init'")
+    failures += [f"Camoucat: {line}" for line in cf["failed"]]
     if not cf["written"]:
-        failures.append("Camoufox never wrote search.json.mozlz4")
+        failures.append("Camoucat never wrote search.json.mozlz4")
     if cf["engines"] != ref["engines"]:
-        failures.append(f"Camoufox added {cf['engines']}, stock {ref['engines']}")
+        failures.append(f"Camoucat added {cf['engines']}, stock {ref['engines']}")
 
     print()
     for f in failures:

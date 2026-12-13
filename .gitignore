@@ -1,5 +1,5 @@
 # Local builds
-/browser/camoufox-*
+/browser/camoucat-*
 /browser/firefox-*
 /browser/mozilla-unified
 dist/
@@ -7,7 +7,7 @@ bin/
 # The release wrapper's packages (python -m build / npm pack at the root)
 /python-dist/
 /npm-dist/
-/camoufox-*.tgz
+/camoucat-*.tgz
 *.egg-info/
 
 
@@ -29,7 +29,7 @@ browser/scripts/test*
 .vscode
 .idea
 /browser/tests/playwright/*.disabled
-camoufox-*.*.*/
+camoucat-*.*.*/
 
 # Old data
 _old/
@@ -63,13 +63,13 @@ closedsrc
 
 # Build outputs
 *.so
-/browser/camoufox
+/browser/camoucat
 /browser/omni.ja
 /browser/precomplete
 /browser/dependentlibs.list
 /browser/application.ini
 /browser/platform.ini
-/browser/camoufox.cfg
+/browser/camoucat.cfg
 /browser/properties.json
 /browser/removed-files
 /browser/nul
