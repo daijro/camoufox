@@ -519,7 +519,7 @@ jobs:
   publish-camoufox-npm:
     # Exactly when camoucat went to npm, after camoufox's PyPI upload when
     # both publish.
-    needs: [build-camoufox, publish-npm, publish-camoufox-pypi]
+    needs: [plan, build-camoufox, publish-npm, publish-camoufox-pypi]
     if: >-
       !cancelled() && needs.build-camoufox.result == 'success' &&
       needs.publish-npm.result == 'success' &&

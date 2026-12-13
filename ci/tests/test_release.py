@@ -500,6 +500,18 @@ def test_no_camoucat_job_waits_on_camoufox():
         assert f"needs.{after}.result == 'success'" in jobs[name]["if"], name
 
 
+def test_every_job_needs_the_jobs_it_reads():
+    """GitHub reads needs.<job> of a job not in `needs` as empty, so a job that
+    forgot one runs with a blank value instead of failing (an npm publish with
+    --tag "")."""
+    for workflow in sorted((release.REPO_ROOT / ".github/workflows").glob("*.yml")):
+        for name, job in (yaml.safe_load(workflow.read_text(encoding="utf-8")).get("jobs") or {}).items():
+            needs = job.get("needs", [])
+            needs = {needs} if isinstance(needs, str) else set(needs)
+            read = set(re.findall(r"\bneeds\.([\w-]+)", yaml.safe_dump(job)))
+            assert read <= needs, f"{workflow.name}: {name} reads needs.{sorted(read - needs)} without needing it"
+
+
 def test_the_manifest_declares_the_interface_browser_INTERFACE_names():
     interface = release.browser_interface()
     assert release.manifest("v1", "d", "0" * 40)["interface"] == interface
