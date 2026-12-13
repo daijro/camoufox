@@ -340,12 +340,12 @@ jobs:
         # python/, typescript/, pythonlib/ or launcher modules back.
         run: python3 -m ci.check_no_driver
       - name: The release wrapper pins one exact driver
-        # pyproject.toml and npm/package.json must name the same camoucore.
+        # Its PyPI and npm packages must name the same camoucore.
         run: python3 -m ci.release driver
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: "24"
-      # camoufox/ is the package under Camoucat's old name, published by hand
+      # packages/camoufox is the package under Camoucat's old name, published by hand
       # and then left: install it on this checkout's camoucat, in a
       # virtualenv of its own, and check it against camoucore's contract.
       # Before the camoucat install, so `python3` in the steps below is

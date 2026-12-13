@@ -330,7 +330,7 @@ def test_build_tester_gets_an_absolute_binary_path(tmp_path, monkeypatch):
 def test_the_wrapper_still_pins_a_playwright_ceiling():
     """ci.versions clamps the suite to the Playwright ceiling the launcher pins.
 
-    It reads that ceiling from npm/package.json's playwright-core peer range,
+    It reads that ceiling from the npm wrapper's playwright-core peer range,
     which ci/check_wrapper.py holds equal to camoucore's (and camoucore holds
     equal to its Python `playwright` cap). If the range loses its ceiling,
     `client_ceiling()` returns None and the clamp quietly stops applying -- so
@@ -339,7 +339,7 @@ def test_the_wrapper_still_pins_a_playwright_ceiling():
     from ci.versions import client_ceiling
 
     assert client_ceiling() is not None, (
-        "npm/package.json's playwright-core peer range no longer has a `<X.Y` "
+        "the npm wrapper's playwright-core peer range no longer has a `<X.Y` "
         "ceiling, so ci.versions has nothing to clamp the suite to"
     )
 

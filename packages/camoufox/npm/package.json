@@ -29,7 +29,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/daijro/camoucat.git",
-    "directory": "camoufox/npm"
+    "directory": "packages/camoufox/npm"
   },
   "bugs": {
     "url": "https://github.com/daijro/camoucat/issues"

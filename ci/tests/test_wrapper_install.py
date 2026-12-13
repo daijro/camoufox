@@ -28,7 +28,7 @@ CAMOUCORE = os.environ.get("CAMOUCORE_DIR")
 pytestmark = pytest.mark.skipif(not CAMOUCORE, reason="set CAMOUCORE_DIR to a camoucore checkout")
 
 TAG = "v999.0.0-beta.1"
-WRAPPER_PATHS = ("pyproject.toml", "README.md", "camoufox", release.PIN_PACKAGE, release.NPM_DIR)
+WRAPPER_PATHS = ("README.md", "packages/camoucat")
 
 
 def _run(cmd, **kw):

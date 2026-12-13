@@ -859,7 +859,7 @@ flowchart TD
 | Part | Licence |
 |---|---|
 | The browser (`browser/`: patches, additions, settings, build system) | [MPL-2.0](LICENSE), the licence of the Firefox source it modifies |
-| The `camoucat` release wrapper (`pyproject.toml`, `camoucat/`, `camoucat_pin/`, `npm/`) | MIT, like the driver it installs ([`camoucat/LICENSE`](camoucat/LICENSE), shipped in both packages); it adds no code to that driver |
+| The `camoucat` release wrapper (`packages/camoucat/`) | MIT, like the driver it installs ([`LICENSE`](packages/camoucat/pypi/camoucat/LICENSE), shipped in both packages); it adds no code to that driver |
 | Python driver | MIT ([camoucore](https://github.com/CamouBrowser/camoucore/blob/main/python/LICENSE)) |
 | TypeScript driver | MIT ([camoucore](https://github.com/CamouBrowser/camoucore/blob/main/typescript/LICENSE)); depends on [`camoucore`](https://github.com/CamouBrowser/camoucore) (MIT; carries a port of NumPy's pairwise summation, with its notice), [`fpgen-js`](https://www.npmjs.com/package/fpgen-js) (Apache-2.0) and [`python-random`](https://www.npmjs.com/package/python-random) |
 
