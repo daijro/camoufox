@@ -58,7 +58,7 @@ setTimeout(() => {
 
 
 def main() -> int:
-    from camoucore.camoufox.product import PRODUCT
+    from camoucore.camoucat.product import PRODUCT
     from camoucore.virtdisplay import VirtualDisplay
 
     got, done = {}, threading.Event()

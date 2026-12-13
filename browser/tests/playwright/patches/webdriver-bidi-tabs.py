@@ -27,7 +27,7 @@ same wait.
 A hung sync call cannot be timed out in-process, so the work runs in a child
 the parent kills on a hang.
 
-    python browser/tests/playwright/patches/webdriver-bidi-tabs.py --binary /path/to/camoufox-bin
+    python browser/tests/playwright/patches/webdriver-bidi-tabs.py --binary /path/to/camoucat-bin
 """
 
 import os
