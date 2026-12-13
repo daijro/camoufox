@@ -4,7 +4,8 @@ A launch without the launcher's config renders the host's fonts, as stock Firefo
 Every package ships the font sets of all three OSes under fonts/, for identities
 the launcher draws. A launch with no CAMOU_CONFIG claims no OS, so it is the
 host's (plain Playwright on camoucat-bin, for example): its fonts must be the
-host's own plus what stock Firefox bundles (Twemoji Mozilla), never the OS sets.
+host's own plus what stock Firefox bundles, never the OS sets: Twemoji Mozilla
+on Windows and Linux, nothing on macOS (#1160).
 Before #997, Linux added fonts/ recursively (FcConfigAppFontAddDir), so a bare
 launch on Linux rendered every set: Segoe UI, Lucida Console and Cambria Math
 resolved beside a Linux User-Agent, which Akamai's detectOSFontsSignal reads as
@@ -14,7 +15,7 @@ The reference is the same binary on a profile with gfx.bundled-fonts.activate=0,
 which registers nothing from fonts/. Each family the bundle can render
 (the camoufox package's fonts.json, every OS) is measured against the generic
 fallbacks, and the generics are measured as a 72 px span. Both launches must
-agree, except for Twemoji Mozilla, which only the default launch has.
+agree, except for what stock bundles, which only the default launch has.
 
     python browser/tests/playwright/patches/bare-launch-host-fonts.py
 """
@@ -31,7 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import resolve_binary  # noqa: E402
 
 
-STOCK_BUNDLED = "Twemoji Mozilla"
+STOCK_BUNDLED = set() if sys.platform == "darwin" else {"Twemoji Mozilla"}
 ORIGIN = "https://camoufox.test/"
 PAGE = r"""<!doctype html><meta charset=utf-8><body><script>
 const families = %FAMILIES%;
@@ -96,11 +97,11 @@ async def main() -> int:
     host = await probe(binary, bundled_fonts=False)
     failures: List[str] = []
 
-    if STOCK_BUNDLED not in bare["rendered"]:
-        failures.append(f"{STOCK_BUNDLED}, which stock Firefox bundles, does not render")
-    if STOCK_BUNDLED in host["rendered"]:
-        failures.append(f"{STOCK_BUNDLED} renders with gfx.bundled-fonts.activate=0: the reference is not the host's fonts")
-    extra = sorted(set(bare["rendered"]) - set(host["rendered"]) - {STOCK_BUNDLED})
+    for family in STOCK_BUNDLED - set(bare["rendered"]):
+        failures.append(f"{family}, which stock Firefox bundles, does not render")
+    for family in STOCK_BUNDLED & set(host["rendered"]):
+        failures.append(f"{family} renders with gfx.bundled-fonts.activate=0: the reference is not the host's fonts")
+    extra = sorted(set(bare["rendered"]) - set(host["rendered"]) - STOCK_BUNDLED)
     missing = sorted(set(host["rendered"]) - set(bare["rendered"]))
     print(f"  families rendered: {len(bare['rendered'])} bare, {len(host['rendered'])} with the host's fonts only")
     if extra:

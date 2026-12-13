@@ -86,9 +86,12 @@ fonts actually available. What differs is how they are gated:
 - **On Windows, a launch without the launcher's config gets the host's fonts
   too.** It claims no OS, so it is treated as a native Windows identity: of
   `fonts/`, DirectWrite registers `TwemojiMozilla.ttf` alone (#1045).
-- **On a macOS host, a file holding a hidden system face (a PostScript name
-  starting with `.`) is never activated.** WebRender loads those by name and gets
-  the host's copy, so the UI drew wrong glyphs (#918). Check it on a Mac with
+- **On macOS, a launch without the launcher's config and a macOS identity get
+  the host's fonts alone.** Stock macOS Firefox bundles none, and WebRender,
+  which loads a font by its name, draws the glyphs of the host's font of that
+  name (#1160). For an identity of another OS, a file holding a hidden system
+  face (a PostScript name starting with `.`) is never activated, because the
+  host's copy wins there too (#918). Check both on a Mac with
   `browser/scripts/check-macos-hidden-fonts.py`.
 
 This replaced the 455 `<glob>` duplicate-face rejects the Windows fontconfig used
