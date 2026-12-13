@@ -13,8 +13,11 @@ and the waits for the window, the target and the timezone check never end
 call, because upstream chains only until the first page, #34586).
 
 `newPage` now chains only until the first page exists, as upstream does, and
-`_newPageInternal` races each wait against the context's destruction: the
-half-opened window is closed and that one page fails.
+`_newPageInternal` stops waiting when the context is destroyed: the half-opened
+window is closed and that one page fails.
+
+A context that already has a page waits, as it closes, for its pages to close.
+One that opened just then was in nobody's list, and the close never answered.
 
 The guard opens one page first, so the browser's first page exists, then on a
 second context starts `new_page()` -- `Browser.newPage` -- and straight after
@@ -42,10 +45,10 @@ BOUNDED_S = 30
 
 
 async def main() -> int:
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
     failures = []
-    async with AsyncCamoufox(**launch_kwargs(humanize=False)) as browser:
+    async with AsyncCamoucat(**launch_kwargs(humanize=False)) as browser:
         first = await browser.new_context()
         await asyncio.wait_for(first.new_page(), BOUNDED_S)
 
@@ -58,6 +61,23 @@ async def main() -> int:
         except asyncio.TimeoutError:
             failures.append(
                 f"closing the racing context did not answer within {BOUNDED_S}s")
+
+        # Only the close is checked: Playwright never settles a page that closed
+        # between Browser.newPage's answer and Page.ready.
+        for delay in (0, 0.005, 0.01, 0.015, 0.02, 0.03):
+            populated = await browser.new_context()
+            await populated.new_page()
+            late = asyncio.ensure_future(populated.new_page())
+            await asyncio.sleep(delay)
+            try:
+                await asyncio.wait_for(populated.close(), BOUNDED_S)
+            except asyncio.TimeoutError:
+                failures.append(f"closing a context with a page did not answer within {BOUNDED_S}s "
+                                f"when another page opened {delay * 1000:.0f} ms before")
+                break
+            finally:
+                late.cancel()
+                await asyncio.gather(late, return_exceptions=True)
 
         other = await browser.new_context()
         try:
