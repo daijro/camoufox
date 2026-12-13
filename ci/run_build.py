@@ -55,7 +55,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     cmd = [sys.executable, "multibuild.py", "--target", args.target, "--arch", args.arch]
     if args.preflight:
         cmd.append("--preflight")
-    proc = run(cmd, cwd=BROWSER_ROOT, timeout=args.timeout, tee=True, capture=False)
+    proc = run(cmd, cwd=BROWSER_ROOT, timeout=args.timeout, tee=True)
     result.metrics["exit_code"] = proc.code
 
     if proc.code != 0:
@@ -68,7 +68,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 1
 
     if not args.preflight:
-        packages = sorted((BROWSER_ROOT / "dist").glob(f"camoufox-*-{args.target[:3]}.{args.arch}.zip"))
+        packages = sorted((BROWSER_ROOT / "dist").glob(f"camoucat-*-{args.target[:3]}.{args.arch}.zip"))
         if not packages:
             result.note(
                 "multibuild.py reported success but browser/dist holds no package. Treating as "

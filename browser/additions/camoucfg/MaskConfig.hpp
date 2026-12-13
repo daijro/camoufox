@@ -469,6 +469,28 @@ inline std::optional<std::pair<uint16_t, uint16_t>> SpoofedEphemeralPorts(
   }
 }
 
+// The native line break of the OS an identity presents: "\r\n" on Windows,
+// "\n" on macOS and Linux, and, without an identity, the build's own. A page
+// observes it in a Blob's {endings: "native"} size and in the plain-text
+// serializer's line separators, so it is answered from the presented OS, never
+// the build's -- a Windows identity on a Linux host must report CRLF, as a real
+// Windows Firefox would.
+inline bool NativeLineBreakIsCRLF(SpoofedOS aOS = GetSpoofedOS()) {
+  switch (aOS) {
+    case SpoofedOS::Windows:
+      return true;
+    case SpoofedOS::MacOS:
+    case SpoofedOS::Linux:
+      return false;
+    default:
+#ifdef XP_WIN
+      return true;
+#else
+      return false;
+#endif
+  }
+}
+
 inline std::optional<std::array<uint32_t, 4>> GetRect(std::string_view left,
                                                      std::string_view top,
                                                      std::string_view width,
@@ -491,6 +513,38 @@ inline std::optional<std::array<uint32_t, 4>> GetRect(std::string_view left,
                  [](const auto& value) { return value.value(); });
 
   return result;
+}
+
+// The screen the identity claims, for a widget layer that has only that one
+// screen (headless, the launcher's virtual display): its rect at the origin
+// and its available rect inside it, in device pixels at aScale.
+// screen.availLeft/availTop are desktop coordinates, so on a second monitor
+// the available rect starts at x 1920. Moving it by the screen's own offset
+// (whatever of it runs past the screen) keeps it inside the screen: otherwise
+// Firefox keeps popups in the 640 px left of a 2560 px screen at x 1920, and
+// a date picker opens far from its input.
+struct ClaimedScreen {
+  std::array<int32_t, 4> rect;
+  std::array<int32_t, 4> avail;
+};
+
+inline std::optional<ClaimedScreen> GetClaimedScreen(double aScale) {
+  auto width = GetUint32("screen.width");
+  auto height = GetUint32("screen.height");
+  if (!width || !*width || !height || !*height) return std::nullopt;
+  std::array<int64_t, 4> avail = {0, 0, *width, *height};
+  if (auto rect = GetRect("screen.availLeft", "screen.availTop",
+                          "screen.availWidth", "screen.availHeight")) {
+    avail = {(*rect)[0], (*rect)[1], (*rect)[2], (*rect)[3]};
+    avail[0] -= std::max<int64_t>(0, avail[0] + avail[2] - *width);
+    avail[1] -= std::max<int64_t>(0, avail[1] + avail[3] - *height);
+  }
+  auto px = [aScale](int64_t v) {
+    return static_cast<int32_t>(std::lround(v * aScale));
+  };
+  return ClaimedScreen{{0, 0, px(*width), px(*height)},
+                       {px(avail[0]), px(avail[1]), px(avail[2]),
+                        px(avail[3])}};
 }
 
 // Helpers for WebGL

@@ -8,7 +8,7 @@ that a context and a browser mean what we say they mean, and that decisions the
 project has already made are still in force.
 
 Run:
-    python3 -m ci.run_native --binary path/to/camoufox-bin
+    python3 -m ci.run_native --binary path/to/camoucat-bin
     CAMOUFOX_EXECUTABLE_PATH=... python3 -m pytest browser/tests/native -q
 """
 
@@ -17,7 +17,6 @@ from __future__ import annotations
 import gc
 import os
 import resource
-import sys
 import threading
 import time
 from dataclasses import dataclass, field
@@ -27,7 +26,6 @@ from typing import Dict, Iterable, List, Optional, Set
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(REPO_ROOT / "python" / "src"))
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption("--browsers", type=int, default=3,

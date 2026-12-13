@@ -31,7 +31,7 @@ test therefore asserts recovery, not delivery -- the move may legitimately be
 lost, but the browser must still be usable afterwards.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoufox-bin python3 browser/tests/playwright/patches/input-ack-backstop.py
+    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python3 browser/tests/playwright/patches/input-ack-backstop.py
 
 What PASS means:
     * a dispatch whose ack is late by far more than the deadline returns in
@@ -63,7 +63,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from camoufox.async_api import AsyncCamoufox
+from camoucat.async_api import AsyncCamoucat
 from helpers import hidden_display, launch_kwargs
 
 # Far longer than kAckDeadlineMs (5s), so the two outcomes cannot be confused.
@@ -76,7 +76,7 @@ GPU_KILLS = 2
 
 async def main() -> int:
     print("\n=== bounded renderer-ack wait ===")
-    async with AsyncCamoufox(**launch_kwargs(os="windows", humanize=False)) as browser:
+    async with AsyncCamoucat(**launch_kwargs(os="windows", humanize=False)) as browser:
         page = await browser.new_page()
         await page.set_content('<body style="margin:0;height:1200px"></body>')
         await page.evaluate(
@@ -207,7 +207,7 @@ async def gpu_process_killed() -> int:
         kwargs = launch_kwargs(headless=False, os="linux", humanize=False,
                                persistent_context=True, user_data_dir=profile)
         binary = kwargs["executable_path"]
-        async with AsyncCamoufox(**kwargs) as context:
+        async with AsyncCamoucat(**kwargs) as context:
             page = await context.new_page()
             await page.set_content('<body style="margin:0;height:200000px"></body>')
             await page.evaluate(

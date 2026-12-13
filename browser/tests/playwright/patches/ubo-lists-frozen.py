@@ -93,8 +93,8 @@ def recording_proxy(hosts: list) -> socket.socket:
 
 
 def main() -> int:
-    from camoufox.addons import DefaultAddons, get_addon_path
-    from camoufox.sync_api import Camoufox
+    from camoucat.addons import DefaultAddons, get_addon_path
+    from camoucat.sync_api import Camoucat
 
     binary = resolve_binary()
     ubo = get_addon_path(DefaultAddons.UBO.name, binary)
@@ -114,7 +114,7 @@ def main() -> int:
     try:
         # geoip=False: the recording proxy refuses every CONNECT, so the exit
         # lookup a proxied launch makes would fail, and location is not tested here.
-        with Camoufox(headless=True, executable_path=str(binary), i_know_what_im_doing=True, geoip=False,
+        with Camoucat(headless=True, executable_path=str(binary), i_know_what_im_doing=True, geoip=False,
                       proxy={"server": f"http://127.0.0.1:{proxy.getsockname()[1]}"}) as browser:
             page = browser.new_page()
             deadline = time.monotonic() + READY_S

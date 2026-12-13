@@ -16,7 +16,9 @@ build.
 
 from __future__ import annotations
 
+import contextlib
 import importlib
+import importlib.util
 import inspect
 import json
 import re
@@ -29,7 +31,15 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BROWSER = REPO_ROOT / "browser"
-sys.path.insert(0, str(REPO_ROOT / "python" / "src"))
+# The launcher half of a rule is checked against the installed launcher,
+# camoucore.camoucat (the release camoucore, or the camoucore source
+# ci/driver-ref selects); the `camoufox` package is only the wrapper's stubs.
+# Its TypeScript twin is held to the same rules by camoucore's own tests.
+# camoucore.camoucat is found as itself, not as camoucore's folder plus
+# camoufox/: an editable install of a camoucore checkout maps it from
+# python/camoucat/src.
+_SPEC = importlib.util.find_spec("camoucore.camoucat") if importlib.util.find_spec("camoucore") else None
+PACKAGE = Path(next(iter(_SPEC.submodule_search_locations))) if _SPEC else None
 
 RULES_PATH = REPO_ROOT / "ci" / "tribal-rules.yml"
 
@@ -87,46 +97,56 @@ def test_every_automated_rule_is_actually_asserted():
 # ---------------------------------------------------------------------------
 
 
-def test_virtual_display_default_is_1x1x24():
-    from camoufox import virtdisplay
 
-    assert virtdisplay.DEFAULT_SCREEN == "1x1x24", (
+
+def test_virtual_display_default_is_1x1x24():
+    from camoucat.product import PRODUCT
+
+    assert PRODUCT.engine.virtual_screen == "1x1x24", (
         "The Xvfb default screen size changed." + explain("virtual-display-default-1x1x24")
     )
 
 
 def test_the_screen_size_override_still_exists():
-    from camoufox import virtdisplay
+    from camoucore import virtdisplay
 
-    assert virtdisplay.SCREEN_ENV_VAR == "CAMOUFOX_VIRTUAL_DISPLAY_SIZE", explain(
+    from camoucat.product import PRODUCT
+
+    assert PRODUCT.env_var(virtdisplay.SCREEN_KEY) == "CAMOUCAT_VIRTUAL_DISPLAY_SIZE", explain(
         "virtual-display-size-override-exists"
     )
 
 
 def test_a_valid_override_is_honoured(monkeypatch):
-    from camoufox import virtdisplay
+    from camoucore import virtdisplay
 
-    monkeypatch.setenv(virtdisplay.SCREEN_ENV_VAR, "1920x1080x24")
-    assert virtdisplay._resolve_screen() == "1920x1080x24", explain(
+    from camoucat.product import PRODUCT
+
+    monkeypatch.setenv("CAMOUCAT_VIRTUAL_DISPLAY_SIZE", "1920x1080x24")
+    assert virtdisplay._resolve_screen(PRODUCT) == "1920x1080x24", explain(
         "virtual-display-size-override-exists"
     )
 
 
 def test_a_nonsense_override_is_rejected_rather_than_silently_ignored(monkeypatch):
-    from camoufox import virtdisplay
+    from camoucore import virtdisplay
 
-    monkeypatch.setenv(virtdisplay.SCREEN_ENV_VAR, "enormous")
+    from camoucat.product import PRODUCT
+
+    monkeypatch.setenv("CAMOUCAT_VIRTUAL_DISPLAY_SIZE", "enormous")
     with pytest.raises(Exception):
-        virtdisplay._resolve_screen()
+        virtdisplay._resolve_screen(PRODUCT)
 
 
 def test_composite_extension_is_off_by_default():
-    from camoufox import virtdisplay
+    from camoucore import virtdisplay
 
-    assert virtdisplay.COMPOSITE_ENV_VAR == "CAMOUFOX_VIRTUAL_DISPLAY_COMPOSITE", explain(
+    from camoucat.product import PRODUCT
+
+    assert PRODUCT.env_var(virtdisplay.COMPOSITE_KEY) == "CAMOUCAT_VIRTUAL_DISPLAY_COMPOSITE", explain(
         "composite-extension-off"
     )
-    args = [str(a) for a in virtdisplay.VirtualDisplay().xvfb_args]
+    args = [str(a) for a in virtdisplay.VirtualDisplay(PRODUCT).xvfb_args]
     # The flag is a pair: "-extension COMPOSITE" disables, "+extension" enables.
     # Asserting on the pair, not on the word, is the difference between checking
     # the setting and checking that the word is still spelled the same.
@@ -137,10 +157,12 @@ def test_composite_extension_is_off_by_default():
 
 
 def test_composite_can_still_be_turned_on(monkeypatch):
-    from camoufox import virtdisplay
+    from camoucore import virtdisplay
 
-    monkeypatch.setenv(virtdisplay.COMPOSITE_ENV_VAR, "1")
-    args = [str(a) for a in virtdisplay.VirtualDisplay().xvfb_args]
+    from camoucat.product import PRODUCT
+
+    monkeypatch.setenv("CAMOUCAT_VIRTUAL_DISPLAY_COMPOSITE", "1")
+    args = [str(a) for a in virtdisplay.VirtualDisplay(PRODUCT).xvfb_args]
     assert args[args.index("COMPOSITE") - 1] == "+extension", (
         "the Composite escape hatch no longer works." + explain("composite-extension-off")
     )
@@ -154,7 +176,9 @@ def _xvfb_launch() -> Dict[str, Any]:
     which is exactly the kind of vacuous assertion that makes a rule file worse
     than nothing.
     """
-    from camoufox import virtdisplay
+    from camoucore import virtdisplay
+
+    from camoucat.product import PRODUCT
 
     captured: Dict[str, Any] = {}
 
@@ -167,7 +191,7 @@ def _xvfb_launch() -> Dict[str, Any]:
         def poll(self):
             return None
 
-    display = virtdisplay.VirtualDisplay()
+    display = virtdisplay.VirtualDisplay(PRODUCT)
     monkey = pytest.MonkeyPatch()
     try:
         monkey.setattr(type(display), "xvfb_path", property(lambda self: "/usr/bin/Xvfb"))
@@ -208,7 +232,7 @@ def test_xvfb_carries_a_parent_death_signal():
 
 
 def test_the_displayfd_read_is_bounded():
-    from camoufox import virtdisplay
+    from camoucore import virtdisplay
 
     timeout = virtdisplay.DISPLAYFD_READ_TIMEOUT_S
     assert isinstance(timeout, (int, float)) and timeout > 0, explain("displayfd-read-timeout")
@@ -222,7 +246,7 @@ def test_cleanup_is_not_gated_on_the_process_still_running():
     """
     import ast as _ast
 
-    from camoufox import virtdisplay
+    from camoucore import virtdisplay
 
     tree = _ast.parse(inspect.getsource(virtdisplay.VirtualDisplay.kill).lstrip())
     parents = {}
@@ -256,7 +280,7 @@ def test_kill_sigkills_reaps_and_unlinks():
     Asserted structurally rather than behaviourally so it runs without Xvfb
     installed; the behavioural half lives in test_no_leaks.py.
     """
-    from camoufox import virtdisplay
+    from camoucore import virtdisplay
 
     source = inspect.getsource(virtdisplay.VirtualDisplay.kill)
     assert "SIGKILL" in source, (
@@ -275,19 +299,23 @@ def test_kill_sigkills_reaps_and_unlinks():
 
 def _gpu_display(monkeypatch, tmp_path):
     """A GPU display whose config is installed, run as an unprivileged user."""
-    from camoufox import gpudisplay
+    from camoucore.launcher import gpudisplay as shared
 
+    from camoucat import gpudisplay
+
+    # The display's code is camoucore's (camoucore.launcher.gpudisplay), so the
+    # host is patched there; camoufox binds its config and messages to it.
     gpu = gpudisplay.GpuDevice("0000:01:00.0", "/dev/dri/renderD129", None, "0x10de", "0x2c02", "nvidia")
-    monkeypatch.setattr(gpudisplay, "which", lambda name: f"/usr/bin/{name}")
-    monkeypatch.setattr(gpudisplay, "SYSTEM_CONFIG_DIR", tmp_path)
-    monkeypatch.setattr(gpudisplay.os, "geteuid", lambda: 1000)
-    monkeypatch.setattr(gpudisplay, "ACTIVE_VT", tmp_path / "no-vt")
+    monkeypatch.setattr(shared, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(shared, "SYSTEM_CONFIG_DIR", tmp_path)
+    monkeypatch.setattr(shared.os, "geteuid", lambda: 1000)
+    monkeypatch.setattr(shared, "ACTIVE_VT", tmp_path / "no-vt")
     (tmp_path / gpudisplay.config_name(gpu)).write_text(gpudisplay.xorg_config(gpu))
     return gpudisplay.GpuDisplay(gpu)
 
 
 def test_the_gpu_display_claims_its_display_with_displayfd(monkeypatch, tmp_path):
-    from camoufox import virtdisplay
+    from camoucore import virtdisplay
 
     captured = {}
 
@@ -322,7 +350,7 @@ def test_the_gpu_display_shares_the_vt(monkeypatch, tmp_path):
 
 
 def test_the_gpu_display_terminates_with_its_last_client(monkeypatch, tmp_path):
-    from camoufox import gpudisplay
+    from camoucore.launcher import gpudisplay
 
     argv = _gpu_display(monkeypatch, tmp_path)._command()
     assert "-terminate" in argv and "-noreset" not in argv, (
@@ -336,7 +364,7 @@ def test_the_gpu_display_terminates_with_its_last_client(monkeypatch, tmp_path):
 
 
 def test_the_gpu_is_bound_by_pci_address():
-    from camoufox import gpudisplay
+    from camoucat import gpudisplay
 
     gpu = gpudisplay.GpuDevice("0000:6f:00.0", "/dev/dri/renderD128", None, "0x1002", "0x744c", "amdgpu")
     config = gpudisplay.xorg_config(gpu)
@@ -348,7 +376,7 @@ def test_the_gpu_is_bound_by_pci_address():
 
 
 def test_an_open_render_node_is_not_gpu_use():
-    from camoufox import gpudisplay
+    from camoucat import gpudisplay
 
     assert not gpudisplay.drew_on_gpu("drm-driver:\tamdgpu\ndrm-engine-gfx:\t0 ns\ndrm-engine-capacity-gfx:\t1\n"), (
         "an idle render node now counts as rendering, and Firefox holds one in software too."
@@ -367,38 +395,50 @@ def _dependency_files():
     out = []
     for pattern in ("**/requirements*.txt", "**/pyproject.toml", "**/setup.cfg"):
         for path in REPO_ROOT.glob(pattern):
-            parts = set(path.parts)
-            if "node_modules" in parts or ".venv" in parts or "venv" in parts or ".claude" in parts:
+            parts = set(path.relative_to(REPO_ROOT).parts)
+            # .ci-work holds CI's own checkouts, such as the camoucore that
+            # ci/driver-ref names, whose metadata is camoucore's, not ours.
+            if parts & {"node_modules", ".venv", "venv", ".claude", ".ci-work"}:
                 continue
             # Skip the generated Firefox tree and any fetched upstream checkout.
             if any(p.startswith("camoufox-1") or p.startswith("playwright-python-") for p in path.parts):
-                continue
-            if path.relative_to(REPO_ROOT).as_posix() == "python/pyproject.toml":
                 continue
             out.append(path)
     return out
 
 
 def test_no_third_party_camoufox_distribution_is_installed():
-    """The only `camoufox` this repository installs is its own, from python/.
+    """The only `camoufox` this repository installs is the official one.
+
+    That is `camoufox` from PyPI (this repository's release wrapper) or the
+    package it pins, `camoucore` (whose camoucore.camoucat is the launcher),
+    optionally with extras and a version, or camoucore's source (an editable
+    install of a camoucore checkout's python/ folder). The root pyproject.toml's dependency lines are checked
+    like any requirement, quotes and trailing commas aside.
 
     build-tester generates the fingerprints it grades with, so whichever
     distribution provides `camoufox` *is* the thing under test. This caught a
     real one: build-tester/requirements.txt pinned `cloverlabs-camoufox` from
-    #521 until it was replaced with a local editable install of this package.
+    #521 until it was replaced with the official package.
     """
-    allowed = {"-e ../../../python", "-e ./python", "-e python", "-e .", "camoufox"}
+    official = re.compile(r"(camoufox|camoucore)(\[[a-z0-9_,\s-]+\])?\s*([<>=!~]=?\s*[0-9][0-9a-z.*]*\s*,?\s*)*")
     offenders = []
     for path in _dependency_files():
         for lineno, raw in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
             line = raw.split("#", 1)[0].strip()
             if not line or "camoufox" not in line.lower():
                 continue
-            if line in allowed:
+            # A PEP 621 dependency array entry: "camoucore==0.6.0",
+            entry = line.rstrip(",").strip()
+            if len(entry) > 1 and entry[0] == entry[-1] and entry[0] in "\"'":
+                line = entry[1:-1].strip()
+            if official.fullmatch(line):
                 continue
-            # A requirement line naming camoufox that is not a local path is a
-            # redistribution by definition.
+            # camoucore's source of the same package.
             if line.startswith("-e ") and Path(line[3:].strip()).name == "python":
+                continue
+            # A console script into camoucore's launcher is not a dependency.
+            if re.fullmatch(r'[\w-]+\s*=\s*"camoucore\.camoufox[.:][\w.:]*"', line):
                 continue
             # pyproject metadata (name/urls) is not a dependency.
             if any(line.startswith(k) for k in ("name", "repository", "homepage", "documentation", "#")):
@@ -419,10 +459,19 @@ def test_no_third_party_camoufox_distribution_is_installed():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("module_name", ["camoufox.async_api", "camoufox.sync_api"])
+def _launcher_source(module_name):
+    """The launcher module's source and that of camoucore's shared base it
+    builds on (camoucore.launcher.<module>), where the session's teardown is."""
+    sources = [inspect.getsource(importlib.import_module(module_name))]
+    shared = f"camoucore.launcher.{module_name.rsplit('.', 1)[1]}"
+    with contextlib.suppress(ModuleNotFoundError):
+        sources.append(inspect.getsource(importlib.import_module(shared)))
+    return "\n".join(sources)
+
+
+@pytest.mark.parametrize("module_name", ["camoucat.async_api", "camoucat.sync_api"])
 def test_launch_failure_tears_down_the_playwright_session(module_name):
-    module = importlib.import_module(module_name)
-    source = inspect.getsource(module)
+    source = _launcher_source(module_name)
     assert "__aexit__" in source or "__exit__" in source, module_name
     assert "except BaseException" in source, (
         f"{module_name} no longer catches a failing launch to tear the session down."
@@ -430,10 +479,9 @@ def test_launch_failure_tears_down_the_playwright_session(module_name):
     )
 
 
-@pytest.mark.parametrize("module_name", ["camoufox.async_api", "camoufox.sync_api"])
+@pytest.mark.parametrize("module_name", ["camoucat.async_api", "camoucat.sync_api"])
 def test_close_failure_still_tears_down(module_name):
-    module = importlib.import_module(module_name)
-    source = inspect.getsource(module)
+    source = _launcher_source(module_name)
     assert "finally:" in source, (
         f"{module_name} no longer guarantees teardown when close() raises -- which is "
         "precisely the path a crashed browser takes." + explain("close-failure-still-tears-down")
@@ -446,11 +494,11 @@ def test_close_failure_still_tears_down(module_name):
 
 
 def test_no_viewport_when_window_is_spoofed():
-    from camoufox import utils
+    from camoucat import utils
 
     for name in ("spoofs_window_dimensions", "attach_no_viewport_default"):
         assert callable(getattr(utils, name, None)), (
-            f"camoufox.utils.{name} is gone; Playwright's default viewport deadlocks "
+            f"camoucat.utils.{name} is gone; Playwright's default viewport deadlocks "
             "Juggler under a spoofed window." + explain("no-viewport-when-window-is-spoofed")
         )
 
@@ -464,7 +512,7 @@ def test_a_virtual_display_never_clamps_the_generated_screen():
     """
     import ast as _ast
 
-    from camoufox import utils
+    from camoucat import utils
 
     # Structural, via the syntax tree: find every `if` whose body calls
     # clamp_screen_to_display, and require virtual_display in its condition.
@@ -494,7 +542,7 @@ def test_a_virtual_display_never_clamps_the_generated_screen():
         and n.func.id == "clamp_screen_to_display"
     ]
     assert call_sites, (
-        "clamp_screen_to_display is not called anywhere in camoufox.utils."
+        "clamp_screen_to_display is not called anywhere in camoucat.utils."
         + explain("virtual-display-skips-screen-clamp")
     )
     unguarded = [n.lineno for n in call_sites if not guarded_by_virtual_display(n)]
@@ -509,7 +557,7 @@ def test_virtual_display_teardown_is_attached_in_a_finally():
     """The virtual display must be killed even when browser.close() raises."""
     import ast as _ast
 
-    from camoufox import utils
+    from camoucat import utils
 
     for name in ("async_attach_vd", "sync_attach_vd"):
         source = inspect.getsource(getattr(utils, name))
@@ -696,10 +744,9 @@ def test_no_glyph_spacing_seed_anywhere():
     """No config key, no setter, no shaper hook."""
     declared = _live_properties()
     assert "fonts:spacing_seed" not in declared, explain("no-glyph-spacing-noise")
-    for source in [*sorted((BROWSER / "patches").rglob("*.patch")),
-                   REPO_ROOT / "python" / "src" / "camoufox" / "fingerprints.py"]:
+    for source in [*sorted((BROWSER / "patches").rglob("*.patch")), PACKAGE / "fingerprints.py"]:
         assert "FontSpacingSeed" not in source.read_text(encoding="utf-8", errors="ignore"), (
-            f"{source.relative_to(REPO_ROOT)} still carries the spacing seed"
+            f"{source} still carries the spacing seed"
             + explain("no-glyph-spacing-noise")
         )
 
@@ -717,9 +764,8 @@ def test_no_audio_noise_anywhere():
             assert marker not in text, (
                 f"{source.relative_to(REPO_ROOT)} still carries {marker}" + explain(rule_id)
             )
-    for launcher in ("python/src/camoufox/fingerprints.py", "typescript/src/fingerprints.ts",
-                     "python/src/camoufox/utils.py", "typescript/src/utils.ts"):
-        text = (REPO_ROOT / launcher).read_text(encoding="utf-8")
+    for launcher in ("fingerprints.py", "utils.py"):
+        text = (PACKAGE / launcher).read_text(encoding="utf-8")
         assert "setAudioFingerprintSeed" not in text, (
             f"{launcher} still calls setAudioFingerprintSeed" + explain(rule_id)
         )
@@ -737,8 +783,8 @@ def test_no_canvas_seed_is_declared_or_sent():
     """Nothing in the browser reads a canvas seed, so neither launcher sends one."""
     declared = _live_properties()
     assert not {k for k in declared if k.startswith("canvas:")}, explain("canvas-is-not-noised")
-    for launcher in ("python/src/camoufox/fingerprints.py", "typescript/src/fingerprints.ts"):
-        assert "setCanvasSeed" not in (REPO_ROOT / launcher).read_text(encoding="utf-8"), (
+    for launcher in ("fingerprints.py",):
+        assert "setCanvasSeed" not in (PACKAGE / launcher).read_text(encoding="utf-8"), (
             f"{launcher} still calls setCanvasSeed" + explain("canvas-is-not-noised")
         )
 
@@ -746,7 +792,7 @@ def test_no_canvas_seed_is_declared_or_sent():
 def test_cross_os_canvas_is_rfps_placeholder_and_spoofs_feed_baseline_protection():
     """The canvas cover is Firefox's RFP targets, identical in both launchers,
     and spoofed values go through baseline protection with the claimed OS."""
-    from camoufox.host_rendering import BASELINE_OVERRIDES_PREF, CANVAS_PLACEHOLDER_TARGETS
+    from camoucat.host_rendering import BASELINE_OVERRIDES_PREF, CANVAS_PLACEHOLDER_TARGETS
 
     why = explain("cross-os-canvas-is-the-rfp-placeholder")
     assert BASELINE_OVERRIDES_PREF == "privacy.baselineFingerprintingProtection.overrides", why
@@ -755,10 +801,6 @@ def test_cross_os_canvas_is_rfps_placeholder_and_spoofs_feed_baseline_protection
         "+CanvasExtractionBeforeUserInputIsBlocked",
         "+CanvasExtractionFromThirdPartiesIsBlocked",
     ), why
-    ts = (REPO_ROOT / "typescript" / "src" / "host_rendering.ts").read_text(encoding="utf-8")
-    for target in (BASELINE_OVERRIDES_PREF, *CANVAS_PLACEHOLDER_TARGETS):
-        assert f'"{target}"' in ts, why
-
     patches = BROWSER / "patches"
     screen = (patches / "screen-spoofing.patch").read_text(encoding="utf-8")
     assert "const nsAString& aPlatform" in screen, why
@@ -769,20 +811,16 @@ def test_cross_os_canvas_is_rfps_placeholder_and_spoofs_feed_baseline_protection
     touch = (patches / "touchscreen-fingerprint-spoofing.patch").read_text(encoding="utf-8")
     assert "CollapseMaxTouchPoints(value.value())" in touch, why
     # The launchers claim those values as baseline protection reports them.
-    from camoufox.fingerprints import BASELINE_MULTI_TOUCH_POINTS, BASELINE_TASKBAR_HEIGHT
+    from camoucat.fingerprints import BASELINE_MULTI_TOUCH_POINTS, BASELINE_TASKBAR_HEIGHT
 
     assert BASELINE_TASKBAR_HEIGHT == {"win": 48, "mac": 76, "lin": 0}, why
     assert BASELINE_MULTI_TOUCH_POINTS == 5, why
-    # TypeScript reads the same launcher-constants.json entries.
-    fingerprints_ts = (REPO_ROOT / "typescript" / "src" / "fingerprints.ts").read_text(encoding="utf-8")
-    for key in ("LAUNCHER_CONSTANTS.baselineTaskbarHeight", "LAUNCHER_CONSTANTS.baselineMultiTouchPoints"):
-        assert key in fingerprints_ts, why
 
 
 def test_webgpu_follows_the_claimed_device():
     """navigator.gpu follows Firefox's build rule for the claimed device, and
     the host's adapter is kept only behind the host's own GPU, in both launchers."""
-    from camoufox.host_rendering import (
+    from camoucat.host_rendering import (
         FEATURE_BLOCKED_DEVICE,
         FEATURE_STATUS_OK,
         WEBGPU_BLOCKLIST_PREF,
@@ -791,9 +829,6 @@ def test_webgpu_follows_the_claimed_device():
 
     why = explain("webgpu-follows-the-claimed-device")
     assert (WEBGPU_BLOCKLIST_PREF, FEATURE_STATUS_OK, FEATURE_BLOCKED_DEVICE) == ("gfx.blacklist.webgpu", 1, 4), why
-    ts = (REPO_ROOT / "typescript" / "src" / "host_rendering.ts").read_text(encoding="utf-8")
-    for line in (f'WEBGPU_BLOCKLIST_PREF = "{WEBGPU_BLOCKLIST_PREF}"', "FEATURE_STATUS_OK = 1", "FEATURE_BLOCKED_DEVICE = 4"):
-        assert line in ts, why
 
     nvidia = ("Google Inc. (NVIDIA)", "ANGLE (NVIDIA, NVIDIA GeForce GTX 980 Direct3D11 vs_5_0 ps_5_0), or similar")
     for target_os, gpu, host, want in (
@@ -812,7 +847,7 @@ def test_webgl_browser_owned_values_follow_firefox():
     """A recording's browser-owned WebGL values are corrected for the shipped
     Firefox in both launchers, and the stock-parity guard that finds the next
     drift runs in CI."""
-    from camoufox import webgl
+    from camoucat import webgl
 
     why = explain("webgl-browser-owned-values-follow-firefox")
     # Line width (33902) and point size (33901) ranges: WebGL1 takes WebGL2's
@@ -825,10 +860,6 @@ def test_webgl_browser_owned_values_follow_firefox():
         assert config["webGl:parameters"]["33902"] == [1, 1], why
         assert config["webGl:parameters"]["33901"] == [1, 255], why
         assert ("EXT_depth_clamp" in config["webGl:supportedExtensions"]) == (target_os == "win"), why
-    ts = (REPO_ROOT / "typescript" / "src" / "webgl.ts").read_text(encoding="utf-8")
-    for line in ('win: ["EXT_depth_clamp"]',
-                 'for (const [key, value] of Object.entries(config["webGl2:parameters"]))'):
-        assert line in ts, why
 
     assert (BROWSER / "tests" / "playwright" / "patches" / "stock-gpu-parity.py").exists(), why
     assert '"stock-gpu-parity"' in (REPO_ROOT / "ci" / "run_patch_guards.py").read_text(encoding="utf-8"), why
@@ -926,7 +957,7 @@ def test_pages_see_an_official_firefox_build():
     mozconfig = (BROWSER / "assets" / "base.mozconfig").read_text(encoding="utf-8").splitlines()
     assert "export MOZILLA_OFFICIAL=1" in mozconfig, explain("pages-see-firefox-not-camoufox")
     assert "export MOZ_TELEMETRY_REPORTING=" in mozconfig, explain("pages-see-firefox-not-camoufox")
-    jar = (BROWSER / "additions" / "browser" / "branding" / "camoufox" / "content" / "jar.mn").read_text(encoding="utf-8")
+    jar = (BROWSER / "additions" / "browser" / "branding" / "camoucat" / "content" / "jar.mn").read_text(encoding="utf-8")
     entries = [line for line in jar.splitlines() if line.startswith("  content/branding/")]
     assert entries and all("(../../official/" in line for line in entries), explain("pages-see-firefox-not-camoufox")
 
@@ -1014,12 +1045,15 @@ def test_juggler_is_not_a_chrome_package():
 
 def test_the_launchers_take_the_smart_actions_page_reads_from_myuri():
     """Rule: humanize-smart-actions-are-myuris."""
+    # The launcher's package and camoucore's shared launcher code, where the
+    # humanize Playwright layer is (camoucore.launcher._humanize_playwright).
+    shared = importlib.util.find_spec("camoucore.launcher")
+    roots = [PACKAGE] + ([Path(next(iter(shared.submodule_search_locations)))] if shared else [])
     launchers = {
-        "python": (REPO_ROOT / "python" / "src" / "camoufox", "*.py", "from myuri.page_functions import HIT_TEST_JS"),
-        "typescript": (REPO_ROOT / "typescript" / "src", "*.ts", "HIT_TEST_JS"),
+        "python": (roots, "*.py", "from myuri.page_functions import HIT_TEST_JS"),
     }
-    for name, (root, pattern, import_line) in launchers.items():
-        sources = {f.relative_to(REPO_ROOT): f.read_text(encoding="utf-8") for f in root.rglob(pattern)}
+    for name, (dirs, pattern, import_line) in launchers.items():
+        sources = {f: f.read_text(encoding="utf-8") for root in dirs for f in root.rglob(pattern)}
         own = [str(f) for f, text in sources.items() if "elementFromPoint" in text or "elementsFromPoint" in text]
         assert not own, f"{name} hit-tests the page itself in {own}" + explain("humanize-smart-actions-are-myuris")
         assert any(import_line in text and "myuri" in text for text in sources.values()), (

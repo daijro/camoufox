@@ -19,7 +19,7 @@ events it sends, never a second layer of delays on top of its own.
 `keyboard`, `scroll`) runs one engine in the driver process:
 
 ```python
-from camoufox.humanize import myuri, raw
+from camoucat.humanize import myuri, raw
 
 humanize = {"mouse": myuri(), "scroll": raw(), "seed": 1234, "settings": {"typing": {"wpm": 70}}}
 ```
@@ -33,7 +33,7 @@ humanize = {"mouse": myuri(), "scroll": raw(), "seed": 1234, "settings": {"typin
 - `myuri(part=fn)` replaces one of myuri's parts (`move`, `press`, `point`,
   `reaches`, `into_view`, `wheel`, `type`, `key`) with your function and keeps
   the rest; the README's "Replacing a part" has the call signatures. myuri is
-  the one implementation of the smart actions: Camoufox adapts Playwright to
+  the one implementation of the smart actions: Camoucat adapts Playwright to
   it and adds none of its own.
 - `cursory()` is another name for `myuri()`: myuri runs cursory's paths.
 - `raw()` is Playwright as it is.
@@ -42,7 +42,7 @@ humanize = {"mouse": myuri(), "scroll": raw(), "seed": 1234, "settings": {"typin
 - `settings` are [myuri's](https://github.com/JWriter20/Myuri#settings), checked by myuri before launch. The seed
   draws one person around them for the whole browser (myuri's
   `profile_from_seed(seed, settings, os)`), so one seed types, moves and
-  scrolls at one speed. A Camoufox identity points with a mouse unless
+  scrolls at one speed. A Camoucat identity points with a mouse unless
   `settings["scroll"]["device"]` says otherwise.
 - Nothing about humanize reaches the browser's config. The `humanize*` keys are
   marked `removed` in `browser/settings/properties.json`.
@@ -54,7 +54,8 @@ coalescing, fractional coordinates), which a driver cannot set
 ([`humanize-timing-is-the-engine-and-shape-is-the-browser`](../ci/tribal-rules.yml)).
 
 The engines wrap Playwright's input methods on the client
-(`python/src/camoufox/_humanize_playwright.py` and its TypeScript counterpart).
+(`_humanize_playwright.py` in the Python driver and its TypeScript counterpart, in
+[camoucore](https://github.com/CamouBrowser/camoucore)).
 Each page gets one `myuri.Actions`, whose host sends every event through
 Playwright's own input methods. A `raw()` channel's parts are Playwright's: its
 move is one event and its scroll into view is Playwright's. User code never runs
