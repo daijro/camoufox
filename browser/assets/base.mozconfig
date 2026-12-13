@@ -16,8 +16,8 @@ ac_add_options --enable-release
 
 ac_add_options --disable-system-policies
 
-ac_add_options --with-app-name=camoufox
-ac_add_options --with-branding=browser/branding/camoufox
+ac_add_options --with-app-name=camoucat
+ac_add_options --with-branding=browser/branding/camoucat
 
 ac_add_options --with-unsigned-addon-scopes=app,system
 

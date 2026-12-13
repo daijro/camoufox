@@ -41,14 +41,14 @@ def _copy_plugin(checkout: Path) -> None:
 
 @asynccontextmanager
 async def _sundial_session(*, binary: Path, os_name: str, headless: bool, host: str, collect_url: str):
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
     del collect_url
     # The report reaches the collector as a public page POSTing to loopback.
     # From Firefox 156 that request is held for a Local Network Access prompt
     # nobody can answer, so exempt sundial's own origin -- the permission state
     # the page can read stays stock ("prompt").
-    async with AsyncCamoufox(
+    async with AsyncCamoucat(
         executable_path=str(binary),
         headless=headless,
         os=os_name,
@@ -61,8 +61,8 @@ async def _sundial_session(*, binary: Path, os_name: str, headless: bool, host: 
 
 
 BROWSER = configure(Browser(
-    name="camoufox",
-    title="Camoufox",
+    name="camoucat",
+    title="Camoucat",
     engine=FIREFOX,
     repo_root=REPO_ROOT,
     # A constant on purpose: inverting it still needs the private vector list.

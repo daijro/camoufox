@@ -14,10 +14,10 @@ in a diff full of module-format churn, and no test noticed -- page.evaluate()
 keeps working either way, it just stops being hidden.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoufox-bin python browser/tests/playwright/patches/isolated-evaluate.py
+    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/isolated-evaluate.py
 (without the env var it uses the camoufox-managed browser download.)
 Against an unpackaged objdir build, run `make -C browser stage-fonts` first: these launch
-through AsyncCamoufox, which sets FONTCONFIG_FILE, and a build with no bundled
+through AsyncCamoucat, which sets FONTCONFIG_FILE, and a build with no bundled
 fonts fails startup in a way that surfaces as a confusing TargetClosedError.
 
 What PASS means:
@@ -34,7 +34,7 @@ import asyncio
 import sys
 from typing import Any, Dict
 
-from camoufox.async_api import AsyncCamoufox
+from camoucat.async_api import AsyncCamoucat
 from helpers import launch_kwargs
 
 PAGE = """
@@ -90,7 +90,7 @@ def _check(results: Dict[str, Any], label: str, got: Any, expected: Any) -> None
 
 async def _run() -> bool:
     results: Dict[str, Any] = {}
-    async with AsyncCamoufox(**launch_kwargs(os="linux")) as browser:
+    async with AsyncCamoucat(**launch_kwargs(os="linux")) as browser:
         page = await browser.new_page()
         await page.set_content(PAGE)
 

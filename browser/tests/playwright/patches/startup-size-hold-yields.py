@@ -30,12 +30,12 @@ INNER = [1200, 700]
 
 
 async def probe(binary):
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
     config = {"screen.width": SCREEN[0], "screen.height": SCREEN[1],
               "screen.availWidth": SCREEN[0], "screen.availHeight": SCREEN[1],
               "window.innerWidth": INNER[0], "window.innerHeight": INNER[1]}
-    async with AsyncCamoufox(headless=True, executable_path=str(binary), config=config,
+    async with AsyncCamoucat(headless=True, executable_path=str(binary), config=config,
                              i_know_what_im_doing=True) as browser:
         page = await browser.new_page()
         await page.set_content("<button onclick='document.documentElement.requestFullscreen()'>fs</button>")

@@ -8,7 +8,7 @@ moved down by the scroll offset. A frame has to be the visible viewport, as
 page.screenshot() is (#1187).
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoufox-bin python browser/tests/playwright/patches/screencast-follows-scroll.py
+    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/screencast-follows-scroll.py
 (without the env var it uses the camoufox-managed browser download.)
 
 What PASS means, on a page scrolled 400px down, at device scale 1 and 2:
@@ -21,7 +21,7 @@ import asyncio
 import base64
 import sys
 
-from camoufox.async_api import AsyncCamoufox
+from camoucat.async_api import AsyncCamoucat
 from helpers import launch_kwargs
 
 WIDTH, HEIGHT = 800, 600
@@ -75,7 +75,7 @@ async def _frame_after_scroll(browser, scale):
 
 async def main() -> int:
     passed = True
-    async with AsyncCamoufox(**launch_kwargs(os="linux")) as browser:
+    async with AsyncCamoucat(**launch_kwargs(os="linux")) as browser:
         for scale in (1, 2):
             colours = await _frame_after_scroll(browser, scale)
             print(f"device scale {scale}: header row is {colours[0]}, row below it is {colours[1]}")

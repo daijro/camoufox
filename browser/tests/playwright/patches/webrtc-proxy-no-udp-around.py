@@ -397,7 +397,7 @@ async def serve_http_proxy(reader, writer) -> None:
 
 
 async def main() -> int:
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
     lan = lan_ip()
     if lan.startswith("127."):
@@ -414,7 +414,7 @@ async def main() -> int:
 
 
 async def judge(lan: str, stun: "StunServer") -> int:
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
     mdns = MdnsWatch(lan)
     relaying, refusing, dropping = Socks5Proxy(udp=True), Socks5Proxy(udp=False), Socks5Proxy(udp=True, drops=True)
@@ -443,7 +443,7 @@ async def judge(lan: str, stun: "StunServer") -> int:
         await asyncio.sleep(0.5)
         return stun.sources[before_stun:], turn.connections - before_turn
 
-    async with AsyncCamoufox(config={"webrtc:ipv4": SPOOFED_IP, "webrtc:hostipv6": True}, **launch) as browser:
+    async with AsyncCamoucat(config={"webrtc:ipv4": SPOOFED_IP, "webrtc:hostipv6": True}, **launch) as browser:
         direct_page = await browser.new_page()
         await direct_page.goto(origin_url)
         direct_stun, direct_turn = await around_from(direct_page)
@@ -471,7 +471,7 @@ async def judge(lan: str, stun: "StunServer") -> int:
     system_proxy = f"http://127.0.0.1:{http.sockets[0].getsockname()[1]}"
     env = {**os.environ, "http_proxy": system_proxy, "https_proxy": system_proxy, "XDG_DATA_DIRS": "/nonexistent"}
     env.pop("GSETTINGS_SCHEMA_DIR", None)
-    async with AsyncCamoufox(env=env, **launch) as browser:
+    async with AsyncCamoucat(env=env, **launch) as browser:
         system_page = await browser.new_page()
         before_stun = len(stun.sources)
         await system_page.evaluate(GATHER, stun_url)

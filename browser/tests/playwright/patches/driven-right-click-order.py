@@ -37,9 +37,9 @@ EXPECTED = {"windows": (ON_RELEASE, 0), "macos": (ON_PRESS, 2), "linux": (ON_PRE
 
 
 def probe(binary, os_name):
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
-    with Camoufox(executable_path=str(binary), headless=False, os=os_name, i_know_what_im_doing=True) as browser:
+    with Camoucat(executable_path=str(binary), headless=False, os=os_name, i_know_what_im_doing=True) as browser:
         page = browser.new_page()
         page.set_content(PAGE)
         page.mouse.move(200, 200)
