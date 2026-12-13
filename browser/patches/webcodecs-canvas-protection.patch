@@ -1,17 +1,331 @@
+make: Entering directory '/home/rajkamal/repos/camoufox-worktrees/1133/browser'
+diff --git a/dom/canvas/CanvasUtils.cpp b/dom/canvas/CanvasUtils.cpp
+index 17bfd46974..686677b835 100644
+--- a/dom/canvas/CanvasUtils.cpp
++++ b/dom/canvas/CanvasUtils.cpp
+@@ -30,9 +30,11 @@
+ #include "nsContentUtils.h"
+ #include "nsGfxCIID.h"
+ #include "nsICanvasRenderingContextInternal.h"
++#include "nsIGlobalObject.h"
+ #include "nsIObserverService.h"
+ #include "nsIPermissionManager.h"
+ #include "nsIPrincipal.h"
++#include "nsPIDOMWindow.h"
+ #include "nsIScriptError.h"
+ #include "nsIScriptObjectPrincipal.h"
+ #include "nsPrintfCString.h"
+@@ -566,6 +568,43 @@ ImageExtraction ImageExtractionResult(dom::OffscreenCanvas* aOffscreenCanvas,
+   return ImageExtraction::Unrestricted;
+ }
+ 
++ImageExtraction ImageExtractionResultForGlobal(nsIGlobalObject* aGlobal) {
++  nsIPrincipal* principal = aGlobal ? aGlobal->PrincipalOrNull() : nullptr;
++  if (IsUnrestrictedPrincipal(principal)) {
++    return ImageExtraction::Unrestricted;
++  }
++
++  nsPIDOMWindowInner* window = aGlobal ? aGlobal->GetAsInnerWindow() : nullptr;
++  Document* doc = window ? window->GetExtantDoc() : nullptr;
++  if (!doc) {
++    // No document to decide against (a worker global); an OffscreenCanvas
++    // source decides for itself through the overload above.
++    return ImageExtraction::Unrestricted;
++  }
++
++  JSContext* cx = nsContentUtils::GetCurrentJSContext();
++  if (!IsImageExtractionAllowed(doc, cx, principal)) {
++    return ImageExtraction::Placeholder;
++  }
++
++  if (GetCanvasExtractDataPermission(principal) ==
++      nsIPermissionManager::ALLOW_ACTION) {
++    return ImageExtraction::Unrestricted;
++  }
++
++  if (doc->ShouldResistFingerprinting(
++          RFPTarget::EfficientCanvasRandomization)) {
++    return ImageExtraction::EfficientRandomize;
++  }
++
++  if (doc->ShouldResistFingerprinting(RFPTarget::CanvasRandomization) ||
++      doc->ShouldResistFingerprinting(RFPTarget::WebGLRandomization)) {
++    return ImageExtraction::Randomize;
++  }
++
++  return ImageExtraction::Unrestricted;
++}
++
+ bool GetCanvasContextType(const nsAString& str,
+                           dom::CanvasContextType* const out_type) {
+   if (str.EqualsLiteral("2d")) {
+diff --git a/dom/canvas/CanvasUtils.h b/dom/canvas/CanvasUtils.h
+index ff8d4fd4c2..fcc28c77d2 100644
+--- a/dom/canvas/CanvasUtils.h
++++ b/dom/canvas/CanvasUtils.h
+@@ -12,6 +12,8 @@
+ #include "mozilla/CheckedInt.h"
+ #include "mozilla/dom/ToJSValue.h"
+ 
++class nsIGlobalObject;
++
+ class nsIPrincipal;
+ 
+ namespace mozilla {
+@@ -83,6 +85,13 @@ ImageExtraction ImageExtractionResult(dom::HTMLCanvasElement* aCanvasElement,
+ ImageExtraction ImageExtractionResult(dom::OffscreenCanvas* aOffscreenCanvas,
+                                       JSContext* aCx, nsIPrincipal* aPrincipal);
+ 
++// The extraction decision for a source that carries no canvas element
++// of its own (an ImageBitmap): the creating realm's targets decide, as
++// a canvas in that realm would be treated. Workers have no document to
++// decide against; their OffscreenCanvas sources are decided by the
++// OffscreenCanvas overloads above.
++ImageExtraction ImageExtractionResultForGlobal(nsIGlobalObject* aGlobal);
++
+ // Make a double out of |v|, treating undefined values as 0.0 (for
+ // the sake of sparse arrays).  Return true iff coercion
+ // succeeded.
+diff --git a/dom/canvas/ImageBitmap.cpp b/dom/canvas/ImageBitmap.cpp
+index 9d1ff056b9..0cae081577 100644
+--- a/dom/canvas/ImageBitmap.cpp
++++ b/dom/canvas/ImageBitmap.cpp
+@@ -657,14 +657,15 @@ static already_AddRefed<SourceSurface> GetSurfaceFromElement(
+ 
+ ImageBitmap::ImageBitmap(nsIGlobalObject* aGlobal, layers::Image* aData,
+                          bool aAllocatedImageData, bool aWriteOnly,
+-                         gfxAlphaType aAlphaType)
++                         gfxAlphaType aAlphaType, bool aFromCanvas)
+     : mParent(aGlobal),
+       mData(aData),
+       mSurface(nullptr),
+       mPictureRect(aData->GetPictureRect()),
+       mAlphaType(aAlphaType),
+       mAllocatedImageData(aAllocatedImageData),
+-      mWriteOnly(aWriteOnly) {
++      mWriteOnly(aWriteOnly),
++      mFromCanvas(aFromCanvas) {
+   MOZ_ASSERT(aData, "aData is null in ImageBitmap constructor.");
+ 
+   StaticMutexAutoLock lock(sShutdownMutex);
+@@ -976,6 +977,7 @@ UniquePtr<ImageBitmapCloneData> ImageBitmap::ToCloneData() const {
+   result->mAlphaType = mAlphaType;
+   result->mSurface = std::move(dataSurface);
+   result->mWriteOnly = mWriteOnly;
++  result->mFromCanvas = mFromCanvas;
+   return result;
+ }
+ 
+@@ -994,7 +996,8 @@ already_AddRefed<ImageBitmap> ImageBitmap::CreateFromCloneData(
+   RefPtr<layers::Image> data = CreateImageFromSurface(aData->mSurface);
+ 
+   RefPtr<ImageBitmap> ret = new ImageBitmap(
+-      aGlobal, data, true, aData->mWriteOnly, aData->mAlphaType);
++      aGlobal, data, true, aData->mWriteOnly, aData->mAlphaType,
++      aData->mFromCanvas);
+ 
+   ErrorResult rv;
+   ret->SetPictureRect(aData->mPictureRect, rv);
+@@ -1022,7 +1025,9 @@ already_AddRefed<ImageBitmap> ImageBitmap::CreateFromOffscreenCanvas(
+ 
+   RefPtr<layers::Image> data = CreateImageFromSurface(surface);
+ 
+-  RefPtr<ImageBitmap> ret = new ImageBitmap(aGlobal, data, true, writeOnly);
++  RefPtr<ImageBitmap> ret = new ImageBitmap(aGlobal, data, true, writeOnly,
++                                            gfxAlphaType::Premult,
++                                            true /* fromCanvas */);
+ 
+   return ret.forget();
+ }
+@@ -1032,7 +1037,7 @@ already_AddRefed<ImageBitmap> ImageBitmap::CreateImageBitmapInternal(
+     nsIGlobalObject* aGlobal, gfx::SourceSurface* aSurface,
+     const Maybe<IntRect>& aCropRect, const ImageBitmapOptions& aOptions,
+     const bool aWriteOnly, const bool aAllocatedImageData, const bool aMustCopy,
+-    const gfxAlphaType aAlphaType, ErrorResult& aRv) {
++    const gfxAlphaType aAlphaType, ErrorResult& aRv, const bool aFromCanvas) {
+   bool needToReportMemoryAllocation = aAllocatedImageData;
+   const IntSize srcSize = aSurface->GetSize();
+   IntRect cropRect =
+@@ -1141,7 +1146,8 @@ already_AddRefed<ImageBitmap> ImageBitmap::CreateImageBitmapInternal(
+   // Create an Image from the SourceSurface.
+   RefPtr<layers::Image> data = CreateImageFromSurface(surface);
+   RefPtr<ImageBitmap> ret = new ImageBitmap(
+-      aGlobal, data, needToReportMemoryAllocation, aWriteOnly, alphaType);
++      aGlobal, data, needToReportMemoryAllocation, aWriteOnly, alphaType,
++      aFromCanvas);
+ 
+   // Set the picture rectangle.
+   ret->SetPictureRect(cropRect, aRv);
+@@ -1296,7 +1302,8 @@ already_AddRefed<ImageBitmap> ImageBitmap::CreateInternal(
+ 
+   return CreateImageBitmapInternal(aGlobal, surface, aCropRect, aOptions,
+                                    writeOnly, needToReportMemoryAllocation,
+-                                   mustCopy, alphaType, aRv);
++                                   mustCopy, alphaType, aRv,
++                                   true /* fromCanvas */);
+ }
+ 
+ /* static */
+@@ -1347,7 +1354,8 @@ already_AddRefed<ImageBitmap> ImageBitmap::CreateInternal(
+ 
+   return CreateImageBitmapInternal(aGlobal, surface, aCropRect, aOptions,
+                                    writeOnly, needToReportMemoryAllocation,
+-                                   mustCopy, alphaType, aRv);
++                                   mustCopy, alphaType, aRv,
++                                   true /* fromCanvas */);
+ }
+ 
+ /* static */
+@@ -1458,7 +1466,8 @@ already_AddRefed<ImageBitmap> ImageBitmap::CreateInternal(
+ 
+   return CreateImageBitmapInternal(aGlobal, surface, aCropRect, aOptions,
+                                    writeOnly, needToReportMemoryAllocation,
+-                                   false, gfxAlphaType::Premult, aRv);
++                                   false, gfxAlphaType::Premult, aRv,
++                                   true /* fromCanvas */);
+ }
+ 
+ /* static */
+@@ -1526,7 +1535,8 @@ already_AddRefed<ImageBitmap> ImageBitmap::CreateInternal(
+ 
+   return CreateImageBitmapInternal(
+       aGlobal, surface, Some(cropRect), aOptions, aImageBitmap.mWriteOnly,
+-      needToReportMemoryAllocation, false, alphaType, aRv);
++      needToReportMemoryAllocation, false, alphaType, aRv,
++      aImageBitmap.mFromCanvas);
+ }
+ 
+ /* static */
+@@ -1568,7 +1578,8 @@ already_AddRefed<ImageBitmap> ImageBitmap::CreateInternal(
+ 
+   return CreateImageBitmapInternal(aGlobal, surface, aCropRect, aOptions,
+                                    writeOnly, needToReportMemoryAllocation,
+-                                   mustCopy, alphaType, aRv);
++                                   mustCopy, alphaType, aRv,
++                                   aVideoFrame.IsFromCanvas());
+ }
+ 
+ class FulfillImageBitmapPromise {
+@@ -1893,6 +1904,8 @@ JSObject* ImageBitmap::ReadStructuredClone(
+   uint32_t picRectHeight_;
+   uint32_t alphaType_;
+   uint32_t writeOnly;
++  uint32_t fromCanvas_;
++  uint32_t reserved_;
+ 
+   if (!JS_ReadUint32Pair(aReader, &picRectX_, &picRectY_) ||
+       !JS_ReadUint32Pair(aReader, &picRectWidth_, &picRectHeight_) ||
+@@ -1900,6 +1913,10 @@ JSObject* ImageBitmap::ReadStructuredClone(
+     return nullptr;
+   }
+ 
++  if (!JS_ReadUint32Pair(aReader, &fromCanvas_, &reserved_)) {
++    return nullptr;
++  }
++
+   int32_t picRectX = BitwiseCast<int32_t>(picRectX_);
+   int32_t picRectY = BitwiseCast<int32_t>(picRectY_);
+   int32_t picRectWidth = BitwiseCast<int32_t>(picRectWidth_);
+@@ -1924,7 +1941,8 @@ JSObject* ImageBitmap::ReadStructuredClone(
+ #endif
+     RefPtr<layers::Image> img = CreateImageFromSurface(aClonedSurfaces[aIndex]);
+     RefPtr<ImageBitmap> imageBitmap =
+-        new ImageBitmap(aParent, img, true, !!writeOnly, alphaType);
++        new ImageBitmap(aParent, img, true, !!writeOnly, alphaType,
++                        !!fromCanvas_);
+ 
+     ErrorResult error;
+     imageBitmap->SetPictureRect(
+@@ -1966,6 +1984,7 @@ void ImageBitmap::WriteStructuredClone(
+   const uint32_t picRectHeight =
+       BitwiseCast<uint32_t>(aImageBitmap->mPictureRect.height);
+   const uint32_t alphaType = BitwiseCast<uint32_t>(aImageBitmap->mAlphaType);
++  const uint32_t fromCanvas = aImageBitmap->mFromCanvas ? 1 : 0;
+ 
+   // Indexing the cloned surfaces and send the index to the receiver.
+   uint32_t index = aClonedSurfaces.Length();
+@@ -1974,7 +1993,8 @@ void ImageBitmap::WriteStructuredClone(
+       NS_WARN_IF(!JS_WriteUint32Pair(aWriter, picRectX, picRectY)) ||
+       NS_WARN_IF(!JS_WriteUint32Pair(aWriter, picRectWidth, picRectHeight)) ||
+       NS_WARN_IF(
+-          !JS_WriteUint32Pair(aWriter, alphaType, aImageBitmap->mWriteOnly))) {
++          !JS_WriteUint32Pair(aWriter, alphaType, aImageBitmap->mWriteOnly)) ||
++      NS_WARN_IF(!JS_WriteUint32Pair(aWriter, fromCanvas, 0))) {
+     return aRv.ThrowDataCloneError(
+         "Cannot clone ImageBitmap, failed to write params");
+   }
+diff --git a/dom/canvas/ImageBitmap.h b/dom/canvas/ImageBitmap.h
+index 4246d59657..eec57ee2fe 100644
+--- a/dom/canvas/ImageBitmap.h
++++ b/dom/canvas/ImageBitmap.h
+@@ -62,6 +62,11 @@ struct ImageBitmapCloneData final {
+   gfx::IntRect mPictureRect;
+   gfxAlphaType mAlphaType;
+   bool mWriteOnly;
++  // Whether the pixels came from a canvas (HTMLCanvasElement,
++  // OffscreenCanvas or CanvasRenderingContext2D). Carried so a
++  // VideoFrame built from this bitmap knows its readback is a canvas
++  // extraction; a bitmap from a photo, video or ImageData is not.
++  bool mFromCanvas = false;
+ };
+ 
+ /*
+@@ -149,6 +154,11 @@ class ImageBitmap final : public nsISupports, public nsWrapperCache {
+   bool IsWriteOnly() const { return mWriteOnly; }
+   bool IsClosed() const { return !mData; };
+ 
++  // Whether the pixels came from a canvas. Set at creation from a
++  // canvas source and carried through clone and transfer; false for
++  // photos, video, ImageData and blobs.
++  bool IsFromCanvas() const { return mFromCanvas; }
++
+  protected:
+   /*
+    * The default value of aIsPremultipliedAlpha is TRUE because that the
+@@ -171,7 +181,8 @@ class ImageBitmap final : public nsISupports, public nsWrapperCache {
+    */
+   ImageBitmap(nsIGlobalObject* aGlobal, layers::Image* aData,
+               bool aAllocatedImageData, bool aWriteOnly,
+-              gfxAlphaType aAlphaType = gfxAlphaType::Premult);
++              gfxAlphaType aAlphaType = gfxAlphaType::Premult,
++              bool aFromCanvas = false);
+ 
+   virtual ~ImageBitmap();
+ 
+@@ -183,7 +194,8 @@ class ImageBitmap final : public nsISupports, public nsWrapperCache {
+       nsIGlobalObject* aGlobal, gfx::SourceSurface* aSurface,
+       const Maybe<gfx::IntRect>& aCropRect, const ImageBitmapOptions& aOptions,
+       const bool aWriteOnly, const bool aAllocatedImageData,
+-      const bool aMustCopy, const gfxAlphaType aAlphaType, ErrorResult& aRv);
++      const bool aMustCopy, const gfxAlphaType aAlphaType, ErrorResult& aRv,
++      const bool aFromCanvas = false);
+ 
+   static already_AddRefed<ImageBitmap> CreateInternal(
+       nsIGlobalObject* aGlobal, HTMLImageElement& aImageEl,
+@@ -277,6 +289,10 @@ class ImageBitmap final : public nsISupports, public nsWrapperCache {
+    * in the spec.
+    */
+   bool mWriteOnly;
++
++  // Whether this bitmap's pixels came from a canvas. See
++  // ImageBitmapCloneData::mFromCanvas.
++  bool mFromCanvas;
+ };
+ 
+ size_t BindingJSObjectMallocBytes(ImageBitmap* aBitmap);
 diff --git a/dom/media/webcodecs/VideoFrame.cpp b/dom/media/webcodecs/VideoFrame.cpp
-index dc56f6f..e911a78 100644
+index dc56f6f521..db86bac84a 100644
 --- a/dom/media/webcodecs/VideoFrame.cpp
 +++ b/dom/media/webcodecs/VideoFrame.cpp
-@@ -22,6 +22,8 @@
+@@ -22,6 +22,7 @@
  #include "mozilla/dom/BufferSourceBinding.h"
  #include "mozilla/dom/CanvasUtils.h"
  #include "mozilla/dom/DOMRect.h"
-+#include "mozilla/dom/Document.h"
 +#include "mozilla/dom/GeneratePlaceholderCanvasData.h"
  #include "mozilla/dom/HTMLCanvasElement.h"
  #include "mozilla/dom/HTMLImageElement.h"
  #include "mozilla/dom/HTMLVideoElement.h"
-@@ -35,12 +37,17 @@
+@@ -35,12 +36,16 @@
  #include "mozilla/dom/UnionTypes.h"
  #include "mozilla/dom/VideoFrameBinding.h"
  #include "mozilla/gfx/2D.h"
@@ -20,24 +334,24 @@ index dc56f6f..e911a78 100644
  #include "mozilla/layers/LayersSurfaces.h"
  #include "mozilla/webgpu/ExternalTexture.h"
 +#include "nsContentUtils.h"
-+#include "nsIPermissionManager.h"
++#include "nsIGlobalObject.h"
  #include "nsIPrincipal.h"
  #include "nsIURI.h"
  #include "nsLayoutUtils.h"
-+#include "nsPIDOMWindow.h"
 +#include "nsRFPService.h"
  
  extern mozilla::LazyLogModule gWebCodecsLog;
  
-@@ -267,6 +274,140 @@ static Result<RefPtr<layers::Image>, MediaResult> CreateImageFromSourceSurface(
+@@ -267,6 +272,120 @@ static Result<RefPtr<layers::Image>, MediaResult> CreateImageFromSourceSurface(
        new layers::SourceSurfaceImage(bgraSurface.get()));
  }
  
-+// Applies a canvas extraction decision to a snapshot surface, as
++// Applies a canvas extraction decision to a readback copy, as
 +// getImageData does for its readback: placeholder data fills the
-+// surface and Randomize perturbs an owned copy, never the canvas's
-+// own buffer. Protecting the snapshot here covers copyTo and every
-+// other consumer of the frame alike.
++// surface and Randomize perturbs an owned copy, never the frame's
++// own buffer. The frame's pixels stay untouched, so drawing or
++// encoding a canvas-sourced frame still uses the real pixels;
++// copyTo (the readback) is the only protected consumer.
 +static Result<RefPtr<gfx::SourceSurface>, MediaResult> ApplyCanvasExtraction(
 +    gfx::SourceSurface* aSurface, CanvasUtils::ImageExtraction aExtraction,
 +    nsICookieJarSettings* aCookieJarSettings, nsIPrincipal* aPrincipal) {
@@ -94,7 +408,7 @@ index dc56f6f..e911a78 100644
 +    return RefPtr<gfx::SourceSurface>(placeholder);
 +  }
 +
-+  // Randomize: perturb an owned copy of the snapshot.
++  // Randomize: perturb an owned copy of the readback surface.
 +  RefPtr<gfx::DataSourceSurface> dataSurface = aSurface->GetDataSurface();
 +  if (!dataSurface) {
 +    return Err(MediaResult(NS_ERROR_DOM_MEDIA_FATAL_ERR,
@@ -134,111 +448,362 @@ index dc56f6f..e911a78 100644
 +  return RefPtr<gfx::SourceSurface>(copy);
 +}
 +
-+// An ImageBitmap retains no source canvas to ask CanvasUtils about, so
-+// its extraction follows the fingerprinting-protection targets of the
-+// realm creating the frame, as a canvas in that realm would be treated
-+// (CanvasUtils::ImageExtractionResult for a canvas element).
-+static CanvasUtils::ImageExtraction ImageExtractionForGlobal(
-+    nsIGlobalObject* aGlobal) {
-+  nsIPrincipal* principal = aGlobal->PrincipalOrNull();
-+  nsPIDOMWindowInner* window = aGlobal->GetAsInnerWindow();
-+  Document* doc = window ? window->GetExtantDoc() : nullptr;
-+  if (!doc) {
-+    // No document to decide against (a worker global); CanvasUtils
-+    // decides for OffscreenCanvas sources on worker threads itself.
++// The extraction decision for a frame being read back by copyTo. A
++// canvas-sourced frame is decided by the realm that created the
++// frame (frames keep no link to their source canvas); any other
++// frame reads back unrestricted, exactly as a photo does.
++static CanvasUtils::ImageExtraction ImageExtractionForFrame(
++    nsIGlobalObject* aGlobal, bool aFromCanvas) {
++  if (!aFromCanvas) {
 +    return CanvasUtils::ImageExtraction::Unrestricted;
 +  }
-+  JSContext* cx = nsContentUtils::GetCurrentJSContext();
-+  if (!CanvasUtils::IsImageExtractionAllowed(doc, cx, principal)) {
-+    return CanvasUtils::ImageExtraction::Placeholder;
-+  }
-+  if (CanvasUtils::GetCanvasExtractDataPermission(principal) ==
-+      nsIPermissionManager::ALLOW_ACTION) {
-+    return CanvasUtils::ImageExtraction::Unrestricted;
-+  }
-+  if (doc->ShouldResistFingerprinting(
-+          RFPTarget::EfficientCanvasRandomization)) {
-+    return CanvasUtils::ImageExtraction::EfficientRandomize;
-+  }
-+  if (doc->ShouldResistFingerprinting(RFPTarget::CanvasRandomization) ||
-+      doc->ShouldResistFingerprinting(RFPTarget::WebGLRandomization)) {
-+    return CanvasUtils::ImageExtraction::Randomize;
-+  }
-+  return CanvasUtils::ImageExtraction::Unrestricted;
++  return CanvasUtils::ImageExtractionResultForGlobal(aGlobal);
 +}
 +
  static Result<RefPtr<layers::Image>, MediaResult> CreateImageFromRawData(
      const gfx::IntSize& aSize, int32_t aStride, gfx::SurfaceFormat aFormat,
      const Span<uint8_t>& aBuffer) {
-@@ -1590,6 +1731,23 @@ already_AddRefed<VideoFrame> VideoFrame::Constructor(
-     return nullptr;
+@@ -1141,7 +1260,8 @@ static Result<Ok, nsCString> InitializeVisibleRectAndDisplaySize(
+ static Result<already_AddRefed<VideoFrame>, nsCString>
+ InitializeFrameWithResourceAndSize(nsIGlobalObject* aGlobal,
+                                    const VideoFrameInit& aInit,
+-                                   already_AddRefed<layers::Image> aImage) {
++                                   already_AddRefed<layers::Image> aImage,
++                                   bool aFromCanvas = false) {
+   MOZ_ASSERT(aInit.mTimestamp.WasPassed());
+ 
+   RefPtr<layers::Image> image(aImage);
+@@ -1183,7 +1303,7 @@ InitializeFrameWithResourceAndSize(nsIGlobalObject* aGlobal,
+   return MakeAndAddRef<VideoFrame>(
+       aGlobal, image, format ? Some(format->PixelFormat()) : Nothing(),
+       image->GetSize(), visibleRect.value(), displaySize.value(), duration,
+-      aInit.mTimestamp.Value(), colorSpace);
++      aInit.mTimestamp.Value(), colorSpace, aFromCanvas);
+ }
+ 
+ // https://w3c.github.io/webcodecs/#videoframe-initialize-frame-from-other-frame
+@@ -1219,7 +1339,7 @@ InitializeFrameFromOtherFrame(nsIGlobalObject* aGlobal, VideoFrameData&& aData,
+   return MakeAndAddRef<VideoFrame>(
+       aGlobal, aData.mImage, format ? Some(format->PixelFormat()) : Nothing(),
+       aData.mImage->GetSize(), *visibleRect, *displaySize, duration, timestamp,
+-      aData.mColorSpace);
++      aData.mColorSpace, aData.mFromCanvas);
+ }
+ 
+ static void CloneConfiguration(RootedDictionary<VideoFrameCopyToOptions>& aDest,
+@@ -1336,14 +1456,16 @@ VideoFrameData::VideoFrameData(layers::Image* aImage,
+                                gfx::IntRect aVisibleRect,
+                                gfx::IntSize aDisplaySize,
+                                Maybe<uint64_t> aDuration, int64_t aTimestamp,
+-                               const VideoColorSpaceInternal& aColorSpace)
++                               const VideoColorSpaceInternal& aColorSpace,
++                               bool aFromCanvas)
+     : mImage(aImage),
+       mFormat(aFormat),
+       mVisibleRect(aVisibleRect),
+       mDisplaySize(aDisplaySize),
+       mDuration(aDuration),
+       mTimestamp(aTimestamp),
+-      mColorSpace(aColorSpace) {}
++      mColorSpace(aColorSpace),
++      mFromCanvas(aFromCanvas) {}
+ 
+ VideoFrameSerializedData::VideoFrameSerializedData(const VideoFrameData& aData,
+                                                    gfx::IntSize aCodedSize)
+@@ -1359,20 +1481,24 @@ VideoFrame::VideoFrame(nsIGlobalObject* aParent,
+                        gfx::IntSize aCodedSize, gfx::IntRect aVisibleRect,
+                        gfx::IntSize aDisplaySize,
+                        const Maybe<uint64_t>& aDuration, int64_t aTimestamp,
+-                       const VideoColorSpaceInternal& aColorSpace)
++                       const VideoColorSpaceInternal& aColorSpace,
++                       bool aFromCanvas)
+     : mParent(aParent),
+       mCodedSize(aCodedSize),
+       mVisibleRect(aVisibleRect),
+       mDisplaySize(aDisplaySize),
+       mDuration(aDuration),
+       mTimestamp(aTimestamp),
+-      mColorSpace(aColorSpace) {
++      mColorSpace(aColorSpace),
++      mFromCanvas(aFromCanvas) {
+   MOZ_ASSERT(mParent);
+   LOG("VideoFrame {} ctor", fmt::ptr(this));
+-  mResource.emplace(
+-      Resource(aImage, aFormat.map([](const VideoPixelFormat& aPixelFormat) {
++  mResource.emplace(Resource(
++      aImage,
++      aFormat.map([](const VideoPixelFormat& aPixelFormat) {
+         return VideoFrame::Format(aPixelFormat);
+-      })));
++      }),
++      aFromCanvas));
+   if (!mResource->mFormat) {
+     LOGW("Create a VideoFrame with an unrecognized image format");
+   }
+@@ -1387,13 +1513,16 @@ VideoFrame::VideoFrame(nsIGlobalObject* aParent,
+       mDisplaySize(aData.mDisplaySize),
+       mDuration(aData.mDuration),
+       mTimestamp(aData.mTimestamp),
+-      mColorSpace(aData.mColorSpace) {
++      mColorSpace(aData.mColorSpace),
++      mFromCanvas(aData.mFromCanvas) {
+   MOZ_ASSERT(mParent);
+   LOG("VideoFrame {} ctor (from serialized data)", fmt::ptr(this));
+   mResource.emplace(Resource(
+-      aData.mImage, aData.mFormat.map([](const VideoPixelFormat& aPixelFormat) {
++      aData.mImage,
++      aData.mFormat.map([](const VideoPixelFormat& aPixelFormat) {
+         return VideoFrame::Format(aPixelFormat);
+-      })));
++      }),
++      aData.mFromCanvas));
+   if (!mResource->mFormat) {
+     LOGW("Create a VideoFrame with an unrecognized image format");
+   }
+@@ -1408,7 +1537,8 @@ VideoFrame::VideoFrame(const VideoFrame& aOther)
+       mDisplaySize(aOther.mDisplaySize),
+       mDuration(aOther.mDuration),
+       mTimestamp(aOther.mTimestamp),
+-      mColorSpace(aOther.mColorSpace) {
++      mColorSpace(aOther.mColorSpace),
++      mFromCanvas(aOther.mFromCanvas) {
+   MOZ_ASSERT(mParent);
+   LOG("VideoFrame {} copy ctor", fmt::ptr(this));
+   StartAutoClose();
+@@ -1598,8 +1728,8 @@ already_AddRefed<VideoFrame> VideoFrame::Constructor(
    }
  
-+  // A canvas snapshot is a readback: apply the extraction decision
-+  // getImageData makes, so copyTo cannot bypass it.
-+  Document* ownerDoc = aCanvasElement.OwnerDoc();
-+  nsIPrincipal* principal = aCanvasElement.NodePrincipal();
-+  CanvasUtils::ImageExtraction extraction =
-+      CanvasUtils::ImageExtractionResult(
-+          &aCanvasElement, nsContentUtils::GetCurrentJSContext(), principal);
-+  auto protectedResult = ApplyCanvasExtraction(
-+      surface, extraction, ownerDoc ? ownerDoc->CookieJarSettings() : nullptr,
-+      principal);
-+  if (protectedResult.isErr()) {
-+    auto err = protectedResult.unwrapErr();
-+    aRv.ThrowTypeError(err.Message());
-+    return nullptr;
-+  }
-+  surface = protectedResult.unwrap();
-+
-   auto imageResult = CreateImageFromSourceSurface(surface);
-   if (imageResult.isErr()) {
-     auto err = imageResult.unwrapErr();
-@@ -1703,6 +1861,23 @@ already_AddRefed<VideoFrame> VideoFrame::Constructor(
+   RefPtr<layers::Image> image = imageResult.unwrap();
+-  auto frameResult =
+-      InitializeFrameWithResourceAndSize(global, aInit, image.forget());
++  auto frameResult = InitializeFrameWithResourceAndSize(
++      global, aInit, image.forget(), true /* fromCanvas */);
+   if (frameResult.isErr()) {
+     aRv.ThrowTypeError(frameResult.unwrapErr());
      return nullptr;
-   }
+@@ -1705,7 +1835,8 @@ already_AddRefed<VideoFrame> VideoFrame::Constructor(
  
-+  // As for a canvas element: the snapshot is a readback.
-+  nsIGlobalObject* parent = aOffscreenCanvas.GetParentObject();
-+  nsIPrincipal* principal = parent ? parent->PrincipalOrNull() : nullptr;
-+  CanvasUtils::ImageExtraction extraction =
-+      CanvasUtils::ImageExtractionResult(&aOffscreenCanvas,
-+                                         nsContentUtils::GetCurrentJSContext(),
-+                                         principal);
-+  auto protectedResult = ApplyCanvasExtraction(
-+      surface, extraction, parent ? parent->GetCookieJarSettings() : nullptr,
-+      principal);
-+  if (protectedResult.isErr()) {
-+    auto err = protectedResult.unwrapErr();
-+    aRv.ThrowTypeError(err.Message());
-+    return nullptr;
-+  }
-+  surface = protectedResult.unwrap();
-+
    RefPtr<layers::SourceSurfaceImage> image =
        new layers::SourceSurfaceImage(surface.get());
-   auto r = InitializeFrameWithResourceAndSize(global, aInit, image.forget());
-@@ -1744,8 +1919,22 @@ already_AddRefed<VideoFrame> VideoFrame::Constructor(
-     return nullptr;
-   }
- 
-+  // The bitmap's surface is the snapshot being read back; apply the
-+  // creating realm's extraction decision to it.
-+  CanvasUtils::ImageExtraction extraction =
-+      ImageExtractionForGlobal(global.get());
-+  auto protectedResult = ApplyCanvasExtraction(
-+      data->mSurface.get(), extraction, global->GetCookieJarSettings(),
-+      global->PrincipalOrNull());
-+  if (protectedResult.isErr()) {
-+    auto err = protectedResult.unwrapErr();
-+    aRv.ThrowTypeError(err.Message());
-+    return nullptr;
-+  }
-+  RefPtr<gfx::SourceSurface> surface = protectedResult.unwrap();
-+
-   RefPtr<layers::SourceSurfaceImage> image =
--      new layers::SourceSurfaceImage(data->mSurface.get());
-+      new layers::SourceSurfaceImage(surface.get());
-   // TODO: Take care of data->mAlphaType
-   auto r = InitializeFrameWithResourceAndSize(global, aInit, image.forget());
+-  auto r = InitializeFrameWithResourceAndSize(global, aInit, image.forget());
++  auto r = InitializeFrameWithResourceAndSize(global, aInit, image.forget(),
++                                              true /* fromCanvas */);
    if (r.isErr()) {
+     aRv.ThrowTypeError(r.unwrapErr());
+     return nullptr;
+@@ -1747,7 +1878,8 @@ already_AddRefed<VideoFrame> VideoFrame::Constructor(
+   RefPtr<layers::SourceSurfaceImage> image =
+       new layers::SourceSurfaceImage(data->mSurface.get());
+   // TODO: Take care of data->mAlphaType
+-  auto r = InitializeFrameWithResourceAndSize(global, aInit, image.forget());
++  auto r = InitializeFrameWithResourceAndSize(
++      global, aInit, image.forget(), data->mFromCanvas);
+   if (r.isErr()) {
+     aRv.ThrowTypeError(r.unwrapErr());
+     return nullptr;
+@@ -1955,6 +2087,39 @@ already_AddRefed<Promise> VideoFrame::CopyTo(
+   }
+   CombinedBufferLayout layout = r.unwrap();
+ 
++  // copyTo is a readback: a canvas-sourced frame is decided exactly as
++  // getImageData decides its readback, here and only here. The
++  // protected copy backs this read only; the frame's pixels are
++  // untouched, so drawing or encoding it still uses the real pixels.
++  RefPtr<VideoFrame> readbackFrame;
++  if (mFromCanvas) {
++    CanvasUtils::ImageExtraction extraction =
++        ImageExtractionForFrame(mParent.get(), mFromCanvas);
++    if (extraction == CanvasUtils::ImageExtraction::Placeholder ||
++        extraction == CanvasUtils::ImageExtraction::Randomize) {
++      RefPtr<gfx::SourceSurface> surface =
++          mResource->mImage->GetAsSourceSurface();
++      if (!surface) {
++        p->MaybeRejectWithTypeError("Failed to get the frame surface");
++        return p.forget();
++      }
++      auto protectedResult = ApplyCanvasExtraction(
++          surface, extraction,
++          mParent ? mParent->GetCookieJarSettings() : nullptr,
++          mParent ? mParent->PrincipalOrNull() : nullptr);
++      if (protectedResult.isErr()) {
++        p->MaybeRejectWithTypeError(protectedResult.unwrapErr().Message());
++        return p.forget();
++      }
++      RefPtr<layers::SourceSurfaceImage> protectedImage =
++          new layers::SourceSurfaceImage(protectedResult.unwrap().get());
++      readbackFrame = new VideoFrame(mParent.get(), protectedImage,
++                                     mResource->TryPixelFormat(), mCodedSize,
++                                     mVisibleRect, mDisplaySize, mDuration,
++                                     mTimestamp, mColorSpace, true);
++    }
++  }
++
+   if (aOptions.mFormat.WasPassed() &&
+       (aOptions.mFormat.Value() == VideoPixelFormat::RGBA ||
+        aOptions.mFormat.Value() == VideoPixelFormat::RGBX ||
+@@ -1980,7 +2145,8 @@ already_AddRefed<Promise> VideoFrame::CopyTo(
+       options.mFormat.Reset();
+ 
+       RefPtr<VideoFrame> rgbFrame =
+-          ConvertToRGBFrame(aOptions.mFormat.Value(), colorSpace);
++          (readbackFrame ? readbackFrame : this)
++              ->ConvertToRGBFrame(aOptions.mFormat.Value(), colorSpace);
+       if (!rgbFrame) {
+         p->MaybeRejectWithTypeError(
+             "Failed to convert videoframe in the defined format");
+@@ -1992,6 +2158,10 @@ already_AddRefed<Promise> VideoFrame::CopyTo(
+ 
+   Sequence<PlaneLayout> planeLayouts;
+   nsCString errorMessage;
++  // The protected copy, when there is one, is what this read returns.
++  VideoFrame::Resource* resource =
++      readbackFrame ? &readbackFrame->mResource.ref() : &mResource.ref();
++  Maybe<VideoFrame::Format> format = resource->mFormat;
+   bool ok =
+       ProcessTypedArraysFixed(aDestination, [&](const Span<uint8_t>& aData) {
+         if (aData.size_bytes() < layout.mAllocationSize) {
+@@ -1999,7 +2169,7 @@ already_AddRefed<Promise> VideoFrame::CopyTo(
+           return false;
+         }
+ 
+-        nsTArray<Format::Plane> planes = mResource->mFormat->Planes();
++        nsTArray<Format::Plane> planes = format->Planes();
+         MOZ_ASSERT(layout.mComputedLayouts.Length() == planes.Length());
+ 
+         // TODO: These jobs can be run in a thread pool (bug 1780656) to unblock
+@@ -2019,17 +2189,17 @@ already_AddRefed<Promise> VideoFrame::CopyTo(
+           // Copy pixels of `size` starting from `origin` on planes[i] to
+           // `aDestination`.
+           gfx::IntPoint origin(
+-              l.mSourceLeftBytes / mResource->mFormat->SampleBytes(planes[i]),
++              l.mSourceLeftBytes / format->SampleBytes(planes[i]),
+               l.mSourceTop);
+           gfx::IntSize size(
+-              l.mSourceWidthBytes / mResource->mFormat->SampleBytes(planes[i]),
++              l.mSourceWidthBytes / format->SampleBytes(planes[i]),
+               l.mSourceHeight);
+-          if (!mResource->CopyPlaneInto(
++          if (!resource->CopyPlaneInto(
+                   planes[i], {origin, size}, aData.From(destinationOffset),
+                   static_cast<size_t>(l.mDestinationStride))) {
+             errorMessage.Assign(
+                 nsPrintfCString("Failed to copy image data in %s plane",
+-                                mResource->mFormat->PlaneName(planes[i])));
++                                format->PlaneName(planes[i])));
+             return false;
+           }
+         }
+@@ -2186,7 +2356,7 @@ already_AddRefed<VideoFrame> VideoFrame::FromTransferred(
+ VideoFrameData VideoFrame::GetVideoFrameData() const {
+   return VideoFrameData(mResource->mImage.get(), mResource->TryPixelFormat(),
+                         mVisibleRect, mDisplaySize, mDuration, mTimestamp,
+-                        mColorSpace);
++                        mColorSpace, mFromCanvas);
+ }
+ 
+ already_AddRefed<VideoFrame> VideoFrame::ConvertToRGBFrame(
+@@ -2213,7 +2383,7 @@ already_AddRefed<VideoFrame> VideoFrame::ConvertToRGBFrame(
+   return MakeAndAddRef<VideoFrame>(
+       mParent.get(), img, Some(aFormat), mVisibleRect.Size(),
+       gfx::IntRect{{0, 0}, mVisibleRect.Size()}, mDisplaySize, mDuration,
+-      mTimestamp, ConvertToColorSpace(aColorSpace));
++      mTimestamp, ConvertToColorSpace(aColorSpace), mFromCanvas);
+ }
+ 
+ void VideoFrame::StartAutoClose() {
+@@ -2739,13 +2909,15 @@ bool VideoFrame::Format::IsYUV() const { return IsYUVFormat(mFormat); }
+  */
+ 
+ VideoFrame::Resource::Resource(const RefPtr<layers::Image>& aImage,
+-                               Maybe<class Format>&& aFormat)
+-    : mImage(aImage), mFormat(aFormat) {
++                               Maybe<class Format>&& aFormat, bool aFromCanvas)
++    : mImage(aImage), mFormat(aFormat), mFromCanvas(aFromCanvas) {
+   MOZ_ASSERT(mImage);
+ }
+ 
+ VideoFrame::Resource::Resource(const Resource& aOther)
+-    : mImage(aOther.mImage), mFormat(aOther.mFormat) {
++    : mImage(aOther.mImage),
++      mFormat(aOther.mFormat),
++      mFromCanvas(aOther.mFromCanvas) {
+   MOZ_ASSERT(mImage);
+ }
+ 
+diff --git a/dom/media/webcodecs/VideoFrame.h b/dom/media/webcodecs/VideoFrame.h
+index 8ee37c599f..8fccf0cf3e 100644
+--- a/dom/media/webcodecs/VideoFrame.h
++++ b/dom/media/webcodecs/VideoFrame.h
+@@ -64,7 +64,8 @@ struct VideoFrameData {
+   VideoFrameData(layers::Image* aImage, const Maybe<VideoPixelFormat>& aFormat,
+                  gfx::IntRect aVisibleRect, gfx::IntSize aDisplaySize,
+                  Maybe<uint64_t> aDuration, int64_t aTimestamp,
+-                 const VideoColorSpaceInternal& aColorSpace);
++                 const VideoColorSpaceInternal& aColorSpace,
++                 bool aFromCanvas = false);
+   VideoFrameData(const VideoFrameData& aData) = default;
+ 
+   const RefPtr<layers::Image> mImage;
+@@ -74,6 +75,10 @@ struct VideoFrameData {
+   const Maybe<uint64_t> mDuration;
+   const int64_t mTimestamp;
+   const VideoColorSpaceInternal mColorSpace;
++  // Whether the pixels came from a canvas. Carried through clone and
++  // transfer so copyTo applies the canvas extraction decision at
++  // readback; the frame's own pixels are never modified.
++  const bool mFromCanvas;
+ };
+ 
+ struct VideoFrameSerializedData : VideoFrameData {
+@@ -95,7 +100,8 @@ class VideoFrame final : public nsISupports,
+              const Maybe<VideoPixelFormat>& aFormat, gfx::IntSize aCodedSize,
+              gfx::IntRect aVisibleRect, gfx::IntSize aDisplaySize,
+              const Maybe<uint64_t>& aDuration, int64_t aTimestamp,
+-             const VideoColorSpaceInternal& aColorSpace);
++             const VideoColorSpaceInternal& aColorSpace,
++             bool aFromCanvas = false);
+   VideoFrame(nsIGlobalObject* aParent, const VideoFrameSerializedData& aData);
+   VideoFrame(const VideoFrame& aOther);
+ 
+@@ -195,6 +201,10 @@ class VideoFrame final : public nsISupports,
+   const gfx::IntRect& NativeVisibleRect() const { return mVisibleRect; }
+   already_AddRefed<layers::Image> GetImage() const;
+ 
++  // Whether the pixels came from a canvas. Set when constructed from a
++  // canvas source and carried through clone and transfer.
++  bool IsFromCanvas() const { return mFromCanvas; }
++
+   // Track a WebGPU ExternalTexture as being imported from this video frame.
+   // This ensures it will be correctly expired when the video frame is closed.
+   void TrackWebGPUExternalTexture(
+@@ -245,7 +255,8 @@ class VideoFrame final : public nsISupports,
+   // A class representing the VideoFrame's data.
+   class Resource final {
+    public:
+-    Resource(const RefPtr<layers::Image>& aImage, Maybe<Format>&& aFormat);
++    Resource(const RefPtr<layers::Image>& aImage, Maybe<Format>&& aFormat,
++             bool aFromCanvas = false);
+     Resource(const Resource& aOther);
+     ~Resource() = default;
+     Maybe<VideoPixelFormat> TryPixelFormat() const;
+@@ -257,6 +268,8 @@ class VideoFrame final : public nsISupports,
+     const RefPtr<layers::Image> mImage;
+     // Nothing() if mImage is not in VideoPixelFormat
+     const Maybe<Format> mFormat;
++    // Whether the image's pixels came from a canvas. See VideoFrameData.
++    const bool mFromCanvas;
+   };
+ 
+   nsCOMPtr<nsIGlobalObject> mParent;
+@@ -273,6 +286,10 @@ class VideoFrame final : public nsISupports,
+   Maybe<uint64_t> mDuration;
+   int64_t mTimestamp;
+   VideoColorSpaceInternal mColorSpace;
++  // Whether the frame's pixels came from a canvas. Mirrors
++  // mResource->mFromCanvas; kept on the frame for the paths that
++  // build a frame without a Resource still being consulted.
++  bool mFromCanvas;
+ 
+   // The following are used to help monitoring mResource release.
+   RefPtr<media::ShutdownWatcher> mShutdownWatcher = nullptr;
+make: Leaving directory '/home/rajkamal/repos/camoufox-worktrees/1133/browser'

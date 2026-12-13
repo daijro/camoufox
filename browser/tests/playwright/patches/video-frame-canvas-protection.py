@@ -1,5 +1,6 @@
 """
-VideoFrame copyTo of a canvas-sourced frame returns protected pixels.
+VideoFrame copyTo of a canvas-sourced frame returns protected pixels;
+the frame's own pixels are untouched.
 
 With canvas protection on (the launchers' canvas placeholder for a
 cross-OS identity, forced here with canvas_noise=True), getImageData
@@ -8,16 +9,27 @@ canvas returned the exact drawn pixels from copyTo: neither
 VideoFrame::CopyTo nor the constructors consulted
 CanvasUtils::ImageExtractionResult, so a page could read the
 unprotected canvas through WebCodecs and the two readbacks disagreed
-about the same content. webcodecs-canvas-protection.patch applies the
-same extraction decision to the snapshot surface at construction, for
-HTMLCanvasElement, OffscreenCanvas and ImageBitmap sources, so copyTo
-(and encoding) agree with canvas readback.
+about the same content.
 
-The probe draws a deterministic per-pixel pattern, then compares
-getImageData and VideoFrame(...).copyTo against the drawn colours for
-each source. Protected readback differs from the drawn pattern in
-most channels and differs between two reads; unprotected readback
-matches the pattern exactly.
+webcodecs-canvas-protection.patch marks frames (and ImageBitmaps) that
+came from a canvas and applies the getImageData extraction decision
+only at copyTo readback. The frame's pixels are left alone, so drawing
+or encoding a canvas-sourced frame uses the real pixels, and a photo
+that never touched a canvas reads back unchanged.
+
+Cases:
+  protected   copyTo of a canvas, OffscreenCanvas and canvas-backed
+              ImageBitmap frame differs from the drawn pattern and
+              between two reads, like getImageData.
+  worker      a canvas-sourced frame transferred to a worker still
+              reads back protected there.
+  photo       a VideoFrame built from a photo (an <img> decoded from a
+              data URL, never drawn to a canvas) reads back the exact
+              pixels, unchanged.
+  drawback    drawing a protected frame (via ImageBitmap) onto a fresh
+              canvas and reading that canvas back still shows protected
+              data, consistent with the frame's copyTo: the protection
+              is a property of the source, not of the copy.
 
     python browser/tests/playwright/patches/video-frame-canvas-protection.py
 """
@@ -73,7 +85,7 @@ PROBE = """<body><script>
       return buf;
     };
     const first = await copied(), second = await copied();
-    return {wrong: wrongBGRA(first), differ: differ(first, second)};
+    return {wrong: wrongBGRA(first), differ: differ(first, second), buf: first};
   };
 
   const out = {};
@@ -89,15 +101,65 @@ PROBE = """<body><script>
     imageWrong += (image1[o] !== r) + (image1[o + 1] !== g) + (image1[o + 2] !== b);
   }
   out.imageData = {wrong: imageWrong, differ: differ(image1, image2)};
-  out.canvas = await copyFrame(() => new VideoFrame(canvas, {timestamp: 0}));
+  const canvasFrame = await copyFrame(() => new VideoFrame(canvas, {timestamp: 0}));
+  out.canvas = {wrong: canvasFrame.wrong, differ: canvasFrame.differ};
 
   const offscreen = new OffscreenCanvas(W, H);
   fill(offscreen.getContext('2d'));
-  out.offscreen = await copyFrame(() => new VideoFrame(offscreen, {timestamp: 0}));
+  const offscreenFrame = await copyFrame(() => new VideoFrame(offscreen, {timestamp: 0}));
+  out.offscreen = {wrong: offscreenFrame.wrong, differ: offscreenFrame.differ};
 
   const bitmap = await createImageBitmap(canvas);
-  out.bitmap = await copyFrame(() => new VideoFrame(bitmap, {timestamp: 0}));
+  const bitmapFrame = await copyFrame(() => new VideoFrame(bitmap, {timestamp: 0}));
+  out.bitmap = {wrong: bitmapFrame.wrong, differ: bitmapFrame.differ};
   bitmap.close();
+
+  // Worker route: a canvas-sourced frame transferred to a worker must
+  // still read back protected there, not raw.
+  const workerCode = `
+    onmessage = async (e) => {
+      const frame = e.data;
+      const buf = new Uint8Array(${64} * ${64} * 4);
+      await frame.copyTo(buf, {format: 'BGRA'});
+      frame.close();
+      postMessage(buf);
+    };`;
+  const worker = new Worker(URL.createObjectURL(new Blob([workerCode])));
+  const workerBuf = await new Promise((resolve) => {
+    worker.onmessage = (e) => resolve(e.data);
+    worker.postMessage(new VideoFrame(canvas, {timestamp: 0}), []);
+  });
+  worker.terminate();
+  out.worker = {wrong: wrongBGRA(workerBuf)};
+
+  // Photo route: a VideoFrame built from an <img> decoded from a data
+  // URL (never drawn to a canvas) must read back the exact pixels.
+  const photoCanvas = document.createElement('canvas');
+  photoCanvas.width = photoCanvas.height = W;
+  fill(photoCanvas.getContext('2d'));
+  const img = new Image();
+  img.src = photoCanvas.toDataURL('image/png');
+  await img.decode();
+  const photoFrame = await copyFrame(() => new VideoFrame(img, {timestamp: 0}));
+  out.photo = {wrong: photoFrame.wrong, differ: photoFrame.differ};
+
+  // Drawing a protected frame back onto a fresh canvas must still show
+  // protected, copyTo-consistent data: the drawn copy carries the mark,
+  // so its readback is protected too and agrees with the frame's copyTo
+  // buffer channel for channel.
+  const drawnBackCanvas = document.createElement('canvas');
+  drawnBackCanvas.width = drawnBackCanvas.height = W;
+  const drawnCtx = drawnBackCanvas.getContext('2d');
+  const frameForBitmap = new VideoFrame(canvas, {timestamp: 0});
+  const frameBitmap = await createImageBitmap(frameForBitmap);
+  frameForBitmap.close();
+  drawnCtx.drawImage(frameBitmap, 0, 0);
+  frameBitmap.close();
+  const drawnBack = drawnCtx.getImageData(0, 0, W, H).data;
+  out.drawback = {
+    wrong: wrongBGRA(drawnBack),
+    agreeWithCopyTo: differ(drawnBack, canvasFrame.buf),
+  };
 
   document.body.dataset.r = JSON.stringify(out);
 })().catch(e => { document.body.dataset.r = JSON.stringify({error: String(e)}); });
@@ -105,9 +167,9 @@ PROBE = """<body><script>
 
 
 def main() -> int:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
-    with Camoufox(**launch_kwargs(os="windows", canvas_noise=True,
+    with Camoucat(**launch_kwargs(os="windows", canvas_noise=True,
                                   i_know_what_im_doing=True)) as browser:
         page = browser.new_page()
         page.set_content(PROBE)
@@ -132,11 +194,37 @@ def main() -> int:
         if sane and differ <= MIN_DIFFER:
             failures.append(f"{source}: two copyTo reads agree (differ={differ})")
 
+    # Worker route: the transferred frame must not leak raw pixels.
+    worker_wrong = got["worker"]["wrong"]
+    print(f"worker: copyTo wrong={worker_wrong}/{CHANNELS}")
+    if worker_wrong <= MIN_WRONG:
+        failures.append(f"worker: transferred VideoFrame.copyTo returns the drawn pixels (wrong={worker_wrong})")
+
+    # Photo route: never drawn to a canvas, so readback is exact.
+    photo = got["photo"]
+    print(f"photo: copyTo wrong={photo['wrong']}/{CHANNELS}, two reads differ={photo['differ']}/{BYTES}")
+    if photo["wrong"] != 0:
+        failures.append(f"photo: VideoFrame.copyTo does not return the exact pixels (wrong={photo['wrong']})")
+    if photo["differ"] != 0:
+        failures.append(f"photo: two copyTo reads differ (differ={photo['differ']})")
+
+    # Drawing back: still protected, and consistent with copyTo.
+    drawback = got["drawback"]
+    print(f"drawback: getImageData wrong={drawback['wrong']}/{CHANNELS}, "
+          f"bytes differing from copyTo={drawback['agreeWithCopyTo']}/{BYTES}")
+    if drawback["wrong"] <= MIN_WRONG:
+        failures.append(f"drawback: drawing a protected frame back exposes the drawn pixels (wrong={drawback['wrong']})")
+    if sane and drawback["agreeWithCopyTo"] > MIN_DIFFER:
+        failures.append(
+            f"drawback: drawn-back readback disagrees with copyTo "
+            f"(differ={drawback['agreeWithCopyTo']}/{BYTES})")
+
     if failures:
         for failure in failures:
             print(f"FAIL: {failure}")
         return 1
-    print("PASS: VideoFrame.copyTo of canvas-sourced frames is protected like getImageData")
+    print("PASS: canvas-sourced VideoFrame.copyTo is protected at readback only; "
+          "frames keep their pixels, photos pass through, workers and draw-backs stay protected")
     return 0
 
 
