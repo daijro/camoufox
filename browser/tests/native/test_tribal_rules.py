@@ -759,12 +759,19 @@ def test_media_codec_spoofing_answers_decoding_info():
         assert mime in patch, f"{mime} dropped from the spoofed codec scope: {why}"
     assert "DecodeSupport::SoftwareDecode" in patch, why
     # Fallback only: the real answer is computed (and kept) before the
-    # spoofed one is consulted, in the synchronous query.
+    # spoofed one is consulted, in the synchronous query. Bound the search
+    # to this method's body: searching to the end of the patch would still
+    # match a later fallback if this one were removed.
     is_supported = patch.index("media::DecodeSupportSet PDMFactorySupport::IsSupported(")
-    assert patch.index("SpoofedDecodeSupport(", is_supported) > is_supported, why
-    # The strict probe (cache off) consults the same scoped answer.
+    is_supported_body = patch[
+        is_supported : patch.index("PDMFactorySupport::IsSupportedAsync(", is_supported)
+    ]
+    assert "SpoofedDecodeSupport(" in is_supported_body, why
+    # The strict probe (cache off) consults the same scoped answer; its body
+    # ends at the next file's diff header.
     strict = patch.index("PDMFactory::StrictSupportsAsync(")
-    assert patch.index("SpoofedDecodeSupport(", strict) > strict, why
+    strict_body = patch[strict : patch.index("diff --git ", strict)]
+    assert "SpoofedDecodeSupport(" in strict_body, why
     # The browser guard that exercises the built browser is registered.
     guards = (REPO_ROOT / "ci" / "run_patch_guards.py").read_text(encoding="utf-8")
     assert '"media-codec-decoding-info"' in guards, why

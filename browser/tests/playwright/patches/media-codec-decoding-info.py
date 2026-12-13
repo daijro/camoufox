@@ -15,12 +15,10 @@ MP4/Matroska already claimed, and only where no real decoder answered.
 
 PASS: with the key set, canPlayType() is "probably" for avc1, MediaSource
 agrees, and decodingInfo() supports the MP4 AVC+AAC and HEVC
-configurations; with the key unset the same probes report unsupported.
-On a host with a system H.264 decoder the unset answers are supported too
-and the control leg fails there; browser/tests/native/
-test_tribal_rules.py::test_media_codec_spoofing_answers_decoding_info
-holds the hook in the patch itself so that vacuity cannot resurrect the
-bug silently.
+configurations; with the key unset the two APIs agree, whatever the host's
+own decoders answer. browser/tests/native/test_tribal_rules.py::
+test_media_codec_spoofing_answers_decoding_info holds the hook in the patch
+itself so that vacuity cannot resurrect the bug silently.
 """
 
 import sys
@@ -87,10 +85,16 @@ def main() -> int:
 
     control = probe()
     print(f"  media:spoof_codecs unset: {control}")
-    if control["canPlayType"] != "":
-        failures.append(f"control canPlayType(avc1) is {control['canPlayType']!r}, want ''")
-    if control["decodingAvcAac"] is not False:
-        failures.append(f"control decodingInfo(mp4 avc1+aac) is {control['decodingAvcAac']!r}, want unsupported")
+    # Without the key the answer comes from the host's decoders, so a host
+    # with H.264/AAC legitimately supports both. Check that the two APIs
+    # agree, not a fixed answer.
+    can_play = control["canPlayType"] != ""
+    decoding = control["decodingAvcAac"]
+    if decoding not in (True, False) or can_play != decoding:
+        failures.append(
+            f"control unset: canPlayType(avc1) is {control['canPlayType']!r}, "
+            f"decodingInfo(mp4 avc1+aac) is {decoding!r}; they must agree"
+        )
 
     for failure in failures:
         print(f"FAIL: {failure}")
