@@ -73,10 +73,10 @@ ON_TIME = 3
 
 
 def probe(binary, os_name):
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     prefs = {"privacy.reduceTimerPrecision": False}
-    with Camoufox(executable_path=str(binary), headless=False, os=os_name, firefox_user_prefs=prefs,
+    with Camoucat(executable_path=str(binary), headless=False, os=os_name, firefox_user_prefs=prefs,
                   i_know_what_im_doing=True) as browser:
         page = browser.new_page()
         page.set_content(PAGE)

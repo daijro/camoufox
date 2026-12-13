@@ -68,11 +68,11 @@ def check(label, out, expected):
 
 
 async def run(binary, gpus):
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
     launch_gpu, *context_gpus = gpus
     failures = []
-    async with AsyncCamoufox(headless="virtual", os="linux", executable_path=str(binary),
+    async with AsyncCamoucat(headless="virtual", os="linux", executable_path=str(binary),
                              webgl_config=launch_gpu, i_know_what_im_doing=True) as browser:
         page = await browser.new_page()
         await page.goto("about:blank")
@@ -93,7 +93,7 @@ async def run(binary, gpus):
             failures += check(gpu[1], json.loads(await context_page.evaluate(PROBE)),
                               ["Mozilla", gpu[1], *gpu])
 
-    async with AsyncCamoufox(headless="virtual", os="linux", executable_path=str(binary),
+    async with AsyncCamoucat(headless="virtual", os="linux", executable_path=str(binary),
                              webgl_config=launch_gpu, i_know_what_im_doing=True,
                              firefox_user_prefs={
                                  "privacy.fingerprintingProtection": True,
@@ -107,8 +107,8 @@ async def run(binary, gpus):
 
 
 def main() -> int:
-    from camoufox.fingerprints import is_software_renderer
-    from camoufox.webgl import firefox_gpus
+    from camoucat.fingerprints import is_software_renderer
+    from camoucat.webgl import firefox_gpus
 
     gpus = sorted(gpu for gpu in firefox_gpus("linux") if not is_software_renderer(gpu[1]))
     # The launch GPU, then two contexts' GPUs from different vendors.

@@ -56,7 +56,7 @@ def web_content_processes(binary: Path) -> list[tuple[int, str]]:
 
 
 def main() -> int:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     binary = resolve_binary()
     site = tempfile.mkdtemp()
@@ -68,7 +68,7 @@ def main() -> int:
     url = f"http://127.0.0.1:{server.server_address[1]}/index.html"
 
     try:
-        with Camoufox(
+        with Camoucat(
             headless=True,
             executable_path=str(binary),
             i_know_what_im_doing=True,

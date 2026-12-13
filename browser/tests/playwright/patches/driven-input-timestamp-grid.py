@@ -59,7 +59,7 @@ def on_grid(gap):
 
 
 def probe(binary, os_name):
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     # getCoalescedEvents() needs a secure context, which a loopback http page is.
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
@@ -68,7 +68,7 @@ def probe(binary, os_name):
     # recordings were made without it, so the guard reads the stamps unclamped.
     prefs = {"privacy.reduceTimerPrecision": False}
     try:
-        with Camoufox(executable_path=str(binary), headless=False, os=os_name, firefox_user_prefs=prefs,
+        with Camoucat(executable_path=str(binary), headless=False, os=os_name, firefox_user_prefs=prefs,
                       i_know_what_im_doing=True) as browser:
             page = browser.new_page()
             page.goto(f"http://127.0.0.1:{server.server_address[1]}/")

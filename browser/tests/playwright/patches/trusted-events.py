@@ -14,10 +14,10 @@ ArrowDown, which goes through HTMLSelectElement::UserFinishedInteracting. The
 events select_option produces must be byte-identical to it.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoufox-bin python browser/tests/playwright/patches/trusted-events.py
+    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/trusted-events.py
 (without the env var it uses the camoufox-managed browser download.)
 Against an unpackaged objdir build, run `make -C browser stage-fonts` first: these launch
-through AsyncCamoufox, which sets FONTCONFIG_FILE, and a build with no bundled
+through AsyncCamoucat, which sets FONTCONFIG_FILE, and a build with no bundled
 fonts fails startup in a way that surfaces as a confusing TargetClosedError.
 
 What PASS means:
@@ -43,7 +43,7 @@ import sys
 import tempfile
 from typing import Any, Dict, List
 
-from camoufox.async_api import AsyncCamoufox
+from camoucat.async_api import AsyncCamoucat
 from helpers import launch_kwargs
 
 OPTIONS = '<option value="a">a</option><option value="b">b</option><option value="c">c</option>'
@@ -126,7 +126,7 @@ def shape(events: List[Dict[str, Any]], *types: str) -> List[Dict[str, Any]]:
 
 async def main() -> int:
     results: Dict[str, bool] = {}
-    async with AsyncCamoufox(**launch_kwargs(os="linux")) as browser:
+    async with AsyncCamoucat(**launch_kwargs(os="linux")) as browser:
         page = await browser.new_page()
         await page.set_content(PAGE)
         rec = Recorder(page)
