@@ -42,9 +42,9 @@ PROBE = """() => {
 
 
 def main() -> int:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
-    with Camoufox(executable_path=str(resolve_binary()), headless=True, os="linux",
+    with Camoucat(executable_path=str(resolve_binary()), headless=True, os="linux",
                   config={"webGl:parameters": SPOOF}, i_know_what_im_doing=True) as browser:
         page = browser.new_page()
         page.goto("about:blank")

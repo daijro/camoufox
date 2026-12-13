@@ -18,7 +18,7 @@ auto-granted with media.navigator.permission.disabled -- which is also how a
 stock browser comes to expose labels (an active capture).
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoufox-bin python3 browser/tests/playwright/patches/media-devices-coherence.py
+    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python3 browser/tests/playwright/patches/media-devices-coherence.py
 
 What PASS means, for each spoofed OS and for the camera-only identity:
     * pre-grant: <=1 audioinput, <=1 videoinput, 0 audiooutput, no labels;
@@ -34,7 +34,7 @@ What PASS means, for each spoofed OS and for the camera-only identity:
 import asyncio
 import sys
 
-from camoufox.async_api import AsyncCamoufox
+from camoucat.async_api import AsyncCamoucat
 from helpers import launch_kwargs
 
 SPOOFED_OSES = ["windows", "macos", "linux"]
@@ -55,7 +55,7 @@ GUM_JS = """async (c) => {
 
 async def _check(spoofed_os, config=None) -> bool:
     label = f"[{spoofed_os}{' camera-only' if config else ''}]"
-    async with AsyncCamoufox(**launch_kwargs(
+    async with AsyncCamoucat(**launch_kwargs(
         os=spoofed_os,
         firefox_user_prefs={"media.navigator.permission.disabled": True},
         config=config,

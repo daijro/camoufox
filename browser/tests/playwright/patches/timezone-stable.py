@@ -35,10 +35,10 @@ EXPECTED = [["America/New_York", 300], ["America/New_York", 300]]
 
 
 async def main() -> int:
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
     passed = True
-    async with AsyncCamoufox(headless=True, os="linux", config={"timezone": "Asia/Tokyo"},
+    async with AsyncCamoucat(headless=True, os="linux", config={"timezone": "Asia/Tokyo"},
                              i_know_what_im_doing=True,
                              executable_path=str(resolve_binary())) as browser:
         context = await browser.new_context(timezone_id="America/New_York")
