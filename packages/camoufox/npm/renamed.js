@@ -4,5 +4,3 @@ process.emitWarning(
   "DeprecationWarning",
   "CAMOUFOX_RENAMED",
 );
-// Node prints a warning on the next tick, after a short command has exited.
-await new Promise(setImmediate);
