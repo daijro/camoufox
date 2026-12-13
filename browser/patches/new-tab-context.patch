@@ -1,0 +1,22 @@
+diff --git a/browser/base/content/browser-commands.js b/browser/base/content/browser-commands.js
+index 757c5b1..57888df 100644
+--- a/browser/base/content/browser-commands.js
++++ b/browser/base/content/browser-commands.js
+@@ -269,6 +269,17 @@ var BrowserCommands = {
+             relatedToCurrent,
+             resolveOnNewTabCreated: resolve,
+           };
++          if (
++            !werePassedURL &&
++            !searchClipboard &&
++            (where == "tab" || where == "tabshifted") &&
++            Services.prefs.getBoolPref("camoucat.tabs.inheritContext", false)
++          ) {
++            const id = window.gBrowser?.selectedTab?.userContextId;
++            if (id) {
++              options.userContextId = id;
++            }
++          }
+           if (!werePassedURL && searchClipboard) {
+             let clipboard = readFromClipboard();
+             clipboard =
