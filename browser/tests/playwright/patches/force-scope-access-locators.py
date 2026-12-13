@@ -49,7 +49,7 @@ import sys
 import time
 from typing import Any, Dict
 
-from camoufox.async_api import AsyncCamoufox
+from camoucat.async_api import AsyncCamoucat as AsyncCamoufox
 from helpers import launch_kwargs
 
 PAGE = """
