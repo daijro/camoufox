@@ -1,6 +1,6 @@
 make: Entering directory '/home/rajkamal/repos/camoufox-worktrees/1133/browser'
 diff --git a/dom/canvas/CanvasUtils.cpp b/dom/canvas/CanvasUtils.cpp
-index 17bfd46974..686677b835 100644
+index 17bfd46974..084ce4e2c9 100644
 --- a/dom/canvas/CanvasUtils.cpp
 +++ b/dom/canvas/CanvasUtils.cpp
 @@ -30,9 +30,11 @@
@@ -15,7 +15,7 @@ index 17bfd46974..686677b835 100644
  #include "nsIScriptError.h"
  #include "nsIScriptObjectPrincipal.h"
  #include "nsPrintfCString.h"
-@@ -566,6 +568,43 @@ ImageExtraction ImageExtractionResult(dom::OffscreenCanvas* aOffscreenCanvas,
+@@ -566,6 +568,54 @@ ImageExtraction ImageExtractionResult(dom::OffscreenCanvas* aOffscreenCanvas,
    return ImageExtraction::Unrestricted;
  }
  
@@ -28,8 +28,19 @@ index 17bfd46974..686677b835 100644
 +  nsPIDOMWindowInner* window = aGlobal ? aGlobal->GetAsInnerWindow() : nullptr;
 +  Document* doc = window ? window->GetExtantDoc() : nullptr;
 +  if (!doc) {
-+    // No document to decide against (a worker global); an OffscreenCanvas
-+    // source decides for itself through the overload above.
++    // No document (a worker global): the global itself answers the
++    // targets, as an OffscreenCanvas in that worker would be decided.
++    if (!aGlobal) {
++      return ImageExtraction::Unrestricted;
++    }
++    if (aGlobal->ShouldResistFingerprinting(
++            RFPTarget::EfficientCanvasRandomization)) {
++      return ImageExtraction::EfficientRandomize;
++    }
++    if (aGlobal->ShouldResistFingerprinting(RFPTarget::CanvasRandomization) ||
++        aGlobal->ShouldResistFingerprinting(RFPTarget::WebGLRandomization)) {
++      return ImageExtraction::Randomize;
++    }
 +    return ImageExtraction::Unrestricted;
 +  }
 +
@@ -60,7 +71,7 @@ index 17bfd46974..686677b835 100644
                            dom::CanvasContextType* const out_type) {
    if (str.EqualsLiteral("2d")) {
 diff --git a/dom/canvas/CanvasUtils.h b/dom/canvas/CanvasUtils.h
-index ff8d4fd4c2..fcc28c77d2 100644
+index ff8d4fd4c2..a43279f3c0 100644
 --- a/dom/canvas/CanvasUtils.h
 +++ b/dom/canvas/CanvasUtils.h
 @@ -12,6 +12,8 @@
@@ -72,15 +83,14 @@ index ff8d4fd4c2..fcc28c77d2 100644
  class nsIPrincipal;
  
  namespace mozilla {
-@@ -83,6 +85,13 @@ ImageExtraction ImageExtractionResult(dom::HTMLCanvasElement* aCanvasElement,
+@@ -83,6 +85,12 @@ ImageExtraction ImageExtractionResult(dom::HTMLCanvasElement* aCanvasElement,
  ImageExtraction ImageExtractionResult(dom::OffscreenCanvas* aOffscreenCanvas,
                                        JSContext* aCx, nsIPrincipal* aPrincipal);
  
 +// The extraction decision for a source that carries no canvas element
 +// of its own (an ImageBitmap): the creating realm's targets decide, as
-+// a canvas in that realm would be treated. Workers have no document to
-+// decide against; their OffscreenCanvas sources are decided by the
-+// OffscreenCanvas overloads above.
++// a canvas in that realm would be treated. In a worker the global
++// itself answers the targets.
 +ImageExtraction ImageExtractionResultForGlobal(nsIGlobalObject* aGlobal);
 +
  // Make a double out of |v|, treating undefined values as 0.0 (for
