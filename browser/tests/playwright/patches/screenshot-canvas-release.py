@@ -28,10 +28,10 @@ HEAP = 'return Cc["@mozilla.org/memory-reporter-manager;1"].getService(Ci.nsIMem
 
 
 def main() -> int:
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
     port = free_port()
-    with Camoufox(**launch_kwargs(args=marionette_args(), env=marionette_env(), firefox_user_prefs={"marionette.port": port},
+    with Camoucat(**launch_kwargs(args=marionette_args(), env=marionette_env(), firefox_user_prefs={"marionette.port": port},
                                   i_know_what_im_doing=True)) as browser:
         page = browser.new_page(viewport={"width": WIDTH, "height": HEIGHT})
         page.set_content('<body style="margin:0;background:#234">x</body>')
