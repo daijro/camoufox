@@ -1,19 +1,18 @@
 diff --git a/widget/headless/HeadlessScreenHelper.cpp b/widget/headless/HeadlessScreenHelper.cpp
-index 02bd76ba38..e7cb5a6326 100644
+index 02bd76ba38..ee9f8fc12c 100644
 --- a/widget/headless/HeadlessScreenHelper.cpp
 +++ b/widget/headless/HeadlessScreenHelper.cpp
-@@ -4,7 +4,10 @@
+@@ -4,7 +4,9 @@
  
  #include "HeadlessScreenHelper.h"
  
 +#include "MaskConfig.hpp"
  #include "mozilla/RefPtr.h"
 +#include "mozilla/StaticPrefs_layout.h"
-+#include "nsCoord.h"
  #include "mozilla/dom/DOMTypes.h"
  #include "nsTArray.h"
  #include "prenv.h"
-@@ -30,8 +33,31 @@ LayoutDeviceIntRect HeadlessScreenHelper::GetScreenRect() {
+@@ -30,8 +32,22 @@ LayoutDeviceIntRect HeadlessScreenHelper::GetScreenRect() {
  HeadlessScreenHelper::HeadlessScreenHelper() {
    AutoTArray<RefPtr<Screen>, 1> screenList;
    LayoutDeviceIntRect rect = GetScreenRect();
@@ -24,21 +23,12 @@ index 02bd76ba38..e7cb5a6326 100644
 +  // placed at the identity's window.screenX/screenY, so a window placed past
 +  // 1366 had its date picker pushed off its input. Device pixels, as in
 +  // virtual-display-claimed-screen.patch.
-+  auto width = MaskConfig::GetUint32("screen.width");
-+  auto height = MaskConfig::GetUint32("screen.height");
-+  if (width && *width && height && *height) {
-+    const double prefScale = StaticPrefs::layout_css_devPixelsPerPx();
-+    const double scale = prefScale > 0.0 ? prefScale : 1.0;
-+    rect = LayoutDeviceIntRect(0, 0, NSToIntRound(*width * scale),
-+                               NSToIntRound(*height * scale));
-+    auto avail = MaskConfig::GetRect("screen.availLeft", "screen.availTop",
-+                                     "screen.availWidth", "screen.availHeight");
-+    availRect = avail ? LayoutDeviceIntRect(NSToIntRound((*avail)[0] * scale),
-+                                            NSToIntRound((*avail)[1] * scale),
-+                                            NSToIntRound((*avail)[2] * scale),
-+                                            NSToIntRound((*avail)[3] * scale))
-+                            .Intersect(rect)
-+                      : rect;
++  const double prefScale = StaticPrefs::layout_css_devPixelsPerPx();
++  if (auto claimed =
++          MaskConfig::GetClaimedScreen(prefScale > 0.0 ? prefScale : 1.0)) {
++    const auto& [r, a] = *claimed;
++    rect = LayoutDeviceIntRect(r[0], r[1], r[2], r[3]);
++    availRect = LayoutDeviceIntRect(a[0], a[1], a[2], a[3]).Intersect(rect);
 +  }
    auto ret = MakeRefPtr<Screen>(
 -      rect, rect, 24, 24, 0, DesktopToLayoutDeviceScale(),
