@@ -38,6 +38,7 @@ be listed there.
 | `font-system-fonts-css2.patch` | `navigator.platform`, `window.devicePixelRatio` |
 | `force-default-pointer.patch` | `navigator.maxTouchPoints` |
 | `geolocation-spoofing.patch` | `geolocation:*` |
+| `headless-claimed-screen.patch` | `screen.width`, `screen.height`, `screen.avail*` (headless reports the claimed screen, not a fixed 1366x768) |
 | `locale-spoofing.patch` | `locale:*`, `navigator.language` |
 | `media-codec-spoofing.patch` | `media:spoof_codecs` (bypasses `PDMFactory::Supports()` in `MP4Decoder`/`MatroskaDecoder` so `canPlayType()`/`isTypeSupported()` don't leak system codec libraries, and answers `decodingInfo()` to match) |
 | `media-device-spoofing.patch` | `mediaDevices:*` |
@@ -147,9 +148,23 @@ These patches carry upstream Firefox changes that `browser/upstream.sh`'s
 version does not have yet. Drop each one when the Firefox it moves to ships
 the change.
 
-None at present. Firefox 159 ships the startup import of the bundled OneCRL
-list ([Bug 2084311](https://bugzilla.mozilla.org/show_bug.cgi?id=2084311)),
-which `remote-security-settings.patch` carried for 158.0.1.
+- `windows-import-lib-dist-subdir.patch`: [Bug 2062341](https://bugzilla.mozilla.org/show_bug.cgi?id=2062341),
+  in Firefox 160. `browser/app/installation_dir_layout/` builds two DLLs
+  named InstallationDirLayout, `single/` and `versioned/` (the latter under
+  `DIST_SUBDIR`), and 159 installs both import libraries to
+  `dist/lib/InstallationDirLayout.lib`. A Windows build cross-compiled from
+  Linux installs with `nsinstall -R`, which unlinks and symlinks; when the two
+  directories build in parallel one of them finds the other's link and fails
+  with "cannot make symbolic link ...: File exists" (the v159.0-beta.44
+  Windows x86_64 build, release run 46591040940). The fix puts each import
+  library under `dist/lib/` plus its `DIST_SUBDIR`, as the DLL already is.
+  Nothing links against InstallationDirLayout.lib (the DLL is loaded with
+  `LoadLibraryExW`). The patch touches only the build backend, so it changes
+  nothing in the browser that ships.
+
+Firefox 159 ships the startup import of the bundled OneCRL list
+([Bug 2084311](https://bugzilla.mozilla.org/show_bug.cgi?id=2084311)), which
+`remote-security-settings.patch` carried for 158.0.1.
 
 ## Playwright
 

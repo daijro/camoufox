@@ -35,7 +35,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import resolve_binary  # noqa: E402
 
-CAMOUFOX = files("camoucore.camoufox")
+CAMOUFOX = files("camoucore.camoucat")
 
 HOSTS = [f"127.0.0.{n}" for n in range(1, 9)]
 
@@ -70,7 +70,7 @@ class Quiet(SimpleHTTPRequestHandler):
 
 
 async def main() -> int:
-    from camoufox.async_api import AsyncCamoufox
+    from camoucat.async_api import AsyncCamoucat
 
     candidates = json.loads((CAMOUFOX / "fonts.json").read_text())["win"]
     root = Path(__file__).resolve().parent / "assets"
@@ -79,7 +79,7 @@ async def main() -> int:
     port = server.server_address[1]
 
     # The launch level allows every candidate; the context narrows both lists.
-    async with AsyncCamoufox(headless=True, os="windows", config={"fonts": candidates},
+    async with AsyncCamoucat(headless=True, os="windows", config={"fonts": candidates},
                              i_know_what_im_doing=True,
                              executable_path=str(resolve_binary())) as browser:
         launch_page = await browser.new_page()

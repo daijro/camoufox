@@ -7,7 +7,7 @@ to browser/settings/properties.json, and validate_config() drops any key it does
 recognise -- printing "Skipping unknown patch media:spoof_codecs" and moving on.
 The documented usage,
 
-    AsyncCamoufox(config={"media:spoof_codecs": True})
+    AsyncCamoucat(config={"media:spoof_codecs": True})
 
 therefore did nothing at all: the key never reached the browser, so the feature
 could not be switched on through the supported path.

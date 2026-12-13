@@ -1,0 +1,19 @@
+diff --git a/toolkit/xre/nsXREDirProvider.cpp b/toolkit/xre/nsXREDirProvider.cpp
+index 2f4f5aab15..4606b2c130 100644
+--- a/toolkit/xre/nsXREDirProvider.cpp
++++ b/toolkit/xre/nsXREDirProvider.cpp
+@@ -1335,12 +1335,12 @@ nsresult nsXREDirProvider::AppendFromAppData(nsIFile* aFile, bool aIsDotted) {
+   // TODO: Bug 1990407 - Evaluate if refactoring might be required there in the
+   // future?
+   if (gAppData->profile) {
++    // Camoufox: the legacy home is the hidden directory the profiles are
++    // kept in, as on Thunderbird. Undotted, this was an empty ~/camoufox.
+     nsAutoCString profile;
+-#  if defined(MOZ_THUNDERBIRD)
+     if (gAppData->profile[0] != '.') {
+       profile.Assign('.');
+     }
+-#  endif
+     profile.Append(gAppData->profile);
+     MOZ_TRY(aFile->AppendRelativeNativePath(profile));
+   } else {

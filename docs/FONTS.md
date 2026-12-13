@@ -1,11 +1,11 @@
 # Bundled fonts: what ships, what is reported, how to verify
 
-Camoufox ships its own fonts so that font enumeration and text rendering are a
+Camoucat ships its own fonts so that font enumeration and text rendering are a
 property of the *claimed* OS rather than of the host. There are two halves: a
 font bundle (`browser/bundle/fonts/`) and one fontconfig per OS
 (`browser/bundle/fontconfig/<os>/fonts.conf`). The data the launcher draws from
 (`fonts.json`, `font-bases.json`, `font-groups.json` and `essential-fonts.json`
-in the driver's [`camoucore/camoufox/`](https://github.com/CamouBrowser/camoucore/blob/main/python/camoufox/src), in
+in the driver's [`camoucore/camoucat/`](https://github.com/CamouBrowser/camoucore/blob/main/python/camoucat/src), in
 camoucore) is generated against that bundle and must be regenerated
 with it. The marker fonts and Windows 11 marker fonts, in `markerFonts` and
 `windows11MarkerFonts` of the driver's `launcher-constants.json`, are
@@ -83,12 +83,16 @@ fonts actually available. What differs is how they are gated:
   `font-hijacker.patch` adds only the files directly in `fonts/` (Firefox's
   `TwemojiMozilla.ttf`), as stock does, never the group subdirectories.
   `browser/tests/playwright/patches/bare-launch-host-fonts.py` checks it.
-- **On macOS, bare launches and macOS identities use the host's font list.**
-  Loading bundled fallback fonts on a bare launch can cause WebRender to draw
-  glyphs from a different font in the GPU process. When the bundle is active,
-  files holding a hidden system face (a PostScript name starting with `.`) are
-  skipped because WebRender resolves those names to the host's copy (#918).
-  Check font registration on a Mac with `browser/scripts/check-macos-hidden-fonts.py`.
+- **On Windows, a launch without the launcher's config gets the host's fonts
+  too.** It claims no OS, so it is treated as a native Windows identity: of
+  `fonts/`, DirectWrite registers `TwemojiMozilla.ttf` alone (#1045).
+- **On macOS, a launch without the launcher's config and a macOS identity get
+  the host's fonts alone.** Stock macOS Firefox bundles none, and WebRender,
+  which loads a font by its name, draws the glyphs of the host's font of that
+  name (#1160). For an identity of another OS, a file holding a hidden system
+  face (a PostScript name starting with `.`) is never activated, because the
+  host's copy wins there too (#918). Check both on a Mac with
+  `browser/scripts/check-macos-hidden-fonts.py`.
 
 This replaced the 455 `<glob>` duplicate-face rejects the Windows fontconfig used
 to carry. They were redundant under grouping and also unsound: 114 bundled

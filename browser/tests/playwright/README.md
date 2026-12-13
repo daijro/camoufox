@@ -20,9 +20,9 @@ Each guard belongs to one of three groups (`GROUPS` in
 A new guard must be added to a group; `ci/tests` fails until it is.
 
 ```bash
-python3 -m ci.run_patch_guards --binary /path/to/camoufox-bin
-python3 -m ci.run_patch_guards --binary /path/to/camoufox-bin --group automation
-python3 -m ci.run_patch_guards --binary /path/to/camoufox-bin --only isolated-evaluate
+python3 -m ci.run_patch_guards --binary /path/to/camoucat-bin
+python3 -m ci.run_patch_guards --binary /path/to/camoucat-bin --group automation
+python3 -m ci.run_patch_guards --binary /path/to/camoucat-bin --only isolated-evaluate
 ```
 
 ### `juggler/` — unit tests for Juggler's input modules
@@ -37,7 +37,7 @@ paste and auto-Shift modifier timing, a plain ES module that runs under Node.
 node --test browser/tests/juggler/*.test.mjs
 ```
 
-### `camoufox/` — Camoufox's own Playwright tests
+### `camoufox/` — Camoucat's own Playwright tests
 
 Tests for behaviour upstream Playwright has no equivalent for, or asserts the
 opposite of on purpose. `ci/suite.py` overlays them onto the upstream checkout
@@ -62,5 +62,5 @@ upstream has to be written in the skiplist with a reason. How the suite runs:
 ```bash
 make -C browser tests                  # the whole suite
 make -C browser tests headful=true     # ... headed
-python3 -m ci.run_playwright --binary /path/to/camoufox-bin --shard 3/6
+python3 -m ci.run_playwright --binary /path/to/camoucat-bin --shard 3/6
 ```

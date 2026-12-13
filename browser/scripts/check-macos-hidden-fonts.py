@@ -7,7 +7,7 @@ in the parent draws the browser's UI with the wrong glyphs (#918). A bare launch
 must also keep bundled fallback fonts like Roboto out of the font list. Run this
 on a Mac:
 
-    python3 scripts/check-macos-hidden-fonts.py --binary Camoufox.app/Contents/MacOS/camoufox
+    python3 scripts/check-macos-hidden-fonts.py --binary Camoucat.app/Contents/MacOS/camoucat
 """
 
 import json

@@ -97,9 +97,9 @@ def same_input(page):
 
 
 def globals_of(binary, server, url, driven):
-    from camoufox.sync_api import Camoufox
+    from camoucat.sync_api import Camoucat
 
-    from camoufox import DefaultAddons
+    from camoucat import DefaultAddons
 
     server.arrived = threading.Event()
     # uBlock's content script runs when it likes, and wraps what it touches.
@@ -108,7 +108,7 @@ def globals_of(binary, server, url, driven):
     # (AboutReaderChild -> Readerable.isProbablyReaderable), which defines
     # Location and DOMRectList on the page's window at whatever point the
     # input has reached by then. Off in both runs, so neither races the input.
-    with Camoufox(executable_path=str(binary), headless=True, os="linux",
+    with Camoucat(executable_path=str(binary), headless=True, os="linux",
                   exclude_addons=[DefaultAddons.UBO],
                   firefox_user_prefs={"reader.parse-on-load.enabled": False}) as browser:
         page = browser.new_page()
