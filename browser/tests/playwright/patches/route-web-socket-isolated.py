@@ -2,7 +2,7 @@
 Verify route_web_socket() fails loudly under world isolation (#775, interim).
 
 Playwright implements WebSocket routing by replacing window.WebSocket from an
-init script and exposing a '__pwWebSocketBinding' in the default world. Camoufox
+init script and exposing a '__pwWebSocketBinding' in the default world. Camoucat
 runs that world as a sandbox the page cannot see (FrameTree.js), so the mock
 landed where page script never looks: a socket the page itself opened was never
 intercepted, the handler never fired, and the caller got no error. This guard
@@ -13,7 +13,7 @@ why the upstream route_web_socket tests stay in ISOLATION_HANGS
 (ci/run_playwright.py): they assert working routing, not just a loud refusal.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoufox-bin python browser/tests/playwright/patches/route-web-socket-isolated.py
+    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/route-web-socket-isolated.py
 Against an unpackaged objdir build, run `make -C browser stage-fonts` first.
 
 What PASS means:
@@ -32,7 +32,7 @@ import asyncio
 import sys
 from typing import Any, Dict, Optional
 
-from camoufox.async_api import AsyncCamoufox
+from camoucat.async_api import AsyncCamoucat
 from helpers import launch_kwargs
 
 
@@ -59,7 +59,7 @@ async def _error_of(coro: Any) -> Optional[str]:
 async def _run_isolated() -> bool:
     results: Dict[str, Any] = {}
     print("\n=== isolation on (shipped default) ===")
-    async with AsyncCamoufox(**launch_kwargs(os="linux")) as browser:
+    async with AsyncCamoucat(**launch_kwargs(os="linux")) as browser:
         context = await browser.new_context()
         page = await context.new_page()
         await page.set_content("<!doctype html><title>probe</title>")
@@ -114,7 +114,7 @@ async def _run_isolated() -> bool:
 async def _run_main_world() -> bool:
     results: Dict[str, Any] = {}
     print("\n=== isolation off (disableWorldIsolation) ===")
-    async with AsyncCamoufox(
+    async with AsyncCamoucat(
         **launch_kwargs(
             os="linux",
             config={"disableWorldIsolation": True},

@@ -52,13 +52,7 @@ const kWebSocketRouteBinding = '__pwWebSocketBinding';
 const kWebSocketRouteDispatch = '__pwWebSocketDispatch';
 
 function rejectWebSocketRoute() {
-  let isolationDisabled = false;
-  try {
-    isolationDisabled = ChromeUtils.camouGetBool('disableWorldIsolation', false);
-  } catch (e) {
-    // No readable launch config: the shipped default is isolation on.
-  }
-  if (isolationDisabled)
+  if (ChromeUtils.camouGetBool('disableWorldIsolation', false))
     return;
   throw new Error("route_web_socket() is not supported under world isolation: " +
     "Playwright installs its WebSocket mock and '__pwWebSocketBinding' in the isolated world, " +
