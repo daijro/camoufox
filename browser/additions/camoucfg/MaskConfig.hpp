@@ -542,6 +542,17 @@ struct ClaimedScreen {
   std::array<int32_t, 4> avail;
 };
 
+// A panel's length in device pixels from its rounded CSS length: panels come in
+// multiples of 8, so 1382 at 2.5 is 3456 px (1382.4 CSS px, which stock keeps
+// for device-width), not 3455.
+inline int32_t PanelPixels(int64_t aCss, double aScale) {
+  const auto nearest = static_cast<int32_t>(std::lround(aCss * aScale));
+  for (int32_t px = nearest - 8; px <= nearest + 8; ++px) {
+    if (px > 0 && px % 8 == 0 && std::lround(px / aScale) == aCss) return px;
+  }
+  return nearest;
+}
+
 inline std::optional<ClaimedScreen> GetClaimedScreen(double aScale) {
   auto width = GetUint32("screen.width");
   auto height = GetUint32("screen.height");
@@ -556,9 +567,14 @@ inline std::optional<ClaimedScreen> GetClaimedScreen(double aScale) {
   auto px = [aScale](int64_t v) {
     return static_cast<int32_t>(std::lround(v * aScale));
   };
-  return ClaimedScreen{{0, 0, px(*width), px(*height)},
-                       {px(avail[0]), px(avail[1]), px(avail[2]),
-                        px(avail[3])}};
+  const int32_t panelWidth = PanelPixels(*width, aScale);
+  const int32_t panelHeight = PanelPixels(*height, aScale);
+  // An available rect as wide or tall as the screen is so in device pixels too.
+  return ClaimedScreen{
+      {0, 0, panelWidth, panelHeight},
+      {px(avail[0]), px(avail[1]),
+       avail[2] == *width ? panelWidth : px(avail[2]),
+       avail[3] == *height ? panelHeight : px(avail[3])}};
 }
 
 // Helpers for WebGL

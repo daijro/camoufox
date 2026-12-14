@@ -155,11 +155,13 @@ def main() -> int:
         if got != want:
             failures.append(f"a {size[0]}x{size[1]} window on a 1920x1080 screen: {got}, expected {want}")
     # A page asked to be smaller than that window keeps its size.
-    for asked in ({"window.innerWidth": 1200, "window.innerHeight": 700}, {"window.innerHeight": 700}):
+    for asked, outer in (({"window.innerWidth": 1200, "window.innerHeight": 700}, [1252, 837]),
+                         ({"window.innerHeight": 700}, [1920, 837])):
         got = frames(binary, {**window(1920, 1080), **asked}, STARTUP)
         print(f"  the same screen filled, with {asked}: {got}")
-        if got["maximized"]:
-            failures.append(f"a page of {asked} in a maximized window: {got}")
+        want = {"maximized": False, "outer": outer, "sides": 52}
+        if got != want:
+            failures.append(f"a page of {asked} in a maximized window: {got}, expected {want}")
     for failure in failures:
         print(f"FAIL: {failure}")
     if failures:
