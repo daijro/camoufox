@@ -93,7 +93,7 @@ def test_stage_without_a_release_pin_uses_the_committed_one(tmp_path, monkeypatc
     data = xpi(version="1.75.4")
     pin = {"version": "1.75.4", "sha256": hashlib.sha256(data).hexdigest(),
            "url": "https://addons.mozilla.org/firefox/downloads/file/1/ublock_origin-1.75.4.xpi"}
-    monkeypatch.delenv("CAMOUFOX_UBO", raising=False)
+    monkeypatch.delenv("CAMOUCAT_UBO", raising=False)
     monkeypatch.setattr(fetch_ubo, "resolve", lambda: pin)
     monkeypatch.setattr(fetch_ubo, "newest", lambda: pytest.fail("a build must not take AMO's newest"))
     monkeypatch.setattr(fetch_ubo, "get", lambda url, timeout: data if url == pin["url"] else pytest.fail(url))
@@ -124,7 +124,7 @@ def test_another_addon_or_a_weaker_hash_is_refused(record):
 def test_stage_extracts_the_pinned_release_beside_the_binary(tmp_path, monkeypatch):
     data = xpi()
     pin = fetch_ubo.pin_from_amo(amo(data))
-    monkeypatch.setenv("CAMOUFOX_UBO", json.dumps(pin))
+    monkeypatch.setenv("CAMOUCAT_UBO", json.dumps(pin))
     monkeypatch.setattr(fetch_ubo, "resolve", lambda: pytest.fail("a release's pin must not be re-resolved"))
     monkeypatch.setattr(fetch_ubo, "get", lambda url, timeout: data if url == pin["url"] else pytest.fail(url))
     (tmp_path / "addons" / "UBO").mkdir(parents=True)
@@ -166,7 +166,7 @@ def test_a_release_bundles_the_ubo_its_tests_ran_with():
     assert any("fetch-ubo.py resolve" in s.get("run", "") for s in jobs["ubo"]["steps"])
     assert jobs["tests"]["with"]["ubo"] == pin
     assert "ubo" in jobs["build-browser"]["needs"]
-    assert jobs["build-browser"]["env"]["CAMOUFOX_UBO"] == pin
+    assert jobs["build-browser"]["env"]["CAMOUCAT_UBO"] == pin
     publish = next(s for s in jobs["publish-browser"]["steps"] if "ci.release manifest" in s.get("run", ""))
     assert publish["env"]["UBO"] == pin and '--ubo "$UBO"' in publish["run"]
 
@@ -176,11 +176,11 @@ def test_a_release_bundles_the_ubo_its_tests_ran_with():
     resolve = tests["jobs"]["resolve"]
     assert resolve["outputs"]["ubo"] == "${{ steps.ubo.outputs.pin }}"
     step = next(s for s in resolve["steps"] if s.get("id") == "ubo")
-    assert step["env"]["CAMOUFOX_UBO"] == "${{ inputs.ubo }}"
+    assert step["env"]["CAMOUCAT_UBO"] == "${{ inputs.ubo }}"
     build = tests["jobs"]["build"]["steps"]
     staged = [s for s in build if "fetch-ubo.py stage" in s.get("run", "")]
     assert len(staged) == 2, "both the built and the restored browser bundle this run's uBO"
-    assert all(s["env"]["CAMOUFOX_UBO"] == "${{ needs.resolve.outputs.ubo }}" for s in staged)
+    assert all(s["env"]["CAMOUCAT_UBO"] == "${{ needs.resolve.outputs.ubo }}" for s in staged)
 
 
 def test_the_manifest_names_the_bundled_ubo():
@@ -241,13 +241,13 @@ def test_a_first_run_reads_the_bundled_selfie_where_storage_has_nothing(tmp_path
     ubo = staged(tmp_path)
     start = (ubo / "js" / "start.js").read_text(encoding="utf-8")
     cache = (ubo / "js" / "cachestorage.js").read_text(encoding="utf-8")
-    assert "    if ( lastVersionInt === 0 ) {\n        µb.camoufoxSeed = true;\n" in start
+    assert "    if ( lastVersionInt === 0 ) {\n        µb.camoucatSeed = true;\n" in start
     assert cache.index("const seed = (( ) => {") < cache.index("    const api = {\n")
     chain = cache[cache.index("        get(argbin) {"):]
     assert chain.index("exGet(cacheAPIs[fastCache]") < chain.index("exGet(extensionStorage") \
         < chain.index("exGet(seed, wanted, outbin)"), "the seed only fills what uBO's storage lacks"
     layer = fetch_ubo.SEED_LAYER
-    assert "if ( µb.camoufoxSeed !== true ) { return out; }" in layer
+    assert "if ( µb.camoucatSeed !== true ) { return out; }" in layer
     assert "sameSelection(µb.selectedFilterLists, idx.selectedFilterLists) === false" in layer
     assert "fetch(" in layer and "http" not in layer, "the seed is read from the package only"
 
@@ -311,7 +311,7 @@ def test_the_generating_copy_posts_its_selfie_and_starts_unseeded(tmp_path):
 
 
 def package(tmp_path, manifest_name, version="1.76.0"):
-    path = tmp_path / "camoufox.zip"
+    path = tmp_path / "camoucat.zip"
     with zipfile.ZipFile(path, "w") as z:
         z.writestr(manifest_name, json.dumps({"version": version}))
         z.writestr("camoucat-bin", "")
@@ -326,10 +326,10 @@ def seed_dir(tmp_path):
 
 
 @pytest.mark.parametrize("manifest", ["addons/UBO/manifest.json",
-                                      "Camoufox.app/Contents/Resources/addons/UBO/manifest.json"])
+                                      "Camoucat.app/Contents/Resources/addons/UBO/manifest.json"])
 def test_a_release_carries_the_seed_beside_its_ubo(tmp_path, manifest, monkeypatch):
     monkeypatch.syspath_prepend(str(BROWSER_ROOT / "scripts"))
-    spec = importlib.util.spec_from_file_location("camoufox_package", BROWSER_ROOT / "scripts" / "package.py")
+    spec = importlib.util.spec_from_file_location("camoucat_package", BROWSER_ROOT / "scripts" / "package.py")
     package_py = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(package_py)
 
@@ -363,7 +363,7 @@ def test_every_browser_ci_tests_or_ships_carries_the_seed():
     build = tests["jobs"]["build"]["steps"]
     names = [s.get("name", "") for s in build]
     seed = names.index("Seed the bundled uBlock Origin")
-    upload = next(i for i, s in enumerate(build) if (s.get("with") or {}).get("name") == "camoufox-dist")
+    upload = next(i for i, s in enumerate(build) if (s.get("with") or {}).get("name") == "camoucat-dist")
     assert seed < upload, "the build job uploads the browser it seeded"
     assert "seed-ubo.sh seeded/bin" in build[seed]["run"]
     fetch = "".join(s.get("run", "") for s in tests["jobs"]["fetch-browser"]["steps"])

@@ -13,7 +13,7 @@ diff --git a/dom/canvas/OffscreenCanvas.cpp b/dom/canvas/OffscreenCanvas.cpp
        contextType = CanvasContextType::WebGL1;
        break;
      case OffscreenRenderingContextId::Webgl2:
-+      // Camoufox: a canvas element offers no WebGL2 with webgl.enable-webgl2
++      // Camoucat: a canvas element offers no WebGL2 with webgl.enable-webgl2
 +      // off (CanvasUtils::GetCanvasContextType); this one did, so a device
 +      // claimed without WebGL2 still had one here, on the host's parameters.
 +      if (!StaticPrefs::webgl_enable_webgl2()) {

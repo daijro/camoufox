@@ -27,7 +27,7 @@ Run from any venv that has playwright:
     python browser/tests/playwright/patches/touchscreen-digitizer.py --binary /path/to/camoucat-bin
 
 Which binary is tested, in order of precedence:
-    --binary <path> | $CAMOUFOX_EXECUTABLE_PATH | $CAMOUFOX_BINARY | the in-tree build
+    --binary <path> | $CAMOUCAT_EXECUTABLE_PATH | $CAMOUCAT_BINARY | the in-tree build
 """
 
 import asyncio
@@ -194,7 +194,7 @@ def compare(actual: Dict[str, Any], expected: Dict[str, Any]) -> bool:
 async def main() -> int:
     binary = resolve_binary()
     if not binary.exists():
-        print(f"FATAL: no camoufox binary found (looked for {binary})")
+        print(f"FATAL: no camoucat binary found (looked for {binary})")
         return 1
 
     print(f"Binary: {binary}")

@@ -15,7 +15,7 @@ A local page fetches itself every 250 ms and the ad script every 500 ms, through
 a proxy that refuses every CONNECT: the ad fetch can only succeed as uBO's
 redirect to its neutered surrogate, so its first success is when uBO filters.
 
-    seeded   the build carries camoufox-seed/ beside its uBO
+    seeded   the build carries camoucat-seed/ beside its uBO
     stall    no same-origin request waits over STALL_S in the first OBSERVE_S
     filters  uBO filters within FILTER_S of the page's navigation
     served   uBO saved a selfie and no compiled list, so it compiled none
@@ -171,7 +171,7 @@ def main() -> int:
     from camoucat.sync_api import Camoucat
 
     binary = resolve_binary()
-    seed = Path(get_addon_path(DefaultAddons.UBO.name, binary), "camoufox-seed", "index.json")
+    seed = Path(get_addon_path(DefaultAddons.UBO.name, binary), "camoucat-seed", "index.json")
     if not seed.is_file():
         print(f"FAIL: the build carries no uBO seed at {seed} (scripts/fetch-ubo.py seed)")
         return 1

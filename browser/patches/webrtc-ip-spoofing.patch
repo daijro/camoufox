@@ -258,7 +258,7 @@ index 74ec5d7..e754f69 100644
  
  namespace mozilla {
  
-+// Camoufox: ICE candidate priorities for the fabricated host candidates,
++// Camoucat: ICE candidate priorities for the fabricated host candidates,
 +// measured from real Firefox (constant across sessions). host UDP / host TCP.
 +static constexpr uint32_t kHostUdpPriority = 2122252543u;
 +static constexpr uint32_t kHostTcpPriority = 2105524479u;
@@ -287,7 +287,7 @@ index 74ec5d7..e754f69 100644
      MOZ_CRASH("Failed to create a promise!");
    }
  
-+  // Camoufox: the stats continuation has no `this`, so resolve the spoof IP now.
++  // Camoucat: the stats continuation has no `this`, so resolve the spoof IP now.
 +  auto ipv4Opt = SpoofIP(false);
 +  auto ipv6Opt = SpoofIP(true);
 +  bool shouldSanitizeStats = ipv4Opt || ipv6Opt;
@@ -299,7 +299,7 @@ index 74ec5d7..e754f69 100644
 -           window = mWindow](UniquePtr<dom::RTCStatsReportInternal>&& aReport) {
 +          [promise, window = mWindow, shouldSanitizeStats, ipv4Opt, ipv6Opt](
 +              UniquePtr<dom::RTCStatsReportInternal>&& aReport) {
-+            // Camoufox: Sanitize IP addresses in stats before exposing to JS
++            // Camoucat: Sanitize IP addresses in stats before exposing to JS
 +            if (shouldSanitizeStats && aReport) {
 +              for (auto& candStat : aReport->mIceCandidateStats) {
 +                // Only this side's candidates carry our address, and an mDNS
@@ -355,7 +355,7 @@ index 74ec5d7..e754f69 100644
      const std::string& ufrag) {
    STAMP_TIMECARD(mTimeCard, "Send Ice Candidate to content");
 +
-+  // Camoufox: remember a real host candidate, so one is fabricated only when
++  // Camoucat: remember a real host candidate, so one is fabricated only when
 +  // ICE surfaced none.
 +  if (candidate.find(" typ host") != std::string::npos) {
 +    mSurfacedHostCandidate = true;
@@ -692,7 +692,7 @@ index 74ec5d7..e754f69 100644
    // 12. If connectionIceConnectionStateChanged is true, fire an event
    //     named iceconnectionstatechange at connection.
    if (connectionIceConnectionStateChanged) {
-+    // Camoufox: behind a TCP proxy, ICE fails almost immediately and gathering
++    // Camoucat: behind a TCP proxy, ICE fails almost immediately and gathering
 +    // never reaches "complete" (no null-candidate event fires), so the
 +    // gathering-complete trigger never runs. The ICE connection state DOES
 +    // change (-> Failed within ~20ms), and by now SetLocalDescription has
@@ -703,11 +703,11 @@ index 74ec5d7..e754f69 100644
 +        mIceConnectionState == RTCIceConnectionState::Disconnected ||
 +        mIceConnectionState == RTCIceConnectionState::Connected ||
 +        mIceConnectionState == RTCIceConnectionState::Completed) {
-+      // Camoufox: when ICE failed before gathering ever started (forced proxy,
++      // Camoucat: when ICE failed before gathering ever started (forced proxy,
 +      // no TURN), stock Firefox's observable sequence is still
 +      // new -> gathering -> [candidates] -> complete -> null candidate. Walk
 +      // it here around the fabricated candidates, otherwise the page sits at
-+      // "new" forever, which no real Firefox does (daijro/camoufox#774).
++      // "new" forever, which no real Firefox does (daijro/camoucat#774).
 +      const bool replayGathering =
 +          mIceConnectionState == RTCIceConnectionState::Failed &&
 +          mIceGatheringState == RTCIceGatheringState::New;
@@ -739,7 +739,7 @@ index 74ec5d7..e754f69 100644
      return;
    }
  
-+  // Camoufox: a gather that surfaced no host candidate still reports them
++  // Camoucat: a gather that surfaced no host candidate still reports them
 +  // before end-of-candidates, as stock does.
 +  if (state == dom::RTCIceGathererState::Complete) {
 +    MaybeFabricateHostCandidates();
@@ -785,7 +785,7 @@ index 74ec5d7..e754f69 100644
 -  nsCOMPtr<nsIHttpChannelInternal> httpChannelInternal = GetChannel();
 -  if (!httpChannelInternal) {
 -    return false;
-+  // Camoufox: about:blank, srcdoc, blob: and data: documents have no HTTP
++  // Camoucat: about:blank, srcdoc, blob: and data: documents have no HTTP
 +  // channel, so stock gathers in them as if no proxy were set, and STUN
 +  // leaves around the proxy from the real address. They run for the document
 +  // that made them: ask the nearest one loaded over HTTP.
@@ -852,7 +852,7 @@ index ce785e2..fdeb867 100644
 +  bool ShouldSpoofCandidateIP() const;
 +  nsresult SanitizeSDPForIPLeak(std::string& sdp);
 +  std::string SpoofCandidateIP(const std::string& candidate);
-+  // Camoufox: when spoofing is on and no host candidate reached the page,
++  // Camoucat: when spoofing is on and no host candidate reached the page,
 +  // surface the pair a real gather reports. Never a srflx, which only a STUN
 +  // answer can produce.
 +  void MaybeFabricateHostCandidates();
@@ -863,7 +863,7 @@ index ce785e2..fdeb867 100644
    unsigned int mDataChannelsClosed = 0;
  
    bool mForceIceTcp;
-+  // Camoufox: set once a host candidate reached content (real or fabricated),
++  // Camoucat: set once a host candidate reached content (real or fabricated),
 +  // with the UDP host's port, so a gather never brings a second host set.
 +  bool mSurfacedHostCandidate = false;
 +  uint16_t mSurfacedHostUdpPort = 0;
@@ -901,7 +901,7 @@ index f15df437c8..824c40de63 100644
  #include "prnetdb.h"
  #include "runnable_utils.h"
  
-+// Camoufox: for the identity's ephemeral port range in CreateSocket.
++// Camoucat: for the identity's ephemeral port range in CreateSocket.
 +#include "MaskConfig.hpp"
 +#include "mozilla/RandomNum.h"
 +
@@ -912,7 +912,7 @@ index f15df437c8..824c40de63 100644
                                                nr_socket_local_listen,
                                                nr_socket_local_accept};
  
-+// Camoufox: the range this host's kernel gives a socket bound to port 0.
++// Camoucat: the range this host's kernel gives a socket bound to port 0.
 +#if defined(XP_WIN) || defined(XP_MACOSX)
 +static constexpr std::pair<uint16_t, uint16_t> kHostEphemeralPorts{49152, 65535};
 +#else
@@ -942,7 +942,7 @@ index f15df437c8..824c40de63 100644
 -      *sock = new NrTcpSocket(config);
 -    } else {
 -      *sock = new NrSocket();
-+  // Camoufox: a UDP socket's port reaches the page in its ICE candidates. When
++  // Camoucat: a UDP socket's port reaches the page in its ICE candidates. When
 +  // the identity's OS gives out ephemeral ports from another range than this
 +  // host does, pick one from the identity's range, at random as its kernel
 +  // would, so a Windows identity on Linux never shows a Linux port.
@@ -1012,7 +1012,7 @@ index 9a3aa1311a..e564905a2e 100644
      MOZ_MTLOG(ML_INFO, "Error finding local stun addresses");
    } else {
      for (int i = 0; i < addr_ct; ++i) {
-+      // Camoufox: a host on an IPv4-only network has no routable IPv6
++      // Camoucat: a host on an IPv4-only network has no routable IPv6
 +      // address to gather candidates from.
 +      char ip[INET6_ADDRSTRLEN];
 +      net::NetAddr netAddr;

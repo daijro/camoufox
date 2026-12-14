@@ -194,7 +194,7 @@ index c0bd92f276..f604d14eaa 100644
      MOZ_ALWAYS_SUCCEEDS(bc->SetCurrentInnerWindowId(mInnerWindow->WindowID()));
    }
  
-+  // Camoufox: Auto-apply stored timezone when navigating to new document
++  // Camoucat: Auto-apply stored timezone when navigating to new document
 +  // This ensures timezone persists across page navigations within same context
 +  {
 +    const uint32_t userContextId =
@@ -238,7 +238,7 @@ index 2da511a657..3b4f16cd41 100644
      return;
    }
  
-+  // Camoufox: apply the launch-level timezone eagerly, in every process, so
++  // Camoucat: apply the launch-level timezone eagerly, in every process, so
 +  // Date and Intl report it from the very first read. The per-context
 +  // window.setTimezone() path still takes precedence per realm.
 +  if (auto tz = MaskConfig::GetString("timezone")) {
@@ -285,7 +285,7 @@ index f8563ba6eb..ad144a8d36 100644
      data->mScope->DisconnectGlobalTeardownObservers();
    }
  
-+  // Camoufox: Apply per-context timezone override to this worker's JS realm.
++  // Camoucat: Apply per-context timezone override to this worker's JS realm.
 +  // All worker types (dedicated, shared, service) inherit userContextId from
 +  // the parent BrowserContext via OriginAttributes. Firefox creates separate
 +  // worker instances per userContextId, so per-context lookup always works.
@@ -310,7 +310,7 @@ index 55c8db661d..8472a8d11a 100644
  extern JS_PUBLIC_API void ResetTimeZone();
  
  extern JS_PUBLIC_API bool SetTimeZoneOverride(const char* timezoneId);
-+// Camoufox: per-context timezone override
++// Camoucat: per-context timezone override
 +extern JS_PUBLIC_API bool SetRealmTimeZoneOverride(JSContext* cx, const char* timezoneId);
  
  class ClippedTime;
@@ -391,7 +391,7 @@ index 0684f1be95..b0ef2b39a5 100644
 -  // global timezone overrides via JS::SetTimeZoneOverride().
 -  // The DateTimeInfo class was refactored to use std::string instead of
 -  // RefPtr<TimeZoneString>, and no longer supports per-realm timezones.
-+  // Camoufox: restore per-context timezone support
++  // Camoucat: restore per-context timezone support
 +#if JS_HAS_INTL_API
 +  RefPtr<JS::TimeZoneString> tzOverride = behaviors_.timeZoneOverride();
 +  if (tzOverride) {
@@ -415,7 +415,7 @@ index 087f93b90d..bf36a670eb 100644
  #if JS_HAS_INTL_API
    // Date-time info for realms with non-default time zones.
    js::UniquePtr<js::DateTimeInfo> dateTimeInfo_;
-+  // Camoufox: the override dateTimeInfo_ was built for.
++  // Camoucat: the override dateTimeInfo_ was built for.
 +  RefPtr<JS::TimeZoneString> dateTimeInfoZone_;
  #endif
  

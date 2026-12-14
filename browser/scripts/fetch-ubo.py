@@ -29,12 +29,12 @@ reaches the browser only as a reviewed commit. uBO's code runs in every page
 and can change what a page observes: 1.76.0 moved RegExp in the global order
 of every tab after the first (main-world-eval-globals.py), where stock and
 1.75.4 keep it in place. A release hands the same pin to its tests and to every
-build through CAMOUFOX_UBO; without it, `stage` uses data/ubo.json.
+build through CAMOUCAT_UBO; without it, `stage` uses data/ubo.json.
 
     scripts/fetch-ubo.py resolve      # print the committed pin (JSON); `pin` step output
     scripts/fetch-ubo.py newest       # print AMO's newest release as a pin, to review a bump
     scripts/fetch-ubo.py stage DIR    # extract the pinned release into DIR/addons/UBO/
-    scripts/fetch-ubo.py seed BINARY  # generate the selfie with that build (Linux; needs the camoufox driver)
+    scripts/fetch-ubo.py seed BINARY  # generate the selfie with that build (Linux; needs the camoucat driver)
     scripts/fetch-ubo.py inject ZIP SEED  # add a generated seed to a packaged release
 """
 import argparse, hashlib, io, json, os, shutil, sys, tempfile, time, urllib.request, zipfile
@@ -45,7 +45,7 @@ AUTO_UPDATE_DEFAULT = "    autoUpdate: true,\n"
 # The selfie a profile's first run reads: index.json and one file per storage
 # key, so the extension reads only the keys uBO asks for, as text, never one
 # 50 MB JSON document.
-SEED_DIR = "camoufox-seed"
+SEED_DIR = "camoucat-seed"
 
 # js/cachestorage.js: a last layer under uBO's own two (its IndexedDB cache and
 # storage.local). It answers only on a first run (start.js sets the flag where
@@ -54,17 +54,17 @@ SEED_DIR = "camoufox-seed"
 # would have saved its own selfie, so a kept profile's next launch reads it from
 # storage like any warm install.
 SEED_LAYER = """\
-    // camoufox: the selfie bundled with this build (camoufox-seed/), for a
+    // camoucat: the selfie bundled with this build (camoucat-seed/), for a
     // profile's first run, so uBO starts like a warm install rather than
     // compiling every list while its webRequest listener holds each request.
     const seed = (( ) => {
-        const base = '/camoufox-seed/';
+        const base = '/camoucat-seed/';
         const served = new Map();
         let index;
         const readIndex = ( ) => {
             if ( index === undefined ) {
                 index = fetch(`${base}index.json`).then(r => r.json()).catch(reason => {
-                    ubolog(`camoufox seed: ${reason}`);
+                    ubolog(`camoucat seed: ${reason}`);
                     return null;
                 });
             }
@@ -89,7 +89,7 @@ SEED_LAYER = """\
                 await extensionStorage.set(entries);
                 await api.set({ assetCacheRegistry: registry });
             } catch (reason) {
-                ubolog(`camoufox seed: ${reason}`);
+                ubolog(`camoucat seed: ${reason}`);
             }
         };
         const readOne = async (idx, key) => {
@@ -104,7 +104,7 @@ SEED_LAYER = """\
                 return;
             }
             const text = await fetch(base + idx.files[key]).then(r => r.text()).catch(reason => {
-                ubolog(`camoufox seed: ${reason}`);
+                ubolog(`camoucat seed: ${reason}`);
             });
             if ( typeof text !== 'string' || text === '' ) { return; }
             if ( served.size === 0 ) {
@@ -114,10 +114,10 @@ SEED_LAYER = """\
             return text;
         };
         return {
-            name: 'camoufoxSeed',
+            name: 'camoucatSeed',
             async get(keys) {
                 const out = {};
-                if ( µb.camoufoxSeed !== true ) { return out; }
+                if ( µb.camoucatSeed !== true ) { return out; }
                 const idx = await readIndex();
                 if ( idx === null ) { return out; }
                 await Promise.all(keys.map(async key => {
@@ -135,7 +135,7 @@ SEED_EDITS = (
     (
         os.path.join("js", "start.js"),
         "    if ( lastVersionInt === 0 ) {\n        vAPI.net.unsuspend({ all: true, discard: true });\n",
-        "    if ( lastVersionInt === 0 ) {\n        µb.camoufoxSeed = true;\n"
+        "    if ( lastVersionInt === 0 ) {\n        µb.camoucatSeed = true;\n"
         "        vAPI.net.unsuspend({ all: true, discard: true });\n",
     ),
     (
@@ -206,7 +206,7 @@ def get(url, timeout):
     """GET with retries: a CDN hiccup should not fail a release."""
     for attempt in range(4):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "camoufox-build"})
+            req = urllib.request.Request(url, headers={"User-Agent": "camoucat-build"})
             with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
                 return resp.read()
         except OSError as e:
@@ -249,11 +249,11 @@ def newest():
 
 
 def pin_from_env():
-    """CAMOUFOX_UBO, the pin a release resolved once; None when unset."""
-    raw = os.environ.get("CAMOUFOX_UBO", "").strip()
+    """CAMOUCAT_UBO, the pin a release resolved once; None when unset."""
+    raw = os.environ.get("CAMOUCAT_UBO", "").strip()
     if not raw:
         return None
-    return check_pin(json.loads(raw), "CAMOUFOX_UBO")
+    return check_pin(json.loads(raw), "CAMOUCAT_UBO")
 
 
 def freeze_lists(addon_dir):

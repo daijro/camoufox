@@ -15,7 +15,7 @@ FULLY_OBSCURED, nsWindow::OnVisibilityNotifyEvent marks the toplevel occluded,
 and MediaDevices::MaybeResumeDeviceExposure holds device exposure for an
 inactive browsing context. Nothing else a page reads changed (visibilityState,
 focus/blur, hasFocus, rAF cadence, IntersectionObserver, timers, :focus-visible
-all equal on and off the root -- Camoufox's own focus handling hides the
+all equal on and off the root -- Camoucat's own focus handling hides the
 second gate from them). The root stays 1x1 (tribal rule
 virtual-display-default-1x1x24, throughput); virtual-display-off-root-not-occluded.patch
 stops a window outside the root counting as occluded. The patch also focuses a

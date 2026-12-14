@@ -6,7 +6,7 @@
 # _responseBodyChunks, but only offered them to Network.getResponseBody when the
 # request succeeded; on aStatusCode != 0 it deleted the chunks, so
 # response.body() threw "Request ... is not found" and lost the data
-# (daijro/camoufox#999). The bytes delivered before the failure are now stored,
+# (daijro/camoucat#999). The bytes delivered before the failure are now stored,
 # while requestfailed and request.failure() still report the error.
 
 import asyncio

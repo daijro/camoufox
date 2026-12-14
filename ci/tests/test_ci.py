@@ -1,7 +1,7 @@
 """Self-tests for the repo-wide CI pipeline.
 
 The pipeline's job is to run the right suite against the right browser and
-report honestly. These cover Camoufox's own stages and this repository's data
+report honestly. These cover Camoucat's own stages and this repository's data
 (the skiplist, ci/sundial.yml, the workflows). The stages shared with Camouwolf
 (sundial redaction, sharding, version resolution, results, the summary) are
 tested where they live, in camoucore's browser-ci/tests.
@@ -21,7 +21,7 @@ import pytest
 
 from ci._util import CI_DIR as CI_ROOT
 from ci._util import REPO_ROOT, read_upstream_sh
-from ci.pw_camoufox_plugin import load_skiplist, parse_shard, skip_reason
+from ci.pw_camoucat_plugin import load_skiplist, parse_shard, skip_reason
 from ci.summarize import validate_skiplist
 
 
@@ -64,7 +64,7 @@ def test_an_unreasoned_skip_is_rejected(tmp_path):
 
 
 def test_a_replaced_by_that_names_nothing_is_rejected(tmp_path):
-    """Two entries skip an upstream test because a Camoufox test took the job on.
+    """Two entries skip an upstream test because a Camoucat test took the job on.
 
     That claim is only true while the named file exists. Rename or delete it and
     the skip silently becomes "nothing checks this any more" -- which is exactly
@@ -76,7 +76,7 @@ def test_a_replaced_by_that_names_nothing_is_rejected(tmp_path):
         "schema: 1\n"
         "skip:\n"
         "  - test: tests/async/test_x.py::test_y\n"
-        "    replaced-by: tests/camoufox/test_nope.py\n"
+        "    replaced-by: tests/camoucat/test_nope.py\n"
         "    reason: superseded\n"
     )
     problems = validate_skiplist(path)
@@ -132,12 +132,12 @@ def test_the_gpu_subset_is_never_part_of_all():
 
 
 def test_the_gpu_subset_without_a_card_is_an_error(monkeypatch, tmp_path):
-    """test_gpu_display.py skips itself without CAMOUFOX_GPU; asked for by name,
+    """test_gpu_display.py skips itself without CAMOUCAT_GPU; asked for by name,
     an all-skipped run would read as a pass."""
 
     from ci import run_native
 
-    monkeypatch.delenv("CAMOUFOX_GPU", raising=False)
+    monkeypatch.delenv("CAMOUCAT_GPU", raising=False)
     monkeypatch.setattr(run_native, "run_pytest", lambda **kw: pytest.fail("ran pytest"))
     assert run_native.main(["--subset", "gpu", "--results-dir", str(tmp_path)]) == 1
     (record,) = tmp_path.glob("*.json")
@@ -301,7 +301,7 @@ def test_build_tester_identities_claim_the_binarys_firefox_version(monkeypatch):
     """
     scripts = CI_ROOT.parent / "browser/tests/build-tester/scripts"
     monkeypatch.syspath_prepend(str(scripts))
-    # presets builds the identities with the installed camoufox package.
+    # presets builds the identities with the installed camoucat package.
     import presets
 
     major = read_upstream_sh()["version"].split(".", 1)[0]
@@ -330,7 +330,7 @@ def test_build_tester_gets_an_absolute_binary_path(tmp_path, monkeypatch):
 def test_the_wrapper_still_pins_a_playwright_ceiling():
     """ci.versions clamps the suite to the Playwright ceiling the launcher pins.
 
-    It reads that ceiling from npm/package.json's playwright-core peer range,
+    It reads that ceiling from the npm wrapper's playwright-core peer range,
     which ci/check_wrapper.py holds equal to camoucore's (and camoucore holds
     equal to its Python `playwright` cap). If the range loses its ceiling,
     `client_ceiling()` returns None and the clamp quietly stops applying -- so
@@ -339,7 +339,7 @@ def test_the_wrapper_still_pins_a_playwright_ceiling():
     from ci.versions import client_ceiling
 
     assert client_ceiling() is not None, (
-        "npm/package.json's playwright-core peer range no longer has a `<X.Y` "
+        "the npm wrapper's playwright-core peer range no longer has a `<X.Y` "
         "ceiling, so ci.versions has nothing to clamp the suite to"
     )
 
@@ -544,7 +544,7 @@ def _bt_profile(webgl_renderer: str, *, noswift_passed: bool) -> dict:
 
 
 def test_a_profile_that_asked_for_llvmpipe_is_not_graded_headless():
-    """camoufox's own preset pool ships "llvmpipe, or similar".
+    """camoucat's own preset pool ships "llvmpipe, or similar".
 
     When `generate_context_fingerprint()` draws that preset, the browser is meant
     to report llvmpipe -- doing so is the WebGL spoof working. Grading it as a
@@ -587,7 +587,7 @@ def test_the_exemption_is_confined_to_that_one_check():
 
 # The exact text that failed run 34673115086, trimmed to the lines that matter.
 _TASKCLUSTER_RESET = """\
-  File "/home/runner/work/camoufox/camoufox/camoufox-152.0.4-beta.31/python/mach/mach/main.py", line 416, in _run
+  File "/home/runner/work/camoucat/camoucat/camoucat-152.0.4-beta.31/python/mach/mach/main.py", line 416, in _run
     return Registrar._run_command_handler(
 requests.exceptions.ConnectionError: ('Connection aborted.', \
 ConnectionResetError(104, 'Connection reset by peer'))
@@ -739,7 +739,7 @@ def test_sundial_yml_names_every_section_sundial_has():
 # ---------------------------------------------------------------------------
 
 
-def test_every_camoufox_test_module_is_named_unlike_upstreams():
+def test_every_camoucat_test_module_is_named_unlike_upstreams():
     """Names are the only thing standing between an overlay and a shadowed module.
 
     Checked here as well as at overlay time so a badly named file fails in the
@@ -748,9 +748,9 @@ def test_every_camoufox_test_module_is_named_unlike_upstreams():
     from ci.suite import OWN_TESTS
 
     ours = sorted(p.name for p in OWN_TESTS.glob("test_*.py"))
-    assert ours, "browser/tests/playwright/camoufox/ has no test modules; the overlay guards nothing"
+    assert ours, "browser/tests/playwright/camoucat/ has no test modules; the overlay guards nothing"
     # Upstream names every module after the API it covers; ours are named after
-    # the Camoufox behaviour, so a collision means someone copied a file in.
+    # the Camoucat behaviour, so a collision means someone copied a file in.
     generic = {"test_page.py", "test_network.py", "test_worker.py", "test_browsercontext.py"}
     assert not (set(ours) & generic), (
         f"{sorted(set(ours) & generic)} shares a name with an upstream module"
@@ -809,7 +809,7 @@ def test_every_shipped_skiplist_entry_is_auditable():
     from ci.run_skiplist_audit import targets
 
     sys.path.insert(0, str(REPO_ROOT / "ci"))
-    from pw_camoufox_plugin import load_skiplist
+    from pw_camoucat_plugin import load_skiplist
 
     selectable, unresolved = targets(load_skiplist(REPO_ROOT / "ci" / "skiplist.yml"))
     assert selectable, "the skiplist audit would check nothing"
@@ -1016,7 +1016,7 @@ def test_the_isolated_world_is_what_runs_unless_asked_otherwise(monkeypatch):
     upstream tests pass and measured a mode nobody ships. Anyone running the
     plugin by hand now gets the real thing.
     """
-    from ci.pw_camoufox_plugin import ISOLATED_WORLD, MAIN_WORLD, selected_world
+    from ci.pw_camoucat_plugin import ISOLATED_WORLD, MAIN_WORLD, selected_world
 
     monkeypatch.delenv("CI_WORLD", raising=False)
     assert selected_world() == ISOLATED_WORLD
@@ -1037,7 +1037,7 @@ def test_an_isolated_run_clears_a_stale_main_world_flag(monkeypatch):
     what produces the fallback count, the number would silently become zero
     while reading as a clean result.
     """
-    from ci.pw_camoufox_plugin import ISOLATED_WORLD, MAIN_WORLD, _apply_world
+    from ci.pw_camoucat_plugin import ISOLATED_WORLD, MAIN_WORLD, _apply_world
 
     monkeypatch.setenv("CAMOU_CONFIG", json.dumps({
         "disableWorldIsolation": True, "webgl:renderer": "keep me",
@@ -1075,7 +1075,7 @@ def test_only_the_first_pass_runs_isolated():
 def test_only_the_isolated_pass_is_cost_bounded():
     """The tighter timeout and the rerun suppression belong to pass 1 only.
 
-    Pass 1 asks one question -- does this pass as Camoufox ships? -- and a test
+    Pass 1 asks one question -- does this pass as Camoucat ships? -- and a test
     that hangs has already answered it. Passes 2 and 3 are the ones that decide
     what the answer means, so they keep upstream's conditions: the full timeout,
     and upstream's own reruns.
@@ -1405,7 +1405,7 @@ def test_the_prebuilt_cache_has_no_restore_keys():
     """
     step = next(s for s in _build_job()["steps"] if s.get("id") == "prebuilt")
     assert "restore-keys" not in step["with"]
-    assert step["with"]["path"] == "camoufox-dist.tar.zst"
+    assert step["with"]["path"] == "camoucat-dist.tar.zst"
 
 
 # ---------------------------------------------------------------------------
@@ -1576,7 +1576,7 @@ def _package_module():
     scripts = CI_ROOT.parent / "browser" / "scripts"
     sys.path.insert(0, str(scripts))
     try:
-        spec = importlib.util.spec_from_file_location("camoufox_package", scripts / "package.py")
+        spec = importlib.util.spec_from_file_location("camoucat_package", scripts / "package.py")
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         return module
@@ -1865,7 +1865,7 @@ def test_memory_growth_runs_on_pull_requests_and_gates_the_merge():
 
 
 def test_every_workflow_step_running_verify_fonts_installs_the_driver():
-    """verify-fonts.py imports camoufox for its draw checks. The release job ran
+    """verify-fonts.py imports camoucat for its draw checks. The release job ran
     it without the package, so the merged release failed on the first import."""
     import yaml
 
@@ -1878,7 +1878,7 @@ def test_every_workflow_step_running_verify_fonts_installs_the_driver():
                 if "verify-fonts.py" in (step.get("run") or ""):
                     assert installed, (
                         f"{workflow.name}:{name} runs verify-fonts.py before installing the "
-                        "camoufox driver (.github/actions/driver)"
+                        "camoucat driver (.github/actions/driver)"
                     )
 
 
@@ -1892,7 +1892,7 @@ def test_every_job_that_imports_the_driver_installs_it_one_way():
         if path.parent.name == "driver":
             continue
         text = path.read_text(encoding="utf-8")
-        assert not re.search(r"pip install[^\n]*\bcamoufox\b|npm (i|install)[^\n]*\bcamoufox\b|-e \.*/?python\b",
+        assert not re.search(r"pip install[^\n]*\bcamoucat\b(?!-)|npm (i|install)[^\n]*\bcamoucat\b(?!-)|-e \.*/?python\b",
                              text), f"{path.name} installs the driver itself"
     jobs = yaml.safe_load((CI_ROOT.parent / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8"))["jobs"]
     for name in ("resolve", "static", "fetch-browser", "patch-guards", "build-tester", "native", "growth",
@@ -2063,18 +2063,18 @@ def test_packaged_entries_are_readable_by_every_user(tmp_path):
 
     good, bad = tmp_path / "good.zip", tmp_path / "bad.zip"
     with zipfile.ZipFile(good, "w") as z:
-        z.writestr(entry("camoufox/", stat.S_IFDIR | 0o755), "")
-        z.writestr(entry("camoufox/camoucat-bin", stat.S_IFREG | 0o755), "")
-        foreign = entry("camoufox/from-windows", stat.S_IFREG | 0o600)
+        z.writestr(entry("camoucat/", stat.S_IFDIR | 0o755), "")
+        z.writestr(entry("camoucat/camoucat-bin", stat.S_IFREG | 0o755), "")
+        foreign = entry("camoucat/from-windows", stat.S_IFREG | 0o600)
         foreign.create_system = 0
         z.writestr(foreign, "")
     with zipfile.ZipFile(bad, "w") as z:
-        z.writestr(entry("camoufox/addons/UBO/", stat.S_IFDIR | 0o700), "")
-        z.writestr(entry("camoufox/addons/UBO/manifest.json", stat.S_IFREG | 0o600), "")
-        z.writestr(entry("camoufox/addons/x/", stat.S_IFDIR | 0o744), "")
+        z.writestr(entry("camoucat/addons/UBO/", stat.S_IFDIR | 0o700), "")
+        z.writestr(entry("camoucat/addons/UBO/manifest.json", stat.S_IFREG | 0o600), "")
+        z.writestr(entry("camoucat/addons/x/", stat.S_IFDIR | 0o744), "")
     assert package.unreadable_entries(str(good)) == []
     assert package.unreadable_entries(str(bad)) == [
-        "camoufox/addons/UBO/ 0o700", "camoufox/addons/UBO/manifest.json 0o600", "camoufox/addons/x/ 0o744"]
+        "camoucat/addons/UBO/ 0o700", "camoucat/addons/UBO/manifest.json 0o600", "camoucat/addons/x/ 0o744"]
 
 
 def test_the_checked_in_tree_holds_no_driver_code():

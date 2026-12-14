@@ -251,7 +251,7 @@ index aa406d46e3..5b9d66ff31 100644
  extern JS_PUBLIC_API JSObject* GetScriptedCallerGlobal(JSContext* cx);
  
 +/**
-+ * Camoufox: whether the frame DescribeScriptedCaller would describe runs code
++ * Camoucat: whether the frame DescribeScriptedCaller would describe runs code
 + * a Debugger evaluation compiled (Debugger.Object.executeInGlobal and the
 + * other Debugger evals), or code that such code compiled through eval or
 + * Function. Unlike its filename, which the Debugger lets the caller choose,

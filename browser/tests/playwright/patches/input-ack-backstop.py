@@ -1,10 +1,10 @@
 """
-Verify the renderer-ack wait is bounded (daijro/camoufox#751, #752).
+Verify the renderer-ack wait is bounded (daijro/camoucat#751, #752).
 
 This guards the backstop itself -- the one mechanism that makes an undelivered
 input event survivable rather than fatal.
 
-Camoufox dispatches synthesized mouse events inside `activateAndRun()`
+Camoucat dispatches synthesized mouse events inside `activateAndRun()`
 (additions/juggler/TargetRegistry.js), which serializes every dispatch on a
 *process-global* promise chain. Each dispatch awaits a hit-renderer ack. Before
 the backstop that wait was unbounded, so an ack that never arrived did not lose
@@ -31,7 +31,7 @@ test therefore asserts recovery, not delivery -- the move may legitimately be
 lost, but the browser must still be usable afterwards.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python3 browser/tests/playwright/patches/input-ack-backstop.py
+    CAMOUCAT_EXECUTABLE_PATH=/path/to/camoucat-bin python3 browser/tests/playwright/patches/input-ack-backstop.py
 
 What PASS means:
     * a dispatch whose ack is late by far more than the deadline returns in
