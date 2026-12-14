@@ -14,7 +14,7 @@ index fb37d83754..f92936cb84 100644
      return false;
    }
  
-+  // Camoufox: When media:spoof_codecs is enabled, always report MP4 as
++  // Camoucat: When media:spoof_codecs is enabled, always report MP4 as
 +  // supported. This prevents canPlayType()/isTypeSupported() from leaking
 +  // which system codec libraries (FFmpeg, VideoToolbox, GStreamer) are
 +  // installed. Actual playback may fail if no decoder is present.
@@ -53,7 +53,7 @@ index ca63eb884a..a2b99cfdcb 100644
    if (!tracks.IsEmpty()) {
      // Look for exact match as we know the codecs used.
 +
-+    // Camoufox: bypass system decoder check when media:spoof_codecs is enabled.
++    // Camoucat: bypass system decoder check when media:spoof_codecs is enabled.
 +    if (MaskConfig::GetBool("media:spoof_codecs")) {
 +      return true;
 +    }

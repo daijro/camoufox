@@ -1,8 +1,8 @@
 """Which browser this pipeline is for, and the shared plumbing under its own name.
 
-Registers Camoufox with camoucore's browser-ci (camou_browser_ci; see
+Registers Camoucat with camoucore's browser-ci (camou_browser_ci; see
 ci/__init__.py), then is camou_browser_ci.util: paths, subprocess, JSON,
-hashing, logging. What is Camoufox's own below is data and the three hooks the
+hashing, logging. What is Camoucat's own below is data and the three hooks the
 shared stages call back into: where the built binary is, how the Playwright
 suite's interpreter is completed, and how sundial is opened.
 """
@@ -33,7 +33,7 @@ def _copy_plugin(checkout: Path) -> None:
     # and the shared skiplist code it imports with it.
     import camou_browser_ci
 
-    shutil.copy2(REPO_ROOT / "ci" / "pw_camoufox_plugin.py", checkout / "pw_camoufox_plugin.py")
+    shutil.copy2(REPO_ROOT / "ci" / "pw_camoucat_plugin.py", checkout / "pw_camoucat_plugin.py")
     package = Path(camou_browser_ci.__file__).parent
     shutil.rmtree(checkout / "camou_browser_ci", ignore_errors=True)
     shutil.copytree(package, checkout / "camou_browser_ci", ignore=shutil.ignore_patterns("__pycache__"))
@@ -75,7 +75,7 @@ BROWSER = configure(Browser(
     # main world; a test that passes there is a fallback, not a failure.
     retried=BEST,
     suite=SuiteSetup(
-        tests_dir=REPO_ROOT / "browser" / "tests" / "playwright" / "camoufox",
+        tests_dir=REPO_ROOT / "browser" / "tests" / "playwright" / "camoucat",
         requirements=("PyYAML>=6.0",),
         # Playwright refuses to start if its own browser registry is empty,
         # even when every launch is redirected at our binary.
@@ -92,12 +92,12 @@ BROWSER = configure(Browser(
     summary_footer=(
         "<sub>The Playwright suite is upstream playwright-python at the tag above, "
         "fetched fresh, with "
-        "[`browser/tests/playwright/camoufox/`](browser/tests/playwright/camoufox) "
+        "[`browser/tests/playwright/camoucat/`](browser/tests/playwright/camoucat) "
         "overlaid. It runs with "
-        "world isolation on — the configuration Camoufox ships — and only the failures "
+        "world isolation on — the configuration Camoucat ships — and only the failures "
         "are re-run with it off; those count as passes and are reported above as "
         "main-world fallbacks, which is the size of the isolated-world gap. Tests "
-        "Camoufox cannot pass by design are deselected via "
+        "Camoucat cannot pass by design are deselected via "
         "[`ci/skiplist.yml`](ci/skiplist.yml) — each with a stated reason. The stealth "
         "check reports a grade only; its per-vector detail is deliberately never "
         "published.</sub>"

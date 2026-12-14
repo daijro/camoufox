@@ -33,10 +33,10 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 BROWSER = REPO_ROOT / "browser"
 # The launcher half of a rule is checked against the installed launcher,
 # camoucore.camoucat (the release camoucore, or the camoucore source
-# ci/driver-ref selects); the `camoufox` package is only the wrapper's stubs.
+# ci/driver-ref selects); the `camoucat` package is only the wrapper's stubs.
 # Its TypeScript twin is held to the same rules by camoucore's own tests.
 # camoucore.camoucat is found as itself, not as camoucore's folder plus
-# camoufox/: an editable install of a camoucore checkout maps it from
+# camoucat/: an editable install of a camoucore checkout maps it from
 # python/camoucat/src.
 _SPEC = importlib.util.find_spec("camoucore.camoucat") if importlib.util.find_spec("camoucore") else None
 PACKAGE = Path(next(iter(_SPEC.submodule_search_locations))) if _SPEC else None
@@ -304,7 +304,7 @@ def _gpu_display(monkeypatch, tmp_path):
     from camoucat import gpudisplay
 
     # The display's code is camoucore's (camoucore.launcher.gpudisplay), so the
-    # host is patched there; camoufox binds its config and messages to it.
+    # host is patched there; camoucat binds its config and messages to it.
     gpu = gpudisplay.GpuDevice("0000:01:00.0", "/dev/dri/renderD129", None, "0x10de", "0x2c02", "nvidia")
     monkeypatch.setattr(shared, "which", lambda name: f"/usr/bin/{name}")
     monkeypatch.setattr(shared, "SYSTEM_CONFIG_DIR", tmp_path)
@@ -401,32 +401,32 @@ def _dependency_files():
             if parts & {"node_modules", ".venv", "venv", ".claude", ".ci-work"}:
                 continue
             # Skip the generated Firefox tree and any fetched upstream checkout.
-            if any(p.startswith("camoufox-1") or p.startswith("playwright-python-") for p in path.parts):
+            if any(p.startswith("camoucat-1") or p.startswith("playwright-python-") for p in path.parts):
                 continue
             out.append(path)
     return out
 
 
-def test_no_third_party_camoufox_distribution_is_installed():
-    """The only `camoufox` this repository installs is the official one.
+def test_no_third_party_camoucat_distribution_is_installed():
+    """The only `camoucat` this repository installs is the official one.
 
-    That is `camoufox` from PyPI (this repository's release wrapper) or the
+    That is `camoucat` from PyPI (this repository's release wrapper) or the
     package it pins, `camoucore` (whose camoucore.camoucat is the launcher),
     optionally with extras and a version, or camoucore's source (an editable
     install of a camoucore checkout's python/ folder). The
     packages' dependency lines are checked like any requirement, quotes and trailing commas aside.
 
     build-tester generates the fingerprints it grades with, so whichever
-    distribution provides `camoufox` *is* the thing under test. This caught a
-    real one: build-tester/requirements.txt pinned `cloverlabs-camoufox` from
-    #521 until it was replaced with the official package.
+    distribution provides `camoucat` *is* the thing under test. This caught a
+    real one: build-tester/requirements.txt pinned `cloverlabs-camoufox` (the
+    name before Camoucat) from #521 until the official package replaced it.
     """
-    official = re.compile(r"(camoufox|camoucore)(\[[a-z0-9_,\s-]+\])?\s*([<>=!~]=?\s*[0-9][0-9a-z.*]*\s*,?\s*)*")
+    official = re.compile(r"(camoucat|camoucore)(\[[a-z0-9_,\s-]+\])?\s*([<>=!~]=?\s*[0-9][0-9a-z.*]*\s*,?\s*)*")
     offenders = []
     for path in _dependency_files():
         for lineno, raw in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
             line = raw.split("#", 1)[0].strip()
-            if not line or "camoufox" not in line.lower():
+            if not line or not re.search("camou(cat|fox)", line.lower()):
                 continue
             # A PEP 621 dependency array entry: "camoucore==0.6.0",
             entry = line.rstrip(",").strip()
@@ -438,19 +438,19 @@ def test_no_third_party_camoufox_distribution_is_installed():
             if line.startswith("-e ") and Path(line[3:].strip()).name == "python":
                 continue
             # A console script into camoucore's launcher is not a dependency.
-            if re.fullmatch(r'[\w-]+\s*=\s*"camoucore\.camoufox[.:][\w.:]*"', line):
+            if re.fullmatch(r'[\w-]+\s*=\s*"camoucore\.camou(cat|fox)[.:][\w.:]*"', line):
                 continue
             # pyproject metadata (name/urls) is not a dependency.
             if any(line.startswith(k) for k in ("name", "repository", "homepage", "documentation", "#")):
                 continue
-            if "=" in line and "camoufox" not in line.split("=")[0].lower():
+            if "=" in line and not re.search("camou(cat|fox)", line.split("=")[0].lower()):
                 continue
             offenders.append(f"{path.relative_to(REPO_ROOT)}:{lineno}: {line}")
 
     assert not offenders, (
-        "a third-party camoufox distribution is being installed:\n  "
+        "a third-party camoucat distribution is being installed:\n  "
         + "\n  ".join(offenders)
-        + explain("no-third-party-camoufox-distribution")
+        + explain("no-third-party-camoucat-distribution")
     )
 
 
@@ -595,13 +595,13 @@ def test_evaluate_is_isolated_by_default():
         + explain("evaluate-is-isolated-by-default")
     )
 
-    plugin = (REPO_ROOT / "ci" / "pw_camoufox_plugin.py").read_text(encoding="utf-8")
+    plugin = (REPO_ROOT / "ci" / "pw_camoucat_plugin.py").read_text(encoding="utf-8")
     assert "disableWorldIsolation" in plugin, (
         "the upstream-suite plugin no longer enables main-world execution explicitly, "
         "which suggests isolation is no longer the default."
         + explain("evaluate-is-isolated-by-default")
     )
-    settings = (BROWSER / "settings" / "camoufox.cfg").read_text(encoding="utf-8", errors="replace")
+    settings = (BROWSER / "settings" / "camoucat.cfg").read_text(encoding="utf-8", errors="replace")
     assert "disableWorldIsolation" not in settings or "true" not in settings.lower().split(
         "disableworldisolation"
     )[-1][:40], (
@@ -617,9 +617,9 @@ def test_evaluate_is_isolated_by_default():
 
 
 def test_per_frame_state_reset_on_navigation_is_also_released_on_dispose():
-    """The two teardown paths must agree about Camoufox's own per-frame fields.
+    """The two teardown paths must agree about Camoucat's own per-frame fields.
 
-    Frame.dispose() is inherited from upstream, which has no Camoufox-specific
+    Frame.dispose() is inherited from upstream, which has no Camoucat-specific
     per-frame state, so a newly added field tends to get wired into the
     navigation path (_onGlobalObjectCleared) and nowhere else. A frame that is
     destroyed rather than navigated then keeps it -- and an iframe-heavy page
@@ -953,13 +953,13 @@ def test_no_config_key_is_ever_deleted():
 
 
 def test_pages_see_an_official_firefox_build():
-    """Rule: pages-see-firefox-not-camoufox."""
+    """Rule: pages-see-firefox-not-camoucat."""
     mozconfig = (BROWSER / "assets" / "base.mozconfig").read_text(encoding="utf-8").splitlines()
-    assert "export MOZILLA_OFFICIAL=1" in mozconfig, explain("pages-see-firefox-not-camoufox")
-    assert "export MOZ_TELEMETRY_REPORTING=" in mozconfig, explain("pages-see-firefox-not-camoufox")
+    assert "export MOZILLA_OFFICIAL=1" in mozconfig, explain("pages-see-firefox-not-camoucat")
+    assert "export MOZ_TELEMETRY_REPORTING=" in mozconfig, explain("pages-see-firefox-not-camoucat")
     jar = (BROWSER / "additions" / "browser" / "branding" / "camoucat" / "content" / "jar.mn").read_text(encoding="utf-8")
     entries = [line for line in jar.splitlines() if line.startswith("  content/branding/")]
-    assert entries and all("(../../official/" in line for line in entries), explain("pages-see-firefox-not-camoufox")
+    assert entries and all("(../../official/" in line for line in entries), explain("pages-see-firefox-not-camoucat")
 
 
 # ---------------------------------------------------------------------------
@@ -974,8 +974,8 @@ def test_every_build_is_optimized_like_stock():
         "  x86_64-pc-linux-gnu|x86_64-pc-windows-msvc) ac_add_options --enable-lto=cross,full ;;",
         "  *) ac_add_options --enable-lto=cross ;;",
         "ac_add_options --enable-profile-use=cross",
-        'ac_add_options --with-pgo-profile-path="$CAMOUFOX_PGO_PROFILE/merged.profdata"',
-        'ac_add_options --with-pgo-jarlog="$CAMOUFOX_PGO_PROFILE/en-US.log"',
+        'ac_add_options --with-pgo-profile-path="$CAMOUCAT_PGO_PROFILE/merged.profdata"',
+        'ac_add_options --with-pgo-jarlog="$CAMOUCAT_PGO_PROFILE/en-US.log"',
         "ac_add_options --enable-rust-simd",
     ):
         assert option in base, explain("builds-are-optimized-like-stock")

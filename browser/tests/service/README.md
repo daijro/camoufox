@@ -19,10 +19,10 @@ End-to-end antibot-detection tests that verify a pip-installed camoucat release 
 `run_tests.sh` will:
 1. Install npm deps in `../build-tester/` (for `esbuild`, first run only)
 2. Create a `.venv` virtualenv (first run only)
-3. Install the `camoucat` driver from PyPI (tests the actual published package). Set `CAMOUFOX_DRIVER` to install another: a pinned version (`camoucat==0.6.0`) or a [camoucore](https://github.com/CamouBrowser/camoucore) checkout (`<camoucore>/python`, which gets this repository's `camoucat` wrapper on top)
+3. Install the `camoucat` driver from PyPI (tests the actual published package). Set `CAMOUCAT_DRIVER` to install another: a pinned version (`camoucat==0.6.0`) or a [camoucore](https://github.com/CamouBrowser/camoucore) checkout (`<camoucore>/python`, which gets this repository's `camoucat` wrapper on top)
 4. **Phase 1** — run the suite against the locally compiled binary, auto-detected from:
-   - macOS: `../../camoufox-*/obj-*-apple-darwin/dist/Camoucat.app/Contents/MacOS/camoucat`
-   - Linux: `../../camoufox-*/obj-*-linux-*/dist/bin/camoucat-bin`
+   - macOS: `../../camoucat-*/obj-*-apple-darwin/dist/Camoucat.app/Contents/MacOS/camoucat`
+   - Linux: `../../camoucat-*/obj-*-linux-*/dist/bin/camoucat-bin`
 
    Skipped (with a notice) if no local build is found. On macOS, the script also copies `properties.json` from `Camoucat.app/Contents/Resources/` into `MacOS/` so the driver can locate it next to the binary.
 5. **Phase 2** — download the official binary (`--browser-version`, default `official/stable`) and run the suite against it
@@ -31,7 +31,7 @@ End-to-end antibot-detection tests that verify a pip-installed camoucat release 
 Use `--binary local` or `--binary fetched` to run only one phase.
 
 On Windows, `.\run_tests.ps1` does the same in PowerShell, with the local build
-looked up at `..\..\camoufox-*\obj-*-windows-msvc\dist\bin\camoucat.exe`. Its
+looked up at `..\..\camoucat-*\obj-*-windows-msvc\dist\bin\camoucat.exe`. Its
 options are the ones below in PowerShell form (`-BrowserVersion`,
 `-ProfileCount`, `-Proxies`, `-Headful`, `-NoCert`, `-SaveCert`, `-Binary`).
 

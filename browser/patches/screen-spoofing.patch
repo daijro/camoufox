@@ -4,7 +4,7 @@ index 0000000000..044cc7787a
 --- /dev/null
 +++ b/dom/base/ScreenDimensionManager.cpp
 @@ -0,0 +1,20 @@
-+/* Camoufox: Per-context screen dimension manager */
++/* Camoucat: Per-context screen dimension manager */
 +#include "ScreenDimensionManager.h"
 +
 +namespace mozilla {
@@ -30,7 +30,7 @@ index 0000000000..a36944f3c6
 --- /dev/null
 +++ b/dom/base/ScreenDimensionManager.h
 @@ -0,0 +1,75 @@
-+/* Camoufox: Per-context screen dimension manager */
++/* Camoucat: Per-context screen dimension manager */
 +#ifndef mozilla_dom_ScreenDimensionManager_h
 +#define mozilla_dom_ScreenDimensionManager_h
 +
@@ -207,7 +207,7 @@ index 4b989dd48a..db1b834258 100644
                                     mScreenOrientation)
  
  int32_t nsScreen::PixelDepth() {
-+  // Camoufox: per-context colour depth wins over the global config, so
++  // Camoucat: per-context colour depth wins over the global config, so
 +  // contexts in one process can differ.
 +  if (uint32_t depth = 0; ScreenDimensionManager::GetColorDepth(
 +          RoverfoxStorageManager::UserContextId(GetOwnerWindow()), depth)) {
@@ -220,12 +220,12 @@ index 4b989dd48a..db1b834258 100644
  }
  
  CSSIntRect nsScreen::GetRect() {
-+  // Camoufox: per-context size wins over the global config.
++  // Camoucat: per-context size wins over the global config.
 +  if (uint32_t w = 0, h = 0; ScreenDimensionManager::GetDimensions(
 +          RoverfoxStorageManager::UserContextId(GetOwnerWindow()), w, h)) {
 +    return {0, 0, static_cast<int32_t>(w), static_cast<int32_t>(h)};
 +  }
-+  // Camoufox: report the spoofed screen size from the injected config.
++  // Camoucat: report the spoofed screen size from the injected config.
 +  if (auto width = MaskConfig::GetInt32("screen.width"),
 +      height = MaskConfig::GetInt32("screen.height");
 +      width && height) {
@@ -238,12 +238,12 @@ index 4b989dd48a..db1b834258 100644
  }
  
  CSSIntRect nsScreen::GetAvailRect() {
-+  // Camoufox: stock Firefox's baseline fingerprinting protection derives the
++  // Camoucat: stock Firefox's baseline fingerprinting protection derives the
 +  // available rect from the screen size below. The spoofed available rect
 +  // must not bypass it.
 +  const bool availFromResolution =
 +      ShouldResistFingerprinting(RFPTarget::ScreenAvailToResolution);
-+  // Camoufox: the per-context API sets one size, so the available rect is the
++  // Camoucat: the per-context API sets one size, so the available rect is the
 +  // whole screen. That matches the generated fingerprints, whose availWidth /
 +  // availHeight equal width / height, and keeps availWidth <= width true.
 +  if (uint32_t w = 0, h = 0;
@@ -252,7 +252,7 @@ index 4b989dd48a..db1b834258 100644
 +          RoverfoxStorageManager::UserContextId(GetOwnerWindow()), w, h)) {
 +    return {0, 0, static_cast<int32_t>(w), static_cast<int32_t>(h)};
 +  }
-+  // Camoufox: report the spoofed available screen rect from the injected
++  // Camoucat: report the spoofed available screen rect from the injected
 +  // config.
    auto rect = MaskConfig::GetRect("screen.availLeft", "screen.availTop",
                                    "screen.availWidth", "screen.availHeight");
@@ -274,7 +274,7 @@ index 4b989dd48a..db1b834258 100644
        }
      }
  
-+    // Camoufox: from the screen the page sees, for the platform it is told.
++    // Camoucat: from the screen the page sees, for the platform it is told.
 +    nsAutoString platform;
 +    if (nsGlobalWindowInner* owner =
 +            nsGlobalWindowInner::Cast(GetOwnerWindow())) {
@@ -341,7 +341,7 @@ index f9fcb084a7..fc6c39473f 100644
  }
  
  nsSize nsDeviceContext::GetDeviceSurfaceDimensions() {
-+  // Camoufox: the claimed screen. A real screen whose device pixels round to
++  // Camoucat: the claimed screen. A real screen whose device pixels round to
 +  // it is that screen, and its size stays fractional as stock's does: 3456
 +  // device px at 250 % is 1382.4 CSS px, so device-width matches no 1382px
 +  // query although screen.width reads 1382.
@@ -388,7 +388,7 @@ index 1587fcffd8..4b1952bc5d 100644
  
  // A helper for three features below.
  static nsSize GetDeviceSize(const Document& aDocument) {
-+  // Camoufox: per-context size first, for the same internal-consistency reason
++  // Camoucat: per-context size first, for the same internal-consistency reason
 +  // as the global override below -- CSS device-width has to agree with
 +  // screen.width or the disagreement is itself the fingerprint.
 +  // A real screen whose device pixels round to the claimed size is that
@@ -408,9 +408,9 @@ index 1587fcffd8..4b1952bc5d 100644
 +        CSSIntSize(static_cast<int32_t>(w), static_cast<int32_t>(h)));
 +  }
 +
-+  // Camoufox: report the spoofed screen size for CSS device-width/height so
++  // Camoucat: report the spoofed screen size for CSS device-width/height so
 +  // they agree with screen.width/height (nsScreen::GetRect). This must run
-+  // before the RFP early-return below, since Camoufox runs with
++  // before the RFP early-return below, since Camoucat runs with
 +  // ResistFingerprinting enabled and RFPTarget::CSSDeviceSize would otherwise
 +  // return the real window size -- an internal-inconsistency lie signal.
 +  if (auto width = MaskConfig::GetInt32("screen.width"),
@@ -429,7 +429,7 @@ index 1587fcffd8..4b1952bc5d 100644
      return 0;
    }
  
-+  // Camoufox: report the spoofed colour depth, for the same
++  // Camoucat: report the spoofed colour depth, for the same
 +  // internal-consistency reason as GetDeviceSize above -- the CSS `color`
 +  // feature has to agree with screen.colorDepth (nsScreen::PixelDepth) or the
 +  // disagreement is itself the fingerprint. `color` is bits per COMPONENT, so
@@ -438,7 +438,7 @@ index 1587fcffd8..4b1952bc5d 100644
 +  // matched the real panel, a pair no real Firefox produces. Per-context
 +  // override wins over the global config, then colorDepth, then pixelDepth --
 +  // the order nsScreen::PixelDepth uses. Runs before the RFP early-return
-+  // below, since Camoufox runs with ResistFingerprinting enabled.
++  // below, since Camoucat runs with ResistFingerprinting enabled.
 +  if (uint32_t d = 0; ScreenDimensionManager::GetColorDepth(
 +          RoverfoxStorageManager::UserContextId(aDocument), d)) {
 +    return static_cast<int32_t>(d) / 3;
@@ -501,7 +501,7 @@ index de2572944f..9a50fdfc2b 100644
    // Returns the value of privacy.resistFingerprinting.exemptedDomains pref
    static void GetExemptedDomainsLowercase(nsCString& aExemptedDomains);
  
-+  // Camoufox: aPlatform is navigator.platform, which picks the OS whose
++  // Camoucat: aPlatform is navigator.platform, which picks the OS whose
 +  // taskbar and menu bar are subtracted.
    static CSSIntRect GetSpoofedScreenAvailSize(const nsRect& aRect, float aScale,
 -                                              bool aIsFullscreen);

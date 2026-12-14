@@ -56,7 +56,7 @@ geoip = [
 camoucat = "camoucore.camoucat.__main__:cli"
 
 [project.urls]
-Homepage = "https://camoufox.com/python"
+Homepage = "https://camoubrowser.com/python"
 Repository = "https://github.com/daijro/camoucat"
 Launcher = "https://github.com/CamouBrowser/camoucore"
 

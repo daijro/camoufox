@@ -274,7 +274,7 @@ def main() -> int:
     if any(" typ srflx " in c for c in out["candidates"]):
         failures.append(f"webrtc-no-servers: srflx gathered with no iceServers: {out['candidates']}")
     if any("camou" in i for i in out["statIds"]):
-        failures.append(f"webrtc-no-servers: getStats id names camoufox: {out['statIds']}")
+        failures.append(f"webrtc-no-servers: getStats id names camoucat: {out['statIds']}")
     if out["gumFake"] != "resolved":
         failures.append(f"gum-fake: getUserMedia({{fake: true}}) {out['gumFake']}")
     if out["storageAccess"] is not False:

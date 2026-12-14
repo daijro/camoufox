@@ -1,13 +1,13 @@
-# Upstream Playwright tests Camoufox cannot pass by design.
+# Upstream Playwright tests Camoucat cannot pass by design.
 #
 # This is not a list of things that are broken. It is a list of places where
-# Camoufox deliberately breaks upstream's automation contract, because that
+# Camoucat deliberately breaks upstream's automation contract, because that
 # contract is exactly what an anti-bot system looks for. Every entry names the
 # behaviour and why it is intentional.
 #
 # The bar for adding an entry:
 #
-#   A test fails because Camoufox does something differently ON PURPOSE, and a
+#   A test fails because Camoucat does something differently ON PURPOSE, and a
 #   fix would mean giving up the thing the fork exists to do.
 #
 # "It was failing when I got here" is not a reason -- that is a regression
@@ -29,7 +29,7 @@
 # Entries are matched against pytest node ids. `module` skips a whole file;
 # `test` skips one node id; `pattern` is a substring match, used sparingly.
 #
-# The suite runs with main-world execution enabled (see ci/pw_camoufox_plugin.py),
+# The suite runs with main-world execution enabled (see ci/pw_camoucat_plugin.py),
 # which is why the list is as short as it is -- roughly 37 tests that would
 # otherwise fail on "X is not defined" pass without needing an entry here.
 
@@ -38,7 +38,7 @@ schema: 1
 skip:
   # --- synthesized input -----------------------------------------------------
   #
-  # Camoufox routes every synthesized mouse and wheel event through the
+  # Camoucat routes every synthesized mouse and wheel event through the
   # humanization chokepoint in
   # browser/additions/juggler/input/MouseDispatch.js: real trajectories, real
   # timings, trusted events.
@@ -60,7 +60,7 @@ skip:
       Typing "!" on a US layout takes Shift, and upstream asserts the three events
       it dispatches for the character alone, with shiftKey false throughout. A
       page listening to keydown therefore sees a character no keyboard could have
-      produced. Camoufox presses Shift around the shifted character, so the page
+      produced. Camoucat presses Shift around the shifted character, so the page
       sees "Keydown: Shift ShiftLeft 16 [Shift]" before it and shiftKey true on
       the character's own events. The character's own key/code/keyCode are
       unchanged (! Digit1 49); what upstream asserts is the absence of the Shift.
@@ -74,14 +74,14 @@ skip:
   - test: tests/async/test_keyboard.py::test_should_only_emit_input_event
     reason: >-
       Asserts keyboard.insert_text("hello world") fires one `input` event and
-      no key events, which no person's input does. Camoufox pastes inserted
+      no key events, which no person's input does. Camoucat pastes inserted
       text with the paste shortcut (docs/input-dispatch.md), which is also how
       fill() reaches the page.
 
   - test: tests/async/test_keyboard.py::test_should_send_a_character_with_send_character
     reason: >-
       Asserts insert_text("a") still inserts after the page cancels every
-      keydown. Camoufox pastes inserted text with the paste shortcut, and a
+      keydown. Camoucat pastes inserted text with the paste shortcut, and a
       shortcut whose keydown is cancelled pastes nothing, in stock Firefox as
       here; insert_text() then fails saying so.
 
@@ -90,7 +90,7 @@ skip:
       Asserts mouse.wheel(0, 100) arrives as one wheel event of deltaY 100 in
       deltaMode 0 and scrolls exactly 100 px. A mouse wheel cannot produce
       that: stock Firefox on Linux gets one event per notch, deltaMode 1,
-      deltaY 6, wheelDeltaY -120, and scrolls 120 px. Camoufox turns each
+      deltaY 6, wheelDeltaY -120, and scrolls 120 px. Camoucat turns each
       100 px into one such notch (docs/input-dispatch.md), so the page sees a
       wheel, and upstream's exact pixel delta is gone.
 
@@ -102,7 +102,7 @@ skip:
       Asserts click(steps=5) gives the page five mousemoves, one per step. A
       real mouse's moves are coalesced per refresh tick: stock Firefox on
       Linux under a 125 Hz mouse dispatches one mousemove per frame carrying
-      2 to 4 moves in getCoalescedEvents(). Camoufox queues driven moves the
+      2 to 4 moves in getCoalescedEvents(). Camoucat queues driven moves the
       same way and spaces them as a 125 Hz mouse's (docs/input-dispatch.md,
       "Move coalescing"), so two steps usually share a mousemove and the page
       sees fewer than five.
@@ -127,7 +127,7 @@ skip:
   - test: tests/async/test_browsercontext_client_certificates.py::test_should_work_with_new_context
     reason: >-
       browser.new_context(client_certificates=...) needs the browser to present a
-      certificate during the TLS handshake. The Camoufox build has no client-cert
+      certificate during the TLS handshake. The Camoucat build has no client-cert
       support, so the server never sees one and the page never renders the
       "certificate was issued by" text the test asserts.
 
@@ -157,17 +157,17 @@ skip:
   #
   # Stock Firefox upgrades an http:// navigation to https:// first, and a server
   # can see whether a browser does. Playwright's own Firefox build turns that off
-  # (playwright.cfg: dom.security.https_first = false); Camoufox keeps the stock
+  # (playwright.cfg: dom.security.https_first = false); Camoucat keeps the stock
   # default. Through a proxy, the upgrade becomes a CONNECT tunnel, and these
   # tests' proxy is the test server, which answers plain GETs only. Checked both
-  # ways: Playwright's Firefox fails these with HTTPS-First on, and Camoufox
+  # ways: Playwright's Firefox fails these with HTTPS-First on, and Camoucat
   # passes them with it off. A real proxy handles CONNECT, as every https:// site
   # needs it to.
 
   - test: tests/async/test_proxy.py::test_should_use_proxy
     reason: >-
       Navigates to http://non-existent.com through a proxy that serves plain GETs
-      only. Camoufox keeps Firefox's default HTTPS-First, so the navigation is
+      only. Camoucat keeps Firefox's default HTTPS-First, so the navigation is
       tried as https:// first, through a CONNECT tunnel the test server cannot
       open; Playwright's Firefox passes only because it disables HTTPS-First.
 
@@ -241,7 +241,7 @@ skip:
   #
   # Firefox blocks window.open() that is not called while handling user input.
   # Playwright and geckodriver both ship that blocker OFF, and the difference is
-  # one bit of page JS with no permission and nothing to wait for, so Camoufox
+  # one bit of page JS with no permission and nothing to wait for, so Camoucat
   # keeps Firefox's default and lifts it only for the driver's own evaluate
   # (nsIDocShell.driverPopupsAllowed; browser/patches/popup-blocker-parity.patch,
   # browser/tests/playwright/patches/popup-blocker-parity.py).
@@ -262,7 +262,7 @@ skip:
     reason: >-
       A scripted `a.click()` on a <a target=_blank> link, which carries no user
       activation, so stock Firefox blocks the popup and upstream can only assert
-      one because Playwright's Firefox ships the blocker off. Camoufox's driver
+      one because Playwright's Firefox ships the blocker off. Camoucat's driver
       door does not reach this case either: it is a content-process docShell
       flag and link retargeting is decided in the parent (see
       browser/patches/popup-blocker-parity.patch). page.click() still works -- it
@@ -272,7 +272,7 @@ skip:
   # --- scrollbars in an emulated viewport --------------------------------------
   #
   # Upstream's headless Firefox hides content scrollbars with an agent style
-  # sheet, which a page can read back, so Camoufox leaves them to the platform
+  # sheet, which a page can read back, so Camoucat leaves them to the platform
   # look-and-feel (browser/additions/juggler/components/Juggler.js). These
   # tests were still passing only because Juggler put every viewport context
   # into Responsive Design Mode, whose overlay scrollbars take no width. It no

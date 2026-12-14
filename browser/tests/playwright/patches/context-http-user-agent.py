@@ -93,7 +93,7 @@ def main() -> int:
             f'if (typeof window.setNavigatorUserAgent === "function") window.setNavigatorUserAgent({json.dumps(CONTEXT_UA)});')
         page = context.new_page()
         page.goto(url)
-        # Camoufox evaluates in an isolated world, which does not see the page's
+        # Camoucat evaluates in an isolated world, which does not see the page's
         # globals; the page's own requests are what the server waits for.
         ua = page.evaluate("navigator.userAgent")
         deadline = time.time() + 10

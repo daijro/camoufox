@@ -1,7 +1,7 @@
 r"""
 Fullscreen entered in the first seconds after launch fills the screen.
 
-CamoufoxWindow.sys.mjs holds the window at the identity's size for five
+CamoucatWindow.sys.mjs holds the window at the identity's size for five
 seconds after launch, undoing the window manager's placement and maximize.
 It answered every resize, so a page that went fullscreen in that window was
 resized straight back out of it, and a find bar opened then made the window

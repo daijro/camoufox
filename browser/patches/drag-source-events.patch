@@ -7,7 +7,7 @@ index a8f545f133..f041906937 100644
      msg = eDrop;
      isPWDragEventMessage = true;
 +  } else if (aType.EqualsLiteral("drag")) {
-+    // Camoufox: a drag's motion fires `drag` at the source before dragover at
++    // Camoucat: a drag's motion fires `drag` at the source before dragover at
 +    // the target, as GTK's nsDragSession::DispatchMotionEvents does; Juggler
 +    // sends it ahead of each motion's dragover (PageAgent._dispatchDragEvent).
 +    nsCOMPtr<nsIDragSession> session = GetDragSession(aWidget);

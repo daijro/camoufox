@@ -24,7 +24,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import resolve_binary  # noqa: E402
 
-MARKER = "camoufox-debug-probe-7f3c"
+MARKER = "camoucat-debug-probe-7f3c"
 TIMEOUT_S = 180
 
 

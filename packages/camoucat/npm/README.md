@@ -1,6 +1,6 @@
 # camoucat
 
-The Node.js launcher for [Camoucat](https://camoufox.com), the anti-detect
+The Node.js launcher for [Camoucat](https://camoubrowser.com), the anti-detect
 Firefox build.
 
 ```sh

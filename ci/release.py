@@ -188,7 +188,7 @@ def browser_interface(root: Path = REPO_ROOT) -> int:
     """The browser interface this tree builds (browser/INTERFACE).
 
     Drivers accept browsers from their MIN_INTERFACE up to their INTERFACE
-    (camoufox/__version__.py in camoucore); the browser declares its own here.
+    (camoucat/__version__.py in camoucore); the browser declares its own here.
     """
     lines = [ln.strip() for ln in (root / "browser" / "INTERFACE").read_text(encoding="utf-8").splitlines()]
     values = [ln for ln in lines if ln and not ln.startswith("#")]
@@ -460,7 +460,7 @@ def package_diff(built: dict, published: dict) -> List[str]:
 def _download(url: str, dest: Path) -> Path:
     import urllib.request
 
-    req = urllib.request.Request(url, headers={"User-Agent": "camoufox-harness"})
+    req = urllib.request.Request(url, headers={"User-Agent": "camoucat-harness"})
     with urllib.request.urlopen(req, timeout=120) as resp:  # noqa: S310
         dest.write_bytes(resp.read())
     return dest

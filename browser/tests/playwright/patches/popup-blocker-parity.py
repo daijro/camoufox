@@ -9,7 +9,7 @@ nothing to wait for:
     const w = window.open('', '_blank');
     if (w) { w.close(); /* not a stock browser */ }
 
-Camoufox keeps the blocker on and lifts it for the docShell only while an
+Camoucat keeps the blocker on and lifts it for the docShell only while an
 explicit juggler Runtime.evaluate / Runtime.callFunction is on the stack
 (nsIDocShell.driverPopupsAllowed, patches/popup-blocker-parity.patch), so
 page.evaluate(() => window.open(...)) still works. The window is SYNCHRONOUS:

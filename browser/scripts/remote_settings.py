@@ -33,7 +33,7 @@ VERSION_TERM = re.compile(r'env\.version\|versionCompare\("(\d+)\.0a1"\) (>=|<=|
 
 
 def fetch(url):
-    request = urllib.request.Request(url, headers={'User-Agent': 'camoufox-build'})
+    request = urllib.request.Request(url, headers={'User-Agent': 'camoucat-build'})
     with urllib.request.urlopen(request, timeout=60) as response:
         return response.read()
 
