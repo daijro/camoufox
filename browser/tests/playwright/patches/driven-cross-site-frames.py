@@ -276,7 +276,7 @@ def main() -> int:
             page.goto(f"http://127.0.0.1:{port}/next")
             page.evaluate("""async url => { const frame = document.createElement('iframe'); frame.src = url;
                 document.body.appendChild(frame); await new Promise(done => frame.onload = done); frame.remove() }""",
-                          f"http://127.0.0.1:{port}/inner")
+                          f"http://localhost:{port}/inner")
             page.wait_for_timeout(300)
             print(f"{'ok' if len(page.frames) == 1 else 'FAIL'}  a frame leaves without world isolation too: {len(page.frames)}")
             if len(page.frames) != 1:
