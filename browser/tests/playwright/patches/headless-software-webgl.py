@@ -27,7 +27,8 @@ bare launch headed on a private Xvfb, same binary. Headless must get a WebGL 1
 and 2 context whose parameters, extensions, precisions, attributes and a
 cleared pixel equal the Xvfb launch's, and the same WebRTC video codecs. Then,
 for each GPU render node on the host, a bare -headless launch with it named
-must draw WebGL 1 and 2 on that GPU, not llvmpipe.
+must draw WebGL 1 and 2 on that vendor's GPU, not llvmpipe. One naming a GPU
+that does not open must fall back to the software WebGL, not to none.
 
     python browser/tests/playwright/patches/headless-software-webgl.py
 """
@@ -48,6 +49,8 @@ from helpers import hidden_display, resolve_binary  # noqa: E402
 
 LOAD_TIMEOUT_S = 90
 
+# No host has this many GPUs.
+NO_SUCH_NODE = "/dev/dri/renderD191"
 PAGE = b"""<!doctype html><meta charset=utf-8><title>headless-webgl</title><body><script>
 setTimeout(() => {
   const out = {};
@@ -152,6 +155,12 @@ def render_nodes() -> list[str]:
     return nodes
 
 
+def renderer_names(node: str) -> tuple[str, ...]:
+    """What Firefox's WebGL renderer strings call the cards of the node's PCI vendor."""
+    vendor = Path("/sys/class/drm", Path(node).name, "device", "vendor").read_text().strip()
+    return {"0x10de": ("GeForce", "NVIDIA"), "0x1002": ("Radeon", "AMD"), "0x8086": ("Intel",)}[vendor]
+
+
 def main() -> int:
     binary = resolve_binary()
     headless = report(binary, None)
@@ -176,15 +185,23 @@ def main() -> int:
         failures.append(f"WebRTC video codecs headless [{headless.get('rtpVideo')}] "
                         f"but headed on Xvfb [{headed.get('rtpVideo')}]")
 
-    software = (headed.get("webgl") or {}).get("UNMASKED_RENDERER")
+    # A named GPU that does not open: software WebGL, not none.
+    unopened = report(binary, None, NO_SUCH_NODE)
+    for k in ("webgl", "webgl2"):
+        got, want = unopened.get(k) or {}, (headless.get(k) or {}).get("UNMASKED_RENDERER")
+        if got.get("UNMASKED_RENDERER") != want:
+            failures.append(f"headless with a GPU that does not open: {k} "
+                            f"{got.get('UNMASKED_RENDERER') or got.get('error')!r}, not {want!r}")
+
     on_gpu = {}
     for node in render_nodes():
         got = report(binary, None, node)
         on_gpu[node] = {k: (got.get(k) or {}).get("UNMASKED_RENDERER", got.get(k)) for k in ("webgl", "webgl2")}
         for k, renderer in on_gpu[node].items():
-            if not isinstance(renderer, str) or renderer == software:
+            names = renderer_names(node)
+            if not isinstance(renderer, str) or not any(n in renderer for n in names):
                 failures.append(f"headless with {node} named: {k} renderer {renderer!r}, "
-                                f"not that GPU (Xvfb's software renderer is {software!r})")
+                                f"not that GPU (its vendor's are named {' or '.join(names)})")
 
     print(json.dumps({"headless": {k: (headless.get(k) or {}).get("UNMASKED_RENDERER", headless.get(k))
                                    for k in ("webgl", "webgl2")},

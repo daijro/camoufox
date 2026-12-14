@@ -146,9 +146,10 @@ function applyWindowPosition(win) {
 // over the screen instead, a normal window would keep the shadow GNOME draws.
 // Only headless takes the claimed screen for its work area; a desktop's window
 // manager maximizes to the real one.
-function fillsClaimedScreen(win, outerWidth, outerHeight) {
+function fillsClaimedScreen(win, outerWidth, outerHeight, innerWidth) {
   const platform = ChromeUtils.camouGetString("navigator.platform") || win.navigator.platform;
   return platform.startsWith("Linux") &&
+      (!innerWidth || innerWidth === outerWidth) &&
       Cc["@mozilla.org/gfx/info;1"].getService(Ci.nsIGfxInfo).isHeadless &&
       outerWidth >= win.screen.availWidth && outerHeight >= 0.9 * win.screen.availHeight;
 }
@@ -173,7 +174,7 @@ function applyWindowSize(win) {
   if (!(outerWidth || outerHeight || innerWidth || innerHeight)) {
     return;
   }
-  if (fillsClaimedScreen(win, outerWidth, outerHeight)) {
+  if (fillsClaimedScreen(win, outerWidth, outerHeight, innerWidth)) {
     // The window is not up yet: AppWindow takes its first size mode from here,
     // as it does for a window that was closed maximized.
     win.document.documentElement.setAttribute("sizemode", "maximized");

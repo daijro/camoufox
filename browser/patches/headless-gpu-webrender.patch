@@ -20,10 +20,10 @@ index 728fa98..8ebf975 100644
      attribs.push_back(LOCAL_EGL_RENDERABLE_TYPE);
      attribs.push_back(LOCAL_EGL_OPENGL_ES2_BIT);
 diff --git a/gfx/thebes/gfxPlatform.cpp b/gfx/thebes/gfxPlatform.cpp
-index 9385c82..01e5ad0 100644
+index 9385c82..617c69f 100644
 --- a/gfx/thebes/gfxPlatform.cpp
 +++ b/gfx/thebes/gfxPlatform.cpp
-@@ -2385,7 +2385,22 @@ void gfxPlatform::InitCompositorAccelerationPrefs() {
+@@ -2385,7 +2385,26 @@ void gfxPlatform::InitCompositorAccelerationPrefs() {
                           "Acceleration blocked by safe-mode",
                           "FEATURE_FAILURE_COMP_SAFEMODE"_ns);
    }
@@ -39,6 +39,10 @@ index 9385c82..01e5ad0 100644
 +#if defined(XP_MACOSX) || defined(XP_WIN)
 +  headlessGpu = true;
 +#elif defined(MOZ_WIDGET_GTK)
++  // Waits for the GPU probe, which drops the name of a GPU that did not open.
++  nsCOMPtr<nsIGfxInfo> gfxInfo = components::GfxInfo::Service();
++  nsCString probedNode;
++  (void)gfxInfo->GetDrmRenderDevice(probedNode);
 +  const char* renderNode = PR_GetEnv("CAMOU_HEADLESS_RENDER_NODE");
 +  headlessGpu = renderNode && *renderNode && !PR_GetEnv("DISPLAY") &&
 +                !PR_GetEnv("WAYLAND_DISPLAY");

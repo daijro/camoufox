@@ -16,7 +16,8 @@ and screencast).
 The check, for each GPU render node on the host: a bare -headless launch with
 it named reports windowLayerManagerType "WebRender" and HW_COMPOSITING,
 WEBRENDER and ACCELERATED_CANVAS2D available. A -headless launch with no node
-stays on "WebRender (Software)", as stock headless does.
+stays on "WebRender (Software)", as stock headless does, and so does one naming
+a GPU that does not open. A host with no GPU (CI's) checks only those two.
 
 macOS and Windows need no node: a -headless launch uses the machine's GPU. It
 also runs the GPU process (layers.gpu-process.allow-headless in camoucat.cfg),
@@ -41,6 +42,8 @@ SPEC = Path(__file__).resolve().parent / "headless-software-webgl.py"
 FEATURES = ("HW_COMPOSITING", "WEBRENDER", "ACCELERATED_CANVAS2D")
 GPU_PROCESS_FEATURES = (*FEATURES, "GPU_PROCESS", "WEBGPU")
 
+# No host has this many GPUs.
+NO_SUCH_NODE = "/dev/dri/renderD191"
 JS = """
 const done = arguments[arguments.length - 1];
 const {Troubleshoot} = ChromeUtils.importESModule("resource://gre/modules/Troubleshoot.sys.mjs");
@@ -104,10 +107,11 @@ def main() -> int:
     if software.get("wr") != "WebRender (Software)":
         failures.append(f"headless with no node named composites with {software.get('wr')!r}, "
                         "not software WebRender as stock headless does")
+    unopened = seen[NO_SUCH_NODE] = graphics(binary, NO_SUCH_NODE)
+    if unopened.get("wr") != "WebRender (Software)":
+        failures.append(f"headless with a GPU that does not open composites with {unopened.get('wr')!r}, "
+                        "not software WebRender")
     nodes = render_nodes()
-    if not nodes:
-        print("FAIL: no GPU render node on this host to check")
-        return 1
     for node in nodes:
         got = seen[node] = graphics(binary, node)
         if got.get("wr") != "WebRender":
@@ -121,7 +125,10 @@ def main() -> int:
         print(f"FAIL: {f}")
     if failures:
         return 1
-    print("PASS: a named GPU composites headless with hardware WebRender and accelerated 2D canvas")
+    if nodes:
+        print("PASS: a named GPU composites headless with hardware WebRender and accelerated 2D canvas")
+    else:
+        print("PASS: headless composites in software; this host has no GPU to check hardware WebRender on")
     return 0
 
 
