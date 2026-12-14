@@ -1,13 +1,13 @@
 """
 WebDriver BiDi opens windows and switches tabs.
 
-Camoufox ships Firefox's Remote Agent, so `--remote-debugging-port` serves
+Camoucat ships Firefox's Remote Agent, so `--remote-debugging-port` serves
 WebDriver BiDi, which Playwright's `moz-firefox` channel drives. Two of its
-steps never finished in Camoufox:
+steps never finished in Camoucat:
 
 - `WindowManager.openBrowserWindow()` opens a window only for the application
   name "Firefox", so `browsingContext.create` with `type: "window"` failed with
-  "openWindow() not supported in Camoufox": every `new_context()` failed.
+  "openWindow() not supported in Camoucat": every `new_context()` failed.
 - `browsingContext.create` for a foreground tab and `browsingContext.activate`
   wait until the tab that was selected reports `visibilityState` "hidden".
   Juggler's page agent used to force every docshell active, so that tab stayed
@@ -15,7 +15,7 @@ steps never finished in Camoufox:
   opening a second tab in a window and every `bring_to_front()` between tabs
   hung.
 
-webdriver-bidi-app-name.patch opens windows for Camoufox as for Firefox, and
+webdriver-bidi-app-name.patch opens windows for Camoucat as for Firefox, and
 Juggler no longer forces a docshell active, so the tab put in the background
 reports "hidden", as in stock Firefox, and the wait ends.
 

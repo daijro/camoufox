@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Every skiplist entry must still be failing.
 
-`ci/skiplist.yml` deselects tests Camoufox cannot pass by design. The failure
+`ci/skiplist.yml` deselects tests Camoucat cannot pass by design. The failure
 mode of such a list is not that it grows -- it is that it stops being true. A
 test gets fixed, or the behaviour it asserted changes, and the entry sits there
 skipping a test that would now pass. Nothing notices, because a skipped test
@@ -45,7 +45,7 @@ from typing import Dict, List, Optional, Tuple
 from . import results
 from ._pytest import parse_junit, require_binary, run_pytest
 from ._util import REPO_ROOT, RESULTS_DIR, WORK_DIR, log
-from .pw_camoufox_plugin import MAIN_WORLD
+from .pw_camoucat_plugin import MAIN_WORLD
 from .suite import prepare
 from .versions import resolve
 
@@ -84,7 +84,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     result = results.GateResult(gate="skiplist_audit")
 
     sys.path.insert(0, str(REPO_ROOT / "ci"))
-    from pw_camoufox_plugin import load_skiplist  # noqa: E402
+    from pw_camoucat_plugin import load_skiplist  # noqa: E402
 
     entries = load_skiplist(REPO_ROOT / "ci" / "skiplist.yml")
     if not entries:
@@ -119,10 +119,10 @@ def main(argv: Optional[List[str]] = None) -> int:
             run_pytest(
                 cwd=cwd,
                 python=Path(manifest["python"]),
-                args=["-p", "pw_camoufox_plugin", "--browser", "firefox", target],
+                args=["-p", "pw_camoucat_plugin", "--browser", "firefox", target],
                 junit=junit,
                 env={
-                    "CAMOUFOX_EXECUTABLE_PATH": str(binary.resolve()),
+                    "CAMOUCAT_EXECUTABLE_PATH": str(binary.resolve()),
                     "CI_SKIPLIST": str(empty),
                     # The most permissive world, on purpose -- see the module
                     # docstring. An entry that survives this really is unpassable.

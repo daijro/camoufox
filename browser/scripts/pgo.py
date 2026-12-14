@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 The PGO profile a build uses: the one Mozilla trained for the stock release of
-the same Firefox, so Camoufox's unpatched code is optimized as stock's is.
+the same Firefox, so Camoucat's unpatched code is optimized as stock's is.
 
 Mozilla trains one profile per shippable platform (taskcluster kind
 generate-profile) and builds the release with it. data/pgo-profiles.json pins
@@ -25,7 +25,7 @@ TASKCLUSTER = 'https://firefox-ci-tc.services.mozilla.com/api'
 ARTIFACT = 'public/build/profdata.tar.xz'
 MEMBERS = ('merged.profdata', 'en-US.log')
 
-# Mozilla's profile platform for each Camoufox target, as `use-pgo` assigns
+# Mozilla's profile platform for each Camoucat target, as `use-pgo` assigns
 # them in Firefox 159's taskcluster/kinds/build: Linux arm64 is built with the
 # x86_64 Linux profile.
 PROFILE_FOR = {
@@ -57,7 +57,7 @@ def load_pin(version):
 
 def cache_dir():
     return os.path.join(os.environ.get('MOZBUILD_STATE_PATH', os.path.expanduser('~/.mozbuild')),
-                        'camoufox-pgo')
+                        'camoucat-pgo')
 
 
 def fetch(target, arch, version):

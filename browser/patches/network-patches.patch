@@ -7,7 +7,7 @@ index d617846df3..022d1a5427 100644
  #endif
  
 -  status = PR_Connect(fd, &prAddr, NS_SOCKET_CONNECT_TIMEOUT);
-+  // Camoufox: fail as the kernel of a host with no IPv6 route does.
++  // Camoucat: fail as the kernel of a host with no IPv6 route does.
 +  if (mNetAddr.IsUnreachableOnIPv4OnlyNetwork()) {
 +    PR_SetError(PR_NETWORK_UNREACHABLE_ERROR, 0);
 +    status = PR_FAILURE;
@@ -55,7 +55,7 @@ index 4077f003ab..44335fa1d7 100644
    bool IsIPAddrV4Mapped() const;
    bool IsIPAddrLocal() const;
    bool IsIPAddrShared() const;
-+  // Camoufox: whether a host on an IPv4-only network has no route to this
++  // Camoucat: whether a host on an IPv4-only network has no route to this
 +  // address. True only when the network:ipv4Only config key is set.
 +  bool IsUnreachableOnIPv4OnlyNetwork() const;
    nsresult GetPort(uint16_t* aResult) const;
@@ -104,7 +104,7 @@ index 63353c402b..9d244330dd 100644
                                         const NetAddr& aPeerAddr,
                                         nsIInterfaceRequestor* callbacks,
                                         uint32_t caps, bool isInTunnel) {
-+  // Camoufox: a host with no IPv6 route cannot reach an IPv6 peer over QUIC.
++  // Camoucat: a host with no IPv6 route cannot reach an IPv6 peer over QUIC.
 +  if (aPeerAddr.IsUnreachableOnIPv4OnlyNetwork()) {
 +    return NS_ERROR_CONNECTION_REFUSED;
 +  }
@@ -139,7 +139,7 @@ index 0192e5f6f2..a43ecf238e 100644
 @@ -993,6 +994,26 @@ uint8_t nsHttpHandler::UrgencyFromCoSFlags(uint32_t cos,
  //-----------------------------------------------------------------------------
  
-+// Camoufox: the spoofed User-Agent, or null without one. CAMOU_CONFIG never
++// Camoucat: the spoofed User-Agent, or null without one. CAMOU_CONFIG never
 +// changes, so it is read once into a string that is never written again.
 +// UserAgent() runs off the main thread too (proxy CONNECT requests), and
 +// re-assigning the shared mUserAgent there on every call was a data race.
@@ -181,7 +181,7 @@ index 0192e5f6f2..a43ecf238e 100644
 +  nsCString encodingOverride;
 +  if (auto value = MaskConfig::GetString("headers.Accept-Encoding")) {
 +    encodingOverride.Assign(nsCString(value.value().c_str()));
-+    // Camoufox: stock builds the dictionary list as the secure list plus
++    // Camoucat: stock builds the dictionary list as the secure list plus
 +    // network.http.accept-encoding.dictionary (PrefsChanged). The override
 +    // stands for the secure list, so a request that offers a dictionary still
 +    // names dcb/dcz after it, as stock's does.

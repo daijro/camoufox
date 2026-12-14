@@ -36,7 +36,7 @@ const helper = new Helper();
 
 const IDENTITY_NAME = 'JUGGLER ';
 
-// Camoufox: credentials for a SOCKS5 proxy (RFC 1929). Playwright's server
+// Camoucat: credentials for a SOCKS5 proxy (RFC 1929). Playwright's server
 // refuses a socks5 proxy that has a username, so the launchers send the proxy
 // without one and hand the credentials to Juggler apart from it:
 //   * launch-level: the CAMOU_PROXY_AUTH environment variable, read once when
@@ -102,7 +102,7 @@ function withProxyAuth(proxy, auth) {
   return {...proxy, username: auth.username, password: auth.password};
 }
 
-// Camoufox: WebRTC must not gather around a Juggler proxy, which is not in
+// Camoucat: WebRTC must not gather around a Juggler proxy, which is not in
 // network.proxy.*. WebRTCIPManager::IsProxied reads this in the content process.
 function recordProxied(owner) {
   Services.prefs.getDefaultBranch('roverfox.s.').setCharPref(`webrtc_proxied_${owner}`, '1');
@@ -124,7 +124,7 @@ function belongsToPage(loadInfo) {
   return !!principal && !principal.isSystemPrincipal;
 }
 
-// Camoufox: every juggler browser context is a Firefox container. A PUBLIC
+// Camoucat: every juggler browser context is a Firefox container. A PUBLIC
 // container renders its name ("JUGGLER <id>") and colour in the URL bar and the
 // tab strip -- a visible automation cue a real Firefox never shows. The
 // userContextId (not the public flag) is what isolates cookies and storage, so
@@ -152,6 +152,7 @@ const ALL_PERMISSIONS = [
 ];
 
 let globalTabAndWindowActivationChain = Promise.resolve();
+let didCreateFirstPage = false;
 let globalNewPageChain = Promise.resolve();
 
 class DownloadInterceptor {
@@ -475,7 +476,7 @@ export class TargetRegistry {
     const browserContext = originAttributes ? this.browserContextForUserContextId(originAttributes.userContextId) : null;
     // Prefer context proxy and fallback to browser-level proxy.
     let proxyInfo = (browserContext && browserContext._proxy) || this._browserProxy;
-    // Camoufox: with proxies on contexts only, the browser's own traffic (the
+    // Camoucat: with proxies on contexts only, the browser's own traffic (the
     // push websocket every context shares, media plugin update checks) went
     // out direct, from this machine's address. It takes the first proxied
     // context's proxy instead, for the browser's life, so it never moves as
@@ -514,6 +515,11 @@ export class TargetRegistry {
   }
 
   async newPage({browserContextId}) {
+    // Only the browser's first page cannot open beside another
+    // (https://github.com/microsoft/playwright/issues/34586). Chaining every
+    // page let one that never opened block all the others (#1175).
+    if (didCreateFirstPage)
+      return this._newPageInternal({browserContextId});
     const result = globalNewPageChain.then(() => this._newPageInternal({browserContextId}));
     globalNewPageChain = result.catch(error => { /* swallow errors to keep chain running */ });
     return result;
@@ -521,6 +527,9 @@ export class TargetRegistry {
 
   async _newPageInternal({browserContextId}) {
     const browserContext = this.browserContextForId(browserContextId);
+    const contextClosed = () => new Error('Failed to open a page: its browser context was closed while it opened');
+    if (!browserContext || browserContext.closing)
+      throw contextClosed();
     const features = "chrome,dialog=no,all";
     // See _callWithURIToLoad in browser.js for the structure of window.arguments
     // window.arguments[1]: unused (bug 871161)
@@ -560,14 +569,34 @@ export class TargetRegistry {
     const browser = window.gBrowser.browsers[0];
     let target = this._browserToTarget.get(browser);
     while (!target) {
-      await helper.awaitEvent(this, TargetRegistry.Events.TargetCreated);
+      // A tab that opens after its context is destroyed never gets a target.
+      let removeListener;
+      const created = new Promise(resolve => {
+        removeListener = helper.on(this, TargetRegistry.Events.TargetCreated, resolve);
+      });
+      await Promise.race([created, browserContext.destroyed]);
+      removeListener();
       target = this._browserToTarget.get(browser);
+      if (!target && browserContext.closing) {
+        window.close();
+        throw contextClosed();
+      }
+    }
+    didCreateFirstPage = true;
+    if (browserContext.closing) {
+      // Created after destroy() listed the pages to close, it would keep
+      // destroy() waiting.
+      if (!target._tab.closing)
+        target.close();
+      throw contextClosed();
     }
     browser.focus();
     if (browserContext.crossProcessCookie.settings.timezoneId) {
-      if (await target.hasFailedToOverrideTimezone())
+      if (await Promise.race([target.hasFailedToOverrideTimezone(), browserContext.destroyed]) && !browserContext.closing)
         throw new Error('Failed to override timezone');
     }
+    if (browserContext.closing)
+      throw contextClosed();
     return target.id();
   }
 
@@ -803,7 +832,7 @@ export class PageTarget {
 
   updateCacheDisabled(browsingContext = this._linkedBrowser.browsingContext) {
     const enableFlags = Ci.nsIRequest.LOAD_NORMAL;
-    // Camoufox: upstream also sets LOAD_BYPASS_CACHE here, which makes necko put
+    // Camoucat: upstream also sets LOAD_BYPASS_CACHE here, which makes necko put
     // "Pragma: no-cache" and "Cache-Control: no-cache" on every request. Firefox only
     // does that for a forced reload, and Playwright turns this on for every page.route()
     // call, so it marks all our traffic as automated. INHIBIT_CACHING alone stops
@@ -837,7 +866,7 @@ export class PageTarget {
     // mouse click's pointer events dropped under touch emulation, and RDM
     // branches in screen, window and navigator getters, all readable by the
     // page. It matches no real browser -- Firefox for Android never runs it --
-    // and Camoufox has only desktop identities, so it stays off even for
+    // and Camoucat has only desktop identities, so it stays off even for
     // isMobile. Playwright's Juggler turns it on for isMobile
     // (microsoft/playwright#41859); this is a deliberate difference, and the
     // launchers warn when isMobile is passed. The viewport does not need RDM:
@@ -898,14 +927,14 @@ export class PageTarget {
 
       const stackRect = this._linkedBrowser.closest('.browserStack').getBoundingClientRect();
       const toolbarTop = stackRect.y;
-      // Camoufox: the identity's startup size (CamoufoxWindow.sys.mjs) gives
+      // Camoucat: the identity's startup size (CamoucatWindow.sys.mjs) gives
       // way to the viewport. It held the window at the identity's outer size
       // for its first 5 s, so a context's viewport larger than the launch
       // window overflowed it: a page read innerHeight 700 in an outerHeight 699
       // window, which no real window can.
       const chromeWidth = Math.round(this._window.outerWidth - this._window.innerWidth);
       const chromeHeight = Math.round(this._window.outerHeight - this._window.innerHeight + toolbarTop);
-      this._window.dispatchEvent(new this._window.CustomEvent('CamoufoxViewportSized'));
+      this._window.dispatchEvent(new this._window.CustomEvent('CamoucatViewportSized'));
       this._window.resizeTo(width + chromeWidth, height + chromeHeight);
 
       await this._channel.connect('').send('awaitViewportDimensions', { width: width / this._zoom, height: height / this._zoom });
@@ -1045,7 +1074,7 @@ export class PageTarget {
   }
 
   async setInitScripts(scripts) {
-    // Camoufox: proxy credentials apply to a context, never to one page.
+    // Camoucat: proxy credentials apply to a context, never to one page.
     this.crossProcessCookie.initScripts = takeProxyAuth(scripts).scripts;
     this._updateCrossProcessCookie();
     await this.pushInitScripts();
@@ -1379,6 +1408,8 @@ class BrowserContext {
   constructor(registry, browserContextId, removeOnDetach) {
     this._registry = registry;
     this.browserContextId = browserContextId;
+    this.closing = false;
+    this.destroyed = new Promise(resolve => this._resolveDestroyed = resolve);
     // Default context has userContextId === 0, but we pass undefined to many APIs just in case.
     this.userContextId = 0;
     if (browserContextId !== undefined) {
@@ -1392,7 +1423,7 @@ class BrowserContext {
     this._registry._browserContextIdToBrowserContext.set(this.browserContextId, this);
     this._registry._userContextIdToBrowserContext.set(this.userContextId, this);
     this._proxy = null;
-    // Camoufox: credentials for this context's SOCKS5 proxy (takeProxyAuth).
+    // Camoucat: credentials for this context's SOCKS5 proxy (takeProxyAuth).
     this._proxyAuth = null;
     this.removeOnDetach = removeOnDetach;
     this.extraHTTPHeaders = undefined;
@@ -1450,6 +1481,7 @@ class BrowserContext {
   }
 
   async destroy() {
+    this.closing = true;
     if (this.userContextId !== 0) {
       setIdentityPublic(this.userContextId, true);
       ContextualIdentityService.remove(this.userContextId);
@@ -1469,6 +1501,7 @@ class BrowserContext {
     this._registry._browserContextIdToBrowserContext.delete(this.browserContextId);
     this._registry._userContextIdToBrowserContext.delete(this.userContextId);
     this._registry._updateProxiesWithSameAuthCacheAndDifferentCredentials();
+    this._resolveDestroyed();
   }
 
   setProxy(proxy) {

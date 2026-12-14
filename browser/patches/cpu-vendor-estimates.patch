@@ -1985,13 +1985,13 @@ index 26578b6efd..2e87dec987 100644
 +namespace JS {
 +// Compute as an ARM64 CPU does where x86-64 and ARM64 give different bits:
 +// NaN signs in typed arrays and DataViews, and the relaxed SIMD
-+// instructions. Camoufox sets it from general.cpu_identity. No effect on an
++// instructions. Camoucat sets it from general.cpu_identity. No effect on an
 +// ARM64 build. Must be called before JS_Init*.
 +extern JS_PUBLIC_API void SetEmulateArm64(bool enabled);
 +
 +// Compute as an x86-64 CPU does where ARM64 and x86-64 give different bits:
 +// the sign of the NaN an invalid operation makes, and the relaxed SIMD
-+// instructions. Camoufox sets it from general.cpu_identity. Only has an effect
++// instructions. Camoucat sets it from general.cpu_identity. Only has an effect
 +// on an ARM64 build. Must be called before JS_Init*.
 +extern JS_PUBLIC_API void SetEmulateX86(bool enabled);
 +}  // namespace JS
@@ -2271,7 +2271,7 @@ index 62a4a22b4d..2eae90be5c 100644
  extern DefaultJitOptions JitOptions;
  
 +// Whether to compute as an ARM64 CPU does where x86-64 and ARM64 give
-+// different bits (Camoufox's general.cpu_identity, JS::SetEmulateArm64): the
++// different bits (Camoucat's general.cpu_identity, JS::SetEmulateArm64): the
 +// sign of the NaN an invalid operation makes, and the relaxed SIMD
 +// instructions. Set once, before JS_Init.
 +extern bool EmulateArm64;
@@ -3739,7 +3739,7 @@ index e9b93e5e8d..bd323ebf5a 100644
  #endif
  
  static void InitJSEngine() {
-+  // Compute as the CPU general.cpu_identity claims does (Camoufox): 1 and 2
++  // Compute as the CPU general.cpu_identity claims does (Camoucat): 1 and 2
 +  // are Intel and AMD, 3 is ARM64. Before JS_Init, like AVX below.
 +  uint32_t cpuIdentity = mozilla::StaticPrefs::general_cpu_identity();
 +  JS::SetEmulateArm64(cpuIdentity == 3);
@@ -26870,7 +26870,7 @@ index 54660c9079..ddd50454a1 100644
  };
  static const int codelet_list_num = FF_ARRAY_ELEMS(codelet_list);
  
-+/* Camoufox: with general.cpu_identity = ARM64 on an x86-64 host, transforms
++/* Camoucat: with general.cpu_identity = ARM64 on an x86-64 host, transforms
 + * use the NEON codelets (executed by x86/tx_float_neonemu.c) instead of the
 + * x86 ones, so their output has ARM's bits. With an Intel or AMD identity on
 + * an ARM64 host, they use the x86 codelets (aarch64/tx_float_x86emu.c). */
@@ -26969,14 +26969,14 @@ index c950095735..37621c995a 100644
  };
  
 +/**
-+ * Camoufox: select the NEON transform codelets, executed by an emulator, on
++ * Camoucat: select the NEON transform codelets, executed by an emulator, on
 + * x86-64, so that results match an ARM64 CPU's. Affects contexts initialized
 + * afterwards.
 + */
 +void av_tx_cfp_emulate_arm64(int on);
 +
 +/**
-+ * Camoufox: select the x86 transform codelets an AVX2/FMA3 CPU runs, executed
++ * Camoucat: select the x86 transform codelets an AVX2/FMA3 CPU runs, executed
 + * by an emulator, on ARM64, so that results match an x86 CPU's. Affects
 + * contexts initialized afterwards.
 + */
@@ -27630,7 +27630,7 @@ index 1c8295c3a9..c92bb8865d 100644
  #include "mozilla/arm.h"
 +#include "mozilla/StaticPrefs_general.h"
 +
-+// Camoufox: general.cpu_identity. Firefox for aarch64 builds this resampler
++// Camoucat: general.cpu_identity. Firefox for aarch64 builds this resampler
 +// without SIMD (the NEON file is only built for 32-bit ARM), so an emulated
 +// ARM64 CPU takes the plain C paths, and an emulated Intel or AMD CPU on an
 +// ARM64 host takes the SSE ones (built against x86emu).
@@ -27880,10 +27880,10 @@ index 2ced47ef55..d51b699feb 100755
  
  gen_config_files linux/arm "--target=armv7-linux-gcc ${all_platforms} ${runtime_cpu_detect} ${realtime_only}"
 -gen_config_files linux/arm64 "--target=arm64-linux-gcc ${all_platforms} ${realtime_only} ${disable_sve}" # Bug 1889813
-+gen_config_files linux/arm64 "--target=arm64-linux-gcc ${all_platforms} ${disable_sve}" # Bug 1889813; Camoufox: full encoder, realtime-only at runtime (media.libvpx.realtime_only)
++gen_config_files linux/arm64 "--target=arm64-linux-gcc ${all_platforms} ${disable_sve}" # Bug 1889813; Camoucat: full encoder, realtime-only at runtime (media.libvpx.realtime_only)
  gen_config_files mac/arm64 "--target=arm64-darwin-gcc ${all_platforms}"
 -gen_config_files win/aarch64 "--target=arm64-win64-vs15 ${all_platforms} ${realtime_only} ${disable_sve}" # Bug 1885585
-+gen_config_files win/aarch64 "--target=arm64-win64-vs15 ${all_platforms} ${disable_sve}" # Bug 1885585; Camoufox: full encoder, realtime-only at runtime (media.libvpx.realtime_only)
++gen_config_files win/aarch64 "--target=arm64-win64-vs15 ${all_platforms} ${disable_sve}" # Bug 1885585; Camoucat: full encoder, realtime-only at runtime (media.libvpx.realtime_only)
  
  gen_config_files linux/loongarch64 "--target=loongarch64-linux-gcc ${all_platforms} ${runtime_cpu_detect} ${realtime_only}"
  

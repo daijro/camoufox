@@ -17,7 +17,7 @@ const helper = new Helper();
 const Cc = Components.classes;
 const Ci = Components.interfaces;
 
-// Camoufox: everything Juggler changes in a page is installed only once a
+// Camoucat: everything Juggler changes in a page is installed only once a
 // driver is attached (-juggler-pipe). Its frame actor turns off every
 // top-level docShell's bfcache.
 // focusmanager.testmode belongs to the driver too: it keeps a window that
@@ -116,7 +116,7 @@ export class Juggler {
         new NetworkObserver(targetRegistry);
 
         const loadStyleSheet = () => {
-          // Camoufox: upstream Playwright hides content scrollbars in headless
+          // Camoucat: upstream Playwright hides content scrollbars in headless
           // with an agent sheet (scrollbar-width: none !important). A page can
           // read that back -- getComputedStyle(document.body).scrollbarWidth is
           // "none" and overflow:scroll boxes lose their gutter -- and no stock

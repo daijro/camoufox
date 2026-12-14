@@ -50,7 +50,7 @@ export function initialize(browsingContext, docShell) {
     },
 
     locale: (locale) => {
-      // Camoufox: also propagate to BrowsingContext so the LanguageOverride
+      // Camoucat: also propagate to BrowsingContext so the LanguageOverride
       // synced field reaches Navigator.language consumers
       // (dom/base/Navigator.cpp reads bc->Top()->GetLanguageOverride()).
       // docShell.languageOverride alone only updates ICU + JS default locale.
@@ -70,7 +70,7 @@ export function initialize(browsingContext, docShell) {
   const contextCrossProcessCookie = Services.cpmm.sharedData.get('juggler:context-cookie-' + browsingContext.originAttributes.userContextId) || { initScripts: [], bindings: [], settings: {} };
   const pageCrossProcessCookie = Services.cpmm.sharedData.get('juggler:page-cookie-' + browsingContext.browserId) || { initScripts: [], bindings: [], interceptFileChooserDialog: false };
 
-  // Camoufox: a driven page stays focused and active, even when another
+  // Camoucat: a driven page stays focused and active, even when another
   // window or tab is in front. This is deliberate, not stock: the product
   // wants every page a caller opens to behave as if a person is looking at
   // it, so parallel pages do not lose focus or throttling. It is page-visible
@@ -83,7 +83,7 @@ export function initialize(browsingContext, docShell) {
   // A page reads this back: after a scripted same-origin `location.href = ...`
   // and `history.back()` -- no gesture, no permission -- stock Firefox 152.0.4
   // fires pageshow with persisted=true and does not re-run the document's
-  // scripts, while camoufox fires persisted=false and rebuilds the document.
+  // scripts, while camoucat fires persisted=false and rebuilds the document.
   // It stays set anyway, because juggler cannot yet report a bfcache restore:
   // with it removed (measured 2026-09-18) the document IS cached
   // (SHIPBFCache logs `OnPageHide persisted=1`), but the restore emits no

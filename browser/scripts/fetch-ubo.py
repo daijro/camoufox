@@ -18,7 +18,7 @@ reaches the browser only as a reviewed commit. uBO's code runs in every page
 and can change what a page observes: 1.76.0 moved RegExp in the global order
 of every tab after the first (main-world-eval-globals.py), where stock and
 1.75.4 keep it in place. A release hands the same pin to its tests and to every
-build through CAMOUFOX_UBO; without it, `stage` uses data/ubo.json.
+build through CAMOUCAT_UBO; without it, `stage` uses data/ubo.json.
 
     scripts/fetch-ubo.py resolve      # print the committed pin (JSON); `pin` step output
     scripts/fetch-ubo.py newest       # print AMO's newest release as a pin, to review a bump
@@ -39,7 +39,7 @@ def get(url, timeout):
     """GET with retries: a CDN hiccup should not fail a release."""
     for attempt in range(4):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "camoufox-build"})
+            req = urllib.request.Request(url, headers={"User-Agent": "camoucat-build"})
             with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
                 return resp.read()
         except OSError as e:
@@ -82,11 +82,11 @@ def newest():
 
 
 def pin_from_env():
-    """CAMOUFOX_UBO, the pin a release resolved once; None when unset."""
-    raw = os.environ.get("CAMOUFOX_UBO", "").strip()
+    """CAMOUCAT_UBO, the pin a release resolved once; None when unset."""
+    raw = os.environ.get("CAMOUCAT_UBO", "").strip()
     if not raw:
         return None
-    return check_pin(json.loads(raw), "CAMOUFOX_UBO")
+    return check_pin(json.loads(raw), "CAMOUCAT_UBO")
 
 
 def freeze_lists(addon_dir):

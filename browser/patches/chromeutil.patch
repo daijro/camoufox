@@ -134,7 +134,7 @@ index 7434ef25ae..abe36d4451 100644
    boolean isDarkBackground(Element element);
  
 +  /**
-+   * Camoufox debug commands
++   * Camoucat debug commands
 +   */
 +  undefined camouDebug(DOMString varName);
 +
@@ -148,27 +148,27 @@ index 7434ef25ae..abe36d4451 100644
    readonly attribute unsigned long aliveUtilityProcesses;
  
 +  /**
-+   * Get an int value from Camoufox MaskConfig.
++   * Get an int value from Camoucat MaskConfig.
 +   */
 +  long camouGetInt(DOMString varName);
 +
 +  /**
-+   * Get a double value from Camoufox MaskConfig.
++   * Get a double value from Camoucat MaskConfig.
 +   */
 +  double camouGetDouble(DOMString varName, double defaultValue);
 +
 +  /**
-+   * Get a bool value from Camoufox MaskConfig.
++   * Get a bool value from Camoucat MaskConfig.
 +   */
 +  boolean camouGetBool(DOMString varName, boolean defaultValue);
 +
 +  /**
-+   * Get a string value from Camoufox MaskConfig.
++   * Get a string value from Camoucat MaskConfig.
 +   */
 +  DOMString camouGetString(DOMString varName);
 +
 +  /**
-+   * Get a list of strings from Camoufox MaskConfig.
++   * Get a list of strings from Camoucat MaskConfig.
 +   */
 +  sequence<DOMString> camouGetStringList(DOMString varName);
 +

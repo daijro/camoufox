@@ -14,11 +14,11 @@ index 42b2b42650..b0aac2e38a 100644
    }
  }
  
-+// Camoufox: the OS whose system-ui family a lookup resolves to: the one the
++// Camoucat: the OS whose system-ui family a lookup resolves to: the one the
 +// document's context presents, or None to resolve it as the host does. Chrome
 +// documents are not reachable by the page and keep the host's: pointing the
 +// browser's own UI at a family from another OS leaves it falling back to the
-+// default serif font (daijro/camoufox#695). So does a native identity: on macOS
++// default serif font (daijro/camoucat#695). So does a native identity: on macOS
 +// the real system font is -apple-system (SF Pro), which Helvetica does not
 +// match (measured 2026-09-14: ascent 16 vs 13, 537.6 vs 526.6 px).
 +static MaskConfig::SpoofedOS SystemUISpoofedOS(
@@ -73,7 +73,7 @@ index 42b2b42650..b0aac2e38a 100644
  
    auto index = static_cast<size_t>(aGenericType);
 -  PrefFontList* prefFonts = mLangGroupPrefFonts[aPrefLang][index].get();
-+  // Camoufox: system-ui follows the OS the document's context presents, so it
++  // Camoucat: system-ui follows the OS the document's context presents, so it
 +  // is cached once per OS rather than once per process.
 +  static_assert(size_t(MaskConfig::SpoofedOS::Other) + 1 ==
 +                std::tuple_size_v<decltype(mSpoofedSystemUIPrefFonts)>);
@@ -114,7 +114,7 @@ index bdd4b52666..f8a5f8b748 100644
                         eFontPrefLang_Count>
        mLangGroupPrefFonts MOZ_GUARDED_BY(mLock);
    mozilla::UniquePtr<PrefFontList> mEmojiPrefFont MOZ_GUARDED_BY(mLock);
-+  // Camoufox: system-ui as each OS an identity presents resolves it, indexed by
++  // Camoucat: system-ui as each OS an identity presents resolves it, indexed by
 +  // MaskConfig::SpoofedOS (GetPrefFontsLangGroupLocked).
 +  std::array<mozilla::RangedArray<mozilla::UniquePtr<PrefFontList>,
 +                                  eFontPrefLang_First, eFontPrefLang_Count>,

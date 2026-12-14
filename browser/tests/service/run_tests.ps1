@@ -1,13 +1,13 @@
 <#
 .SYNOPSIS
-    Windows equivalent of run_tests.sh for Camoufox service tests.
+    Windows equivalent of run_tests.sh for Camoucat service tests.
 
 .DESCRIPTION
     Orchestrates two test phases against locally compiled and/or fetched
-    Camoufox binaries on Windows, mirroring the behaviour of run_tests.sh.
+    Camoucat binaries on Windows, mirroring the behaviour of run_tests.sh.
 
 .PARAMETER BrowserVersion
-    Camoufox version specifier (default: official/stable)
+    Camoucat version specifier (default: official/stable)
     e.g. official/stable/152.0.4-beta.31
 
 .PARAMETER ProfileCount
@@ -56,7 +56,7 @@ $env:PYTHONIOENCODING     = "utf-8"
 # --- Resolve paths ---
 $ScriptDir      = Split-Path -Parent $MyInvocation.MyCommand.Definition
 $BuildTesterDir = [IO.Path]::Combine($ScriptDir, "..", "build-tester")
-$Driver         = if ($env:CAMOUFOX_DRIVER) { $env:CAMOUFOX_DRIVER } else { "camoucat" }
+$Driver         = if ($env:CAMOUCAT_DRIVER) { $env:CAMOUCAT_DRIVER } else { "camoucat" }
 $VenvDir        = Join-Path $ScriptDir ".venv"
 $PythonExe      = [IO.Path]::Combine($VenvDir, "Scripts", "python.exe")
 $PipExe         = [IO.Path]::Combine($VenvDir, "Scripts", "pip.exe")
@@ -88,17 +88,17 @@ if (-not (Test-Path $VenvDir)) {
 }
 
 # --- Install the driver ---
-# Published from CamouBrowser/camoucore. CAMOUFOX_DRIVER picks another one:
+# Published from CamouBrowser/camoucore. CAMOUCAT_DRIVER picks another one:
 # a version ("camoucat==0.6.0") or a camoucore checkout ("<camoucore>\python").
 Write-Host "==> Installing the camoucat driver ($Driver)..."
 try { & $PipExe uninstall -y camoucat camoufox cloverlabs-camoufox 2>&1 | Out-Null } catch {}
 & $PipExe install -q --force-reinstall $Driver
 
 # --- Locate locally compiled Windows binary ---
-# Build output: ../../camoufox-*/obj-*-windows-msvc/dist/bin/camoucat.exe
+# Build output: ../../camoucat-*/obj-*-windows-msvc/dist/bin/camoucat.exe
 $LocalBin = $null
 if ($Binary -ne "fetched") {
-    $GlobPattern = [IO.Path]::Combine($ScriptDir, "..", "..", "camoufox-*", "obj-*-windows-msvc", "dist", "bin", "camoucat.exe")
+    $GlobPattern = [IO.Path]::Combine($ScriptDir, "..", "..", "camoucat-*", "obj-*-windows-msvc", "dist", "bin", "camoucat.exe")
     $Candidates  = Get-ChildItem $GlobPattern -ErrorAction SilentlyContinue |
                    Sort-Object LastWriteTime -Descending
     if ($Candidates) {

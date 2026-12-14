@@ -579,7 +579,7 @@ async def test_one_of_two_browsers_crashing_leaves_the_other_usable(binary, psut
 
 
 # ---------------------------------------------------------------------------
-# a content process dies on its own  (daijro/camoufox#762)
+# a content process dies on its own  (daijro/camoucat#762)
 # ---------------------------------------------------------------------------
 #
 # #762: with uBlock Origin excluded, an ad-heavy page grows its content process

@@ -628,7 +628,7 @@ export async function runExtendedChecks(): Promise<
         suspicious = true;
         reason = "Direct3D renderer on Mac platform";
       }
-      // Check for "or similar" suffix from Camoufox global config (expected behavior)
+      // Check for "or similar" suffix from Camoucat global config (expected behavior)
       const hasSimilarSuffix = rendererLower.indexOf(", or similar") !== -1;
       return {
         passed: !suspicious,
@@ -637,7 +637,7 @@ export async function runExtendedChecks(): Promise<
             renderer +
             '" plausible for ' +
             plat +
-            (hasSimilarSuffix ? " (Camoufox global)" : "")
+            (hasSimilarSuffix ? " (Camoucat global)" : "")
           : "MISMATCH: " + reason,
       };
     } catch (e: any) {
@@ -929,7 +929,7 @@ export async function runExtendedChecks(): Promise<
       const wDiff = screen.width - screen.availWidth;
       const hDiff = screen.height - screen.availHeight;
       // Both being 0 is suspicious (no taskbar/dock) but not definitive
-      // Camoufox screen spoofing may set avail === screen
+      // Camoucat screen spoofing may set avail === screen
       const noTaskbar = wDiff === 0 && hDiff === 0;
       return {
         passed: true,
@@ -1423,7 +1423,7 @@ export async function runExtendedChecks(): Promise<
           highestVersion = ver;
         }
       }
-      // Threshold of 3: Camoufox bundles a subset of macOS fonts, not a full install.
+      // Threshold of 3: Camoucat bundles a subset of macOS fonts, not a full install.
       // Real macOS machines also vary -- not all have every version font.
       result.fontEnvironment.macOSVersionDepth = {
         passed: versionFound >= 3,
