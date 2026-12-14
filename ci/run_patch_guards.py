@@ -52,6 +52,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "headless-claimed-screen",
         "ipv4-only-network",
         "locale-explicit-names",
+        "media-codec-decoding-info",
         "media-devices-coherence",
         "native-line-break",
         "navigation-preconnect-proxied",

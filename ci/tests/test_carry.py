@@ -108,7 +108,8 @@ def _results_api(artifacts):
     return get
 
 
-def test_every_attempts_results_are_carried_past_the_first_page(tmp_path):
+def test_every_attempts_results_are_carried_past_the_first_page(tmp_path, monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "daijro/camoufox")
     # A job re-run on the pull request uploads its results again, so the
     # results only the first attempt wrote end up past the first 100 artifacts.
     first = [{"id": 1, "name": "results-build", "expired": False, "archive_download_url": "u/1"}]
