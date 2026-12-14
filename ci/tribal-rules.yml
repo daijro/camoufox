@@ -312,8 +312,10 @@ rules:
     rationale: >-
       A spoofed voice has no engine behind it, and a real voice never errors
       on a plain utterance or ends the instant it starts. So the browser
-      speaks it silently for as long as the text takes at ~150 words per
-      minute. The two config keys that chose between the two tells are gone.
+      speaks it silently. A Windows or macOS identity's voice fires the word
+      boundaries, at the pace, recorded from that OS's own engine; any other
+      voice takes as long as the text does at ~150 words per minute. The two
+      config keys that chose between the two tells are gone.
 
   - id: driven-pages-stay-focused
     title: A driven page stays focused and active, deliberately not stock

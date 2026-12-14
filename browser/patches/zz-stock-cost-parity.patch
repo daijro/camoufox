@@ -1,5 +1,5 @@
 diff --git a/dom/base/Navigator.cpp b/dom/base/Navigator.cpp
-index 90ecce9c96..62868d0cd2 100644
+index aeba07e..3c56814 100644
 --- a/dom/base/Navigator.cpp
 +++ b/dom/base/Navigator.cpp
 @@ -754,30 +754,38 @@ bool Navigator::GlobalPrivacyControl() {
@@ -150,7 +150,7 @@ index 90ecce9c96..62868d0cd2 100644
  
  //*****************************************************************************
 diff --git a/dom/base/Navigator.h b/dom/base/Navigator.h
-index 3ff67f4b54..0444fb191e 100644
+index 3ff67f4..9a5939c 100644
 --- a/dom/base/Navigator.h
 +++ b/dom/base/Navigator.h
 @@ -178,6 +178,15 @@ class Navigator final : public nsISupports, public nsWrapperCache {
@@ -170,7 +170,7 @@ index 3ff67f4b54..0444fb191e 100644
  
    already_AddRefed<LegacyMozTCPSocket> MozTCPSocket();
 diff --git a/dom/base/NavigatorManager.cpp b/dom/base/NavigatorManager.cpp
-index b9f1dab9fa..879a3baf89 100644
+index 952eb48..0b0cebe 100644
 --- a/dom/base/NavigatorManager.cpp
 +++ b/dom/base/NavigatorManager.cpp
 @@ -9,7 +9,8 @@ namespace dom {
@@ -184,7 +184,7 @@ index b9f1dab9fa..879a3baf89 100644
    return MaskConfig::GetSpoofedOS();
  }
 diff --git a/dom/base/RoverfoxStorageManager.cpp b/dom/base/RoverfoxStorageManager.cpp
-index eee0c0a0e8..1d34211115 100644
+index fe7699a..f53c902 100644
 --- a/dom/base/RoverfoxStorageManager.cpp
 +++ b/dom/base/RoverfoxStorageManager.cpp
 @@ -55,6 +55,10 @@ static std::atomic<uint64_t> sGeneration{1};
@@ -199,7 +199,7 @@ index eee0c0a0e8..1d34211115 100644
  // key with AppendPrintf, converted it to UTF-8 and took the cache lock (plus
  // a pref lookup on a main-thread miss). Measured from script against stock
 diff --git a/dom/base/RoverfoxStorageManager.h b/dom/base/RoverfoxStorageManager.h
-index 715019b0dc..468760afad 100644
+index 715019b..468760a 100644
 --- a/dom/base/RoverfoxStorageManager.h
 +++ b/dom/base/RoverfoxStorageManager.h
 @@ -56,6 +56,10 @@ class RoverfoxStorageManager {
@@ -214,7 +214,7 @@ index 715019b0dc..468760afad 100644
    static nsCString MakePrefName(const nsAString& key);
    static void SetPrefValue(const nsCString& prefName, const nsCString& value);
 diff --git a/dom/base/nsScreen.cpp b/dom/base/nsScreen.cpp
-index db1b834258..4f6f329e5c 100644
+index 4394129..46fd14e 100644
 --- a/dom/base/nsScreen.cpp
 +++ b/dom/base/nsScreen.cpp
 @@ -5,6 +5,7 @@
@@ -233,7 +233,7 @@ index db1b834258..4f6f329e5c 100644
  #include "mozilla/widget/ScreenManager.h"
  #include "nsCOMPtr.h"
  #include "nsDeviceContext.h"
-@@ -50,6 +50,22 @@ NS_IMPL_CYCLE_COLLECTION_INHERITED(nsScreen, DOMEventTargetHelper,
+@@ -50,6 +50,32 @@ NS_IMPL_CYCLE_COLLECTION_INHERITED(nsScreen, DOMEventTargetHelper,
                                     mScreenOrientation)
  
  int32_t nsScreen::PixelDepth() {
@@ -242,21 +242,31 @@ index db1b834258..4f6f329e5c 100644
 +  // times faster than stock Firefox's (screen.width 18-24 ns vs 107 ns,
 +  // screen.colorDepth 10-15 vs 93, maxTouchPoints 18 vs 81), a ratio a page
 +  // can time against an untouched getter.
++  bool detached = false;
 +  const int32_t stock = [&]() -> int32_t {
 +    // Return 24 to prevent fingerprinting.
 +    if (ShouldResistFingerprinting(RFPTarget::ScreenPixelDepth)) {
++      // No device context lookup here: stock does none, and it can flush layout.
++      nsPIDOMWindowOuter* outer = GetOuter();
++      detached = !outer || !outer->GetDocShell();
 +      return 24;
 +    }
 +    nsDeviceContext* context = GetDeviceContext();
 +    if (NS_WARN_IF(!context)) {
++      detached = true;
 +      return 24;
 +    }
 +    return context->GetDepth();
 +  }();
++  // Camoucat: a window whose frame was removed has no screen to claim a depth
++  // for; stock answers 24 there on a 30-bit screen too (see GetRect).
++  if (detached) {
++    return stock;
++  }
    // Camoucat: per-context colour depth wins over the global config, so
    // contexts in one process can differ.
    if (uint32_t depth = 0; ScreenDimensionManager::GetColorDepth(
-@@ -60,15 +76,7 @@ int32_t nsScreen::PixelDepth() {
+@@ -60,15 +86,7 @@ int32_t nsScreen::PixelDepth() {
      return value.value();
    if (auto value = MaskConfig::GetUint32("screen.pixelDepth"))
      return value.value();
@@ -273,7 +283,7 @@ index db1b834258..4f6f329e5c 100644
  }
  
  nsPIDOMWindowOuter* nsScreen::GetOuter() const {
-@@ -82,47 +90,86 @@ nsDeviceContext* nsScreen::GetDeviceContext() const {
+@@ -82,47 +100,86 @@ nsDeviceContext* nsScreen::GetDeviceContext() const {
    return nsLayoutUtils::GetDeviceContextForScreenInfo(GetOuter());
  }
  
@@ -378,17 +388,17 @@ index db1b834258..4f6f329e5c 100644
 +  // claim a size for.
 +  if (detached) {
 +    return stock;
-+  }
+   }
+-  return CSSIntRect::FromAppUnitsRounded(context->GetRect());
 +  // Camoucat: per-context size wins over the global config.
 +  if (const auto& spoofed = CamouSpoofed().mRect) {
 +    return *spoofed;
-   }
--  return CSSIntRect::FromAppUnitsRounded(context->GetRect());
++  }
 +  return stock;
  }
  
  CSSIntRect nsScreen::GetAvailRect() {
-@@ -131,81 +178,94 @@ CSSIntRect nsScreen::GetAvailRect() {
+@@ -131,81 +188,94 @@ CSSIntRect nsScreen::GetAvailRect() {
    // must not bypass it.
    const bool availFromResolution =
        ShouldResistFingerprinting(RFPTarget::ScreenAvailToResolution);
@@ -546,7 +556,7 @@ index db1b834258..4f6f329e5c 100644
  
  bool nsScreen::IsFullscreen() const {
 diff --git a/dom/base/nsScreen.h b/dom/base/nsScreen.h
-index 4614516ff0..173d604436 100644
+index 4614516..a0a937c 100644
 --- a/dom/base/nsScreen.h
 +++ b/dom/base/nsScreen.h
 @@ -17,6 +17,10 @@ namespace mozilla {
@@ -581,7 +591,7 @@ index 4614516ff0..173d604436 100644
  
  namespace mozilla::dom {
 diff --git a/dom/workers/WorkerNavigator.cpp b/dom/workers/WorkerNavigator.cpp
-index 1262c4a6b4..432152fb2f 100644
+index 28cad35..60e51f1 100644
 --- a/dom/workers/WorkerNavigator.cpp
 +++ b/dom/workers/WorkerNavigator.cpp
 @@ -114,9 +114,10 @@ JSObject* WorkerNavigator::WrapObject(JSContext* aCx,
@@ -667,7 +677,7 @@ index 1262c4a6b4..432152fb2f 100644
  
  StorageManager* WorkerNavigator::Storage() {
 diff --git a/dom/workers/WorkerNavigator.h b/dom/workers/WorkerNavigator.h
-index a96a6bb290..ebab8e00e5 100644
+index a96a6bb..3a29e9f 100644
 --- a/dom/workers/WorkerNavigator.h
 +++ b/dom/workers/WorkerNavigator.h
 @@ -108,6 +108,15 @@ class WorkerNavigator final : public nsWrapperCache {
@@ -687,7 +697,7 @@ index a96a6bb290..ebab8e00e5 100644
    StorageManager* Storage();
  
 diff --git a/toolkit/components/resistfingerprinting/moz.build b/toolkit/components/resistfingerprinting/moz.build
-index a4bb89bd34..e4e3e161de 100644
+index a4bb89b..e4e3e16 100644
 --- a/toolkit/components/resistfingerprinting/moz.build
 +++ b/toolkit/components/resistfingerprinting/moz.build
 @@ -23,6 +23,7 @@ SOURCES += [
@@ -699,7 +709,7 @@ index a4bb89bd34..e4e3e161de 100644
  ]
  
 diff --git a/toolkit/components/resistfingerprinting/nsRFPService.cpp b/toolkit/components/resistfingerprinting/nsRFPService.cpp
-index c48bac2b05..93c024bac4 100644
+index c48bac2..93c024b 100644
 --- a/toolkit/components/resistfingerprinting/nsRFPService.cpp
 +++ b/toolkit/components/resistfingerprinting/nsRFPService.cpp
 @@ -16,6 +16,7 @@
@@ -732,7 +742,7 @@ index c48bac2b05..93c024bac4 100644
    int spoofedHeightOffset = aIsFullscreen ? 0
                              : isWindows   ? 48
 diff --git a/toolkit/components/resistfingerprinting/nsRFPService.h b/toolkit/components/resistfingerprinting/nsRFPService.h
-index 9a50fdfc2b..b714e9810f 100644
+index 4b3f144..923d9b5 100644
 --- a/toolkit/components/resistfingerprinting/nsRFPService.h
 +++ b/toolkit/components/resistfingerprinting/nsRFPService.h
 @@ -66,6 +66,10 @@
