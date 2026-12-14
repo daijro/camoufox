@@ -44,12 +44,12 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    "camoucore==0.8.1",
+    "camoucore==0.8.3",
 ]
 
 [project.optional-dependencies]
 geoip = [
-    "camoucore[geoip]==0.8.1",
+    "camoucore[geoip]==0.8.3",
 ]
 
 [project.scripts]
