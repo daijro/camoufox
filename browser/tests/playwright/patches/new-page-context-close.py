@@ -66,7 +66,12 @@ async def main() -> int:
         # between Browser.newPage's answer and Page.ready.
         for delay in (0, 0.005, 0.01, 0.015, 0.02, 0.03):
             populated = await browser.new_context()
-            await populated.new_page()
+            try:
+                await asyncio.wait_for(populated.new_page(), BOUNDED_S)
+            except asyncio.TimeoutError:
+                failures.append(f"new_page in a fresh context did not resolve within {BOUNDED_S}s; "
+                                "one stuck page wedged newPage browser-wide")
+                break
             late = asyncio.ensure_future(populated.new_page())
             await asyncio.sleep(delay)
             try:
@@ -102,12 +107,11 @@ async def main() -> int:
         while not opening.done() and time.monotonic() < deadline:
             await asyncio.sleep(0.05)
         if opening.done():
-            if opening.cancelled():
-                print("  the racing new_page settled by being cancelled")
+            error = opening.exception()
+            if error:
+                print(f"  the racing new_page failed: {str(error).splitlines()[0]}")
             else:
-                error = opening.exception()
-                print(f"  the racing new_page settled"
-                      f"{': ' + str(error).splitlines()[0] if error else ' by opening'}")
+                failures.append("the new_page whose context was closed returned a page")
         else:
             failures.append(
                 f"the new_page whose context was removed never settled within {BOUNDED_S}s")

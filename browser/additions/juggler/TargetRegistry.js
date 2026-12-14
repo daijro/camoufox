@@ -570,7 +570,12 @@ export class TargetRegistry {
     let target = this._browserToTarget.get(browser);
     while (!target) {
       // A tab that opens after its context is destroyed never gets a target.
-      await Promise.race([helper.awaitEvent(this, TargetRegistry.Events.TargetCreated), browserContext.destroyed]);
+      let removeListener;
+      const created = new Promise(resolve => {
+        removeListener = helper.on(this, TargetRegistry.Events.TargetCreated, resolve);
+      });
+      await Promise.race([created, browserContext.destroyed]);
+      removeListener();
       target = this._browserToTarget.get(browser);
       if (!target && browserContext.closing) {
         window.close();
