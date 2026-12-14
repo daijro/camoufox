@@ -43,7 +43,8 @@ def main() -> int:
     binary = resolve_binary()
     failures = []
     for os_name, dpr, frame in CASES:
-        outer_width, _, inner_width, _, screen_x, _, inner_x, _ = got = probe(binary, os_name, dpr)
+        (outer_width, outer_height, inner_width, inner_height,
+         screen_x, screen_y, inner_x, inner_y) = got = probe(binary, os_name, dpr)
         print(f"  {os_name} dpr {dpr}: {got}")
         if abs(inner_x - screen_x - frame) > 0.01:
             failures.append(f"{os_name} dpr {dpr}: left frame {inner_x - screen_x:.2f}, stock {frame}")
@@ -51,6 +52,10 @@ def main() -> int:
         if abs(outer_width - inner_width - 2 * frame) >= 1:
             failures.append(f"{os_name} dpr {dpr}: outerWidth - innerWidth {outer_width - inner_width}, "
                             f"stock {2 * frame}")
+        # innerHeight is whole CSS px too.
+        bottom = screen_y + outer_height - inner_y - inner_height
+        if abs(bottom - frame) >= 1:
+            failures.append(f"{os_name} dpr {dpr}: bottom frame {bottom:.2f}, stock {frame}")
     for failure in failures:
         print(f"FAIL: {failure}")
     if failures:

@@ -564,7 +564,7 @@ claims the host's OS. Details are in
 | Recorded real-device presets instead of fpgen | `fingerprint_preset=True` |
 | Timezone, locale, geolocation and WebRTC IP from the proxy's exit IP | `proxy=..., geoip=True` |
 | Locale chosen by the languages spoken in the IP's region | `geoip=True` without `locale` |
-| Headless on the host's GPU (in software if it has none), with a desktop window's frame | `headless=True`; on Linux `gpu=...` names the card |
+| Headless on the host's GPU (in software if none can be used), with a desktop window's frame | `headless=True`; on Linux `gpu=...` names the card |
 | Headed browser on a private Xvfb display (Linux, deprecated) | `headless="virtual"` |
 | Headed browser on a private Xorg display that renders on a named GPU (Linux, deprecated) | `headless="virtual-gpu"` |
 | Remote Playwright server for other languages | `launch_server()`, `camoucat server` |

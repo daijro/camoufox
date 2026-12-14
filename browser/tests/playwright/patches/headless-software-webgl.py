@@ -145,20 +145,22 @@ def report(binary: Path, display: str | None, render_node: str | None = None) ->
     return out
 
 
+# What Firefox's WebGL renderer strings call the cards of each PCI vendor.
+VENDOR_NAMES = {"0x10de": ("GeForce", "NVIDIA"), "0x1002": ("Radeon", "AMD"), "0x8086": ("Intel",)}
+
+
+def vendor_of(node: str) -> str:
+    vendor = Path("/sys/class/drm", Path(node).name, "device", "vendor")
+    return vendor.read_text().strip() if vendor.exists() else ""
+
+
 def render_nodes() -> list[str]:
-    """The host's GPU render nodes: those whose device is a PCI card (not vgem or another virtual one)."""
+    """The host's GPU render nodes: those of a known vendor's card (not vgem or another virtual one)."""
     nodes = []
     for node in sorted(Path("/dev/dri").glob("renderD*")):
-        device = Path("/sys/class/drm", node.name, "device")
-        if device.exists() and (device / "vendor").exists() and os.access(node, os.R_OK | os.W_OK):
+        if vendor_of(str(node)) in VENDOR_NAMES and os.access(node, os.R_OK | os.W_OK):
             nodes.append(str(node))
     return nodes
-
-
-def renderer_names(node: str) -> tuple[str, ...]:
-    """What Firefox's WebGL renderer strings call the cards of the node's PCI vendor."""
-    vendor = Path("/sys/class/drm", Path(node).name, "device", "vendor").read_text().strip()
-    return {"0x10de": ("GeForce", "NVIDIA"), "0x1002": ("Radeon", "AMD"), "0x8086": ("Intel",)}[vendor]
 
 
 def main() -> int:
@@ -198,7 +200,7 @@ def main() -> int:
         got = report(binary, None, node)
         on_gpu[node] = {k: (got.get(k) or {}).get("UNMASKED_RENDERER", got.get(k)) for k in ("webgl", "webgl2")}
         for k, renderer in on_gpu[node].items():
-            names = renderer_names(node)
+            names = VENDOR_NAMES[vendor_of(node)]
             if not isinstance(renderer, str) or not any(n in renderer for n in names):
                 failures.append(f"headless with {node} named: {k} renderer {renderer!r}, "
                                 f"not that GPU (its vendor's are named {' or '.join(names)})")
