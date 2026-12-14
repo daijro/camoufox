@@ -152,6 +152,7 @@ const ALL_PERMISSIONS = [
 ];
 
 let globalTabAndWindowActivationChain = Promise.resolve();
+let didCreateFirstPage = false;
 let globalNewPageChain = Promise.resolve();
 
 class DownloadInterceptor {
@@ -514,6 +515,11 @@ export class TargetRegistry {
   }
 
   async newPage({browserContextId}) {
+    // Only the browser's first page cannot open beside another
+    // (https://github.com/microsoft/playwright/issues/34586). Chaining every
+    // page let one that never opened block all the others (#1175).
+    if (didCreateFirstPage)
+      return this._newPageInternal({browserContextId});
     const result = globalNewPageChain.then(() => this._newPageInternal({browserContextId}));
     globalNewPageChain = result.catch(error => { /* swallow errors to keep chain running */ });
     return result;
@@ -521,6 +527,9 @@ export class TargetRegistry {
 
   async _newPageInternal({browserContextId}) {
     const browserContext = this.browserContextForId(browserContextId);
+    const contextClosed = () => new Error('Failed to open a page: its browser context was closed while it opened');
+    if (!browserContext || browserContext.closing)
+      throw contextClosed();
     const features = "chrome,dialog=no,all";
     // See _callWithURIToLoad in browser.js for the structure of window.arguments
     // window.arguments[1]: unused (bug 871161)
@@ -560,14 +569,34 @@ export class TargetRegistry {
     const browser = window.gBrowser.browsers[0];
     let target = this._browserToTarget.get(browser);
     while (!target) {
-      await helper.awaitEvent(this, TargetRegistry.Events.TargetCreated);
+      // A tab that opens after its context is destroyed never gets a target.
+      let removeListener;
+      const created = new Promise(resolve => {
+        removeListener = helper.on(this, TargetRegistry.Events.TargetCreated, resolve);
+      });
+      await Promise.race([created, browserContext.destroyed]);
+      removeListener();
       target = this._browserToTarget.get(browser);
+      if (!target && browserContext.closing) {
+        window.close();
+        throw contextClosed();
+      }
+    }
+    didCreateFirstPage = true;
+    if (browserContext.closing) {
+      // Created after destroy() listed the pages to close, it would keep
+      // destroy() waiting.
+      if (!target._tab.closing)
+        target.close();
+      throw contextClosed();
     }
     browser.focus();
     if (browserContext.crossProcessCookie.settings.timezoneId) {
-      if (await target.hasFailedToOverrideTimezone())
+      if (await Promise.race([target.hasFailedToOverrideTimezone(), browserContext.destroyed]) && !browserContext.closing)
         throw new Error('Failed to override timezone');
     }
+    if (browserContext.closing)
+      throw contextClosed();
     return target.id();
   }
 
@@ -1379,6 +1408,8 @@ class BrowserContext {
   constructor(registry, browserContextId, removeOnDetach) {
     this._registry = registry;
     this.browserContextId = browserContextId;
+    this.closing = false;
+    this.destroyed = new Promise(resolve => this._resolveDestroyed = resolve);
     // Default context has userContextId === 0, but we pass undefined to many APIs just in case.
     this.userContextId = 0;
     if (browserContextId !== undefined) {
@@ -1450,6 +1481,7 @@ class BrowserContext {
   }
 
   async destroy() {
+    this.closing = true;
     if (this.userContextId !== 0) {
       setIdentityPublic(this.userContextId, true);
       ContextualIdentityService.remove(this.userContextId);
@@ -1469,6 +1501,7 @@ class BrowserContext {
     this._registry._browserContextIdToBrowserContext.delete(this.browserContextId);
     this._registry._userContextIdToBrowserContext.delete(this.userContextId);
     this._registry._updateProxiesWithSameAuthCacheAndDifferentCredentials();
+    this._resolveDestroyed();
   }
 
   setProxy(proxy) {

@@ -91,6 +91,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "main-world-init-script",
         "mouse-boundary-sweep",
         "near-edge-mouse-deadlock",
+        "new-page-context-close",
         "noop-mousemove-deadlock",
         "occluded-window-active",
         "pointer-lock-offscreen",
@@ -107,6 +108,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
     ),
     "parity": (
         "bare-launch-host-fonts",
+        "browser-ui-branding",
         "certificate-revocations",
         "contentaccessible-parity",
         "context-proxy-browser-traffic",
