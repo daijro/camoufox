@@ -9,6 +9,10 @@ seconds after it is ready when a packaged list is past twice its expiry, 37
 seconds otherwise. Every launch is a fresh profile, so that was about 2.7 MB
 through the user's proxy per launch, and blocking that depended on the day.
 
+A locale's regional list is not packaged. uBO selected it on a first run and
+downloaded it before it filtered, holding a page's requests up to 30 s, so the
+guard launches a German identity too.
+
 The browser runs through a local proxy that records each CONNECT and refuses
 it, so the guard needs no network. Camoucat installs uBO after the first window
 has loaded, so the guard reloads a local page with an ad script until uBO
@@ -43,6 +47,8 @@ from helpers import resolve_binary  # noqa: E402
 # between list fetches.
 WAIT_S = 50
 READY_S = 60
+# (locale, seconds to watch after uBO blocks): a regional list is fetched before it does.
+LAUNCHES = (("en-US", WAIT_S), ("de-DE", 5))
 AD_HOST = "pagead2.googlesyndication.com"
 CONTROL_HOST = "example.com"
 AD_PAGE = (f'<!doctype html><script src="https://{AD_HOST}/pagead/js/adsbygoogle.js"></script>'
@@ -94,7 +100,6 @@ def recording_proxy(hosts: list) -> socket.socket:
 
 def main() -> int:
     from camoucat.addons import DefaultAddons, get_addon_path
-    from camoucat.sync_api import Camoucat
 
     binary = resolve_binary()
     ubo = get_addon_path(DefaultAddons.UBO.name, binary)
@@ -109,41 +114,52 @@ def main() -> int:
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{srv.server_address[1]}"
 
-    hosts: list = []
-    proxy = recording_proxy(hosts)
+    failures = []
     try:
-        # geoip=False: the recording proxy refuses every CONNECT, so the exit
-        # lookup a proxied launch makes would fail, and location is not tested here.
-        with Camoucat(headless=True, executable_path=str(binary), i_know_what_im_doing=True, geoip=False,
-                      proxy={"server": f"http://127.0.0.1:{proxy.getsockname()[1]}"}) as browser:
-            page = browser.new_page()
-            deadline = time.monotonic() + READY_S
-            while not blocks_ad(page, f"{base}/ad.html", hosts):
-                if time.monotonic() > deadline:
-                    print(f"FAIL: uBO did not block {AD_HOST} within {READY_S}s -- check is vacuous")
-                    return 1
-                time.sleep(1)
-            time.sleep(WAIT_S)
+        for locale, wait in LAUNCHES:
+            failures += [f"{locale}: {f}" for f in check(binary, base, ubo_hosts, locale, wait)]
     finally:
-        proxy.close()
         srv.shutdown()
         shutil.rmtree(site, ignore_errors=True)
 
-    contacted = sorted(set(hosts))
-    fetched = sorted(set(contacted) & ubo_hosts)
-    print(f"hosts contacted until {WAIT_S}s after uBO first blocked: {', '.join(contacted) or 'none'}")
     print()
-    failures = []
-    if CONTROL_HOST not in contacted:
-        failures.append(f"{CONTROL_HOST} was never requested -- the proxy saw no traffic, check is vacuous")
-    if fetched:
-        failures.append(f"uBO downloaded filter lists from {', '.join(fetched)}")
     if failures:
         for f in failures:
             print(f"FAIL: {f}")
         return 1
     print("PASS: uBO blocks with its packaged lists and downloads none at launch.")
     return 0
+
+
+def check(binary, base: str, ubo_hosts: set, locale: str, wait: int) -> list:
+    from camoucat.sync_api import Camoucat
+
+    hosts: list = []
+    proxy = recording_proxy(hosts)
+    try:
+        # geoip=False: the recording proxy refuses every CONNECT, so the exit
+        # lookup a proxied launch makes would fail, and location is not tested here.
+        with Camoucat(headless=True, executable_path=str(binary), i_know_what_im_doing=True, geoip=False, locale=locale,
+                      proxy={"server": f"http://127.0.0.1:{proxy.getsockname()[1]}"}) as browser:
+            page = browser.new_page()
+            deadline = time.monotonic() + READY_S
+            while not blocks_ad(page, f"{base}/ad.html", hosts):
+                if time.monotonic() > deadline:
+                    return [f"uBO did not block {AD_HOST} within {READY_S}s -- check is vacuous"]
+                time.sleep(1)
+            time.sleep(wait)
+    finally:
+        proxy.close()
+
+    contacted = sorted(set(hosts))
+    fetched = sorted(set(contacted) & ubo_hosts)
+    print(f"{locale}: hosts contacted until {wait}s after uBO first blocked: {', '.join(contacted) or 'none'}")
+    failures = []
+    if CONTROL_HOST not in contacted:
+        failures.append(f"{CONTROL_HOST} was never requested -- the proxy saw no traffic, check is vacuous")
+    if fetched:
+        failures.append(f"uBO downloaded filter lists from {', '.join(fetched)}")
+    return failures
 
 
 if __name__ == "__main__":

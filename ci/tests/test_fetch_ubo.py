@@ -47,10 +47,18 @@ UBO_CACHESTORAGE = (
     "    };\n"
     "})();\n"
 )
+# src/js/storage.js autoSelectRegionalFilterLists.
+UBO_STORAGE = (
+    "        if ( this.listMatchesEnvironment(list) ) {\n"
+    "            selectedListKeys.push(key);\n"
+    "            list.off = false;\n"
+    "        }\n"
+)
 SOURCES = {
     "background.js": "const userSettingsDefault = {\n    autoUpdate: true,\n};\n",
     "start.js": UBO_START,
     "cachestorage.js": UBO_CACHESTORAGE,
+    "storage.js": UBO_STORAGE,
 }
 
 
@@ -210,6 +218,22 @@ def test_a_ubo_whose_default_moved_is_refused(tmp_path):
     (tmp_path / "js").mkdir()
     (tmp_path / "js" / "background.js").write_text("const userSettingsDefault = {};\n")
     with pytest.raises(SystemExit, match="freeze_lists"):
+        fetch_ubo.freeze_lists(str(tmp_path))
+
+
+def test_a_first_run_selects_only_packaged_lists(tmp_path):
+    """uBO selects the regional list of its locale, which it would download at every
+    launch before it filters: a German, French or Spanish identity's frames waited 30 s."""
+    source = (staged(tmp_path) / "js" / "storage.js").read_text(encoding="utf-8")
+    assert "if ( packaged && this.listMatchesEnvironment(list) ) {" in source
+
+
+def test_a_ubo_whose_regional_selection_moved_is_refused(tmp_path):
+    js = tmp_path / "js"
+    js.mkdir()
+    (js / "background.js").write_text(SOURCES["background.js"])
+    (js / "storage.js").write_text("// moved\n")
+    with pytest.raises(SystemExit, match="LIST_EDITS"):
         fetch_ubo.freeze_lists(str(tmp_path))
 
 
