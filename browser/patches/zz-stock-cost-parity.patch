@@ -214,7 +214,7 @@ index 715019b..468760a 100644
    static nsCString MakePrefName(const nsAString& key);
    static void SetPrefValue(const nsCString& prefName, const nsCString& value);
 diff --git a/dom/base/nsScreen.cpp b/dom/base/nsScreen.cpp
-index 4394129..3af0daf 100644
+index 4394129..46fd14e 100644
 --- a/dom/base/nsScreen.cpp
 +++ b/dom/base/nsScreen.cpp
 @@ -5,6 +5,7 @@
@@ -233,7 +233,7 @@ index 4394129..3af0daf 100644
  #include "mozilla/widget/ScreenManager.h"
  #include "nsCOMPtr.h"
  #include "nsDeviceContext.h"
-@@ -50,6 +50,30 @@ NS_IMPL_CYCLE_COLLECTION_INHERITED(nsScreen, DOMEventTargetHelper,
+@@ -50,6 +50,32 @@ NS_IMPL_CYCLE_COLLECTION_INHERITED(nsScreen, DOMEventTargetHelper,
                                     mScreenOrientation)
  
  int32_t nsScreen::PixelDepth() {
@@ -246,7 +246,9 @@ index 4394129..3af0daf 100644
 +  const int32_t stock = [&]() -> int32_t {
 +    // Return 24 to prevent fingerprinting.
 +    if (ShouldResistFingerprinting(RFPTarget::ScreenPixelDepth)) {
-+      detached = !GetDeviceContext();
++      // No device context lookup here: stock does none, and it can flush layout.
++      nsPIDOMWindowOuter* outer = GetOuter();
++      detached = !outer || !outer->GetDocShell();
 +      return 24;
 +    }
 +    nsDeviceContext* context = GetDeviceContext();
@@ -264,7 +266,7 @@ index 4394129..3af0daf 100644
    // Camoucat: per-context colour depth wins over the global config, so
    // contexts in one process can differ.
    if (uint32_t depth = 0; ScreenDimensionManager::GetColorDepth(
-@@ -60,15 +84,7 @@ int32_t nsScreen::PixelDepth() {
+@@ -60,15 +86,7 @@ int32_t nsScreen::PixelDepth() {
      return value.value();
    if (auto value = MaskConfig::GetUint32("screen.pixelDepth"))
      return value.value();
@@ -281,7 +283,7 @@ index 4394129..3af0daf 100644
  }
  
  nsPIDOMWindowOuter* nsScreen::GetOuter() const {
-@@ -82,47 +98,86 @@ nsDeviceContext* nsScreen::GetDeviceContext() const {
+@@ -82,47 +100,86 @@ nsDeviceContext* nsScreen::GetDeviceContext() const {
    return nsLayoutUtils::GetDeviceContextForScreenInfo(GetOuter());
  }
  
@@ -396,7 +398,7 @@ index 4394129..3af0daf 100644
  }
  
  CSSIntRect nsScreen::GetAvailRect() {
-@@ -131,81 +186,94 @@ CSSIntRect nsScreen::GetAvailRect() {
+@@ -131,81 +188,94 @@ CSSIntRect nsScreen::GetAvailRect() {
    // must not bypass it.
    const bool availFromResolution =
        ShouldResistFingerprinting(RFPTarget::ScreenAvailToResolution);

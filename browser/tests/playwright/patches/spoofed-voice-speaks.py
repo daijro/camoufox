@@ -95,8 +95,13 @@ WINDOWS_CASES = {
     "See Jan. Now go.": ["sentence@0+8", "word@0+3", "word@4+4", "sentence@9+7", "word@9+3", "word@13+2"],
     "See Inc. Now go.": ["sentence@0+8", "word@0+3", "word@4+3", "sentence@9+7", "word@9+3", "word@13+2"],
     "See Inc. now go.": ["sentence@0+16", "word@0+3", "word@4+4", "word@9+3", "word@13+2"],
+    "I saw the Dr.": ["sentence@0+13", "word@0+1", "word@2+3", "word@6+3", "word@10+2"],
     "The U.S. Now go.": ["sentence@0+8", "word@0+3", "word@4+4", "sentence@9+7", "word@9+3", "word@13+2"],
 }
+# Seconds from the first to the second word boundary after a pause, on the same Firefox: a comma counts
+# inside its quotes too, and a closing parenthesis's pause takes its place.
+WINDOWS_PAUSES = {'He said "hello," then left.': ("word@9+5", "word@17+4", 0.85),
+                  "See (one,) two three.": ("word@5+3", "word@11+3", 0.75)}
 # Stock Firefox 159 on a Mac mini (macOS 26, rate 1): Samantha, and Fred of the older voices. No "sentence";
 # `end` carries the last boundary's charIndex.
 MAC_TEXT = 'Hello world. This is a test, stop-now, "quoted" (paren) 3.14 and 1,234 costs $5.50! Really?'
@@ -139,6 +144,12 @@ async def main() -> int:
         print(f"  windows  {text!r}: {kinds}")
         if kinds != ["start", *boundaries, "end"]:
             failures.append(f"claiming windows, {text!r}: expected {['start', *boundaries, 'end']}, got {kinds}")
+    for text, (word, following, stock) in WINDOWS_PAUSES.items():
+        at = dict((await speak("windows", text)).get("events", []))
+        gap = (at.get(following, 0) - at.get(word, 0)) / 1000
+        print(f"  windows  {text!r}: {gap:.2f} s from {word} to {following}, stock {stock}")
+        if abs(gap - stock) > 0.2:
+            failures.append(f"claiming windows, {text!r}: {gap:.2f} s from {word} to {following}, stock {stock}")
     for uri, boundaries in MAC_VOICES.items():
         got = await speak("macos", MAC_TEXT, uri)
         print(f"  macos    {got}")

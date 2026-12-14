@@ -10,7 +10,7 @@ index bcec423..4387a22 100644
 +# DOM Mask
 +LOCAL_INCLUDES += ['/camoucfg']
 diff --git a/dom/media/webspeech/synth/nsSynthVoiceRegistry.cpp b/dom/media/webspeech/synth/nsSynthVoiceRegistry.cpp
-index e046255..966d001 100644
+index e046255..0dc9e11 100644
 --- a/dom/media/webspeech/synth/nsSynthVoiceRegistry.cpp
 +++ b/dom/media/webspeech/synth/nsSynthVoiceRegistry.cpp
 @@ -23,7 +23,15 @@
@@ -139,7 +139,7 @@ index e046255..966d001 100644
    if (XRE_IsParentProcess()) {
      nsTArray<SpeechSynthesisParent*> ssplist;
      GetAllSpeechSynthActors(ssplist);
-@@ -766,6 +856,492 @@ void nsSynthVoiceRegistry::SetIsSpeaking(bool aIsSpeaking) {
+@@ -766,6 +856,498 @@ void nsSynthVoiceRegistry::SetIsSpeaking(bool aIsSpeaking) {
    }
  }
  
@@ -407,14 +407,20 @@ index e046255..966d001 100644
 +    lastLength = wordEnd - start;
 +    word += (spokenWords - 1) * 0.27 / speed +
 +            perChar * (token.mEnd - token.mStart + 1);
-+    const char16_t last = aText[token.mEnd - 1];
++    // What follows the word, closing quotes included. A closing parenthesis's
++    // pause takes a comma's place rather than adding to it.
++    bool comma = false, parenthesis = false;
++    for (uint32_t k = token.mWordEnd; k < token.mEnd; ++k) {
++      comma |= isOneOf(aText[k], u",;:"_ns);
++      parenthesis |= aText[k] == ')';
++    }
 +    if (token.mEndsSentence) {
 +      word += 0.9 / speed;
 +      tellSentence();
-+    } else if (last == ',' || last == ';' || last == ':') {
-+      word += 0.3 / speed;
-+    } else if (last == ')') {
++    } else if (parenthesis) {
 +      word += 0.5 / speed;
++    } else if (comma) {
++      word += 0.3 / speed;
 +    }
 +  }
 +  tellSentence();
@@ -632,7 +638,7 @@ index e046255..966d001 100644
  void nsSynthVoiceRegistry::SpeakImpl(VoiceData* aVoice, nsSpeechTask* aTask,
                                       const nsAString& aText,
                                       const float& aVolume, const float& aRate,
-@@ -776,6 +1352,35 @@ void nsSynthVoiceRegistry::SpeakImpl(VoiceData* aVoice, nsSpeechTask* aTask,
+@@ -776,6 +1358,35 @@ void nsSynthVoiceRegistry::SpeakImpl(VoiceData* aVoice, nsSpeechTask* aTask,
         NS_ConvertUTF16toUTF8(aText).get(),
         NS_ConvertUTF16toUTF8(aVoice->mUri).get(), aRate, aPitch));
  
