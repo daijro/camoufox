@@ -12,9 +12,12 @@ if (!this.Debugger) {
   addDebuggerToGlobal(Components.utils.getGlobalForObject(globalThis));
 }
 
+// A page's frames may be spread over several processes, and the driver names an
+// execution context by its id alone.
+const idPrefix = typeof Services === 'undefined' ? 'id-' : `id-${Services.appinfo.processID}-`;
 let lastId = 0;
 function generateId() {
-  return 'id-' + (++lastId);
+  return idPrefix + (++lastId);
 }
 
 const consoleLevelToProtocolType = {

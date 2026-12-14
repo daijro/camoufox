@@ -36,7 +36,12 @@ class SimpleChannel {
     this.resetTransport();
     this._name = actor.actorName;
     const oldReceiveMessage = actor.receiveMessage;
-    actor.receiveMessage = message => this._onMessage(message.data);
+    actor.receiveMessage = message => {
+      if (message.name === SIMPLE_CHANNEL_MESSAGE_NAME)
+        this._onMessage(message.data);
+      else
+        oldReceiveMessage.call(actor, message);
+    };
     this.setTransport({
       sendMessage: obj => actor.sendAsyncMessage(SIMPLE_CHANNEL_MESSAGE_NAME, obj),
       dispose: () => actor.receiveMessage = oldReceiveMessage,

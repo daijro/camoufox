@@ -1,0 +1,48 @@
+diff --git a/dom/base/nsContentUtils.cpp b/dom/base/nsContentUtils.cpp
+index e60daffce6..922038e843 100644
+--- a/dom/base/nsContentUtils.cpp
++++ b/dom/base/nsContentUtils.cpp
+@@ -245,6 +245,7 @@
+ #include "mozilla/intl/LocaleService.h"
+ #include "mozilla/ipc/ProtocolUtils.h"
+ #include "mozilla/net/ChannelClassifierUtils.h"
++#include "mozilla/layers/APZThreadUtils.h"  // layers::APZThreadUtils
+ #include "mozilla/widget/IMEData.h"
+ #include "nsAboutProtocolUtils.h"
+ #include "nsArrayUtils.h"
+@@ -10595,6 +10596,19 @@ Result<bool, nsresult> nsContentUtils::SynthesizeMouseEvent(
+     mouseOrPointerEvent.mFlags.mIsAsyncSynthesizedForTests =
+         aOptions.mIsDOMEventSynthesized;
+     status = aWidget->DispatchInputEvent(&mouseOrPointerEvent).mContentStatus;
++  } else if (XRE_IsParentProcess() && aMouseEventData.mJugglerEventId &&
++             mozilla::layers::APZThreadUtils::IsControllerThread()) {
++    // Camoucat: Juggler's mouse takes the way a real one does, through the
++    // compositor's hit test. That names the process of the frame under the
++    // pointer; without it every event went to the page's own, whose iframe
++    // elements got the clicks meant for what is in them.
++    nsIWidget::ContentAndAPZEventStatus result =
++        aWidget->DispatchInputEvent(&mouseOrPointerEvent);
++    if (result.mApzStatus == nsEventStatus_eConsumeNoDefault) {
++      // The compositor kept it (it is dragging a scrollbar): no page gets it.
++      return Err(NS_ERROR_NOT_AVAILABLE);
++    }
++    status = result.mContentStatus;
+   } else {
+     status = aWidget->DispatchEvent(&mouseOrPointerEvent);
+   }
+diff --git a/dom/base/nsDOMWindowUtils.cpp b/dom/base/nsDOMWindowUtils.cpp
+index beadcea3bb..c2482c20f6 100644
+--- a/dom/base/nsDOMWindowUtils.cpp
++++ b/dom/base/nsDOMWindowUtils.cpp
+@@ -764,6 +764,11 @@ nsDOMWindowUtils::JugglerSendMouseEvent(
+   auto result = nsContentUtils::SynthesizeMouseEvent(
+       presShell, widget, aType, refPoint, mouseEventData, options,
+       Optional<OwningNonNull<VoidFunction>>{});
++  if (result.isErr() && result.inspectErr() == NS_ERROR_NOT_AVAILABLE) {
++    // No page gets this event, so nothing will ack its id.
++    *aJugglerEventId = 0;
++    return NS_OK;
++  }
+   return result.isOk() ? NS_OK : result.unwrapErr();
+ }
+ 

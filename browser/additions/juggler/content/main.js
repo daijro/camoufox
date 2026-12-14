@@ -19,13 +19,33 @@ const {PageAgent} = ChromeUtils.importESModule('resource://gre/modules/juggler/c
 
 const helper = new Helper();
 
+let lastChannelId = 0;
+
+// What the browser side has set for this page and its context, for documents
+// that appear in a process after it was sent around.
+function crossProcessCookies(browsingContext) {
+  const sharedData = Services.cpmm.sharedData;
+  return {
+    context: sharedData.get('juggler:context-cookie-' + browsingContext.originAttributes.userContextId) || { initScripts: [], bindings: [], settings: {} },
+    page: sharedData.get('juggler:page-cookie-' + browsingContext.browserId) || { initScripts: [], bindings: [], interceptFileChooserDialog: false },
+  };
+}
+
+// `browsingContext` is a local root: a page's top frame, or a frame whose
+// parent lives in another process (JugglerFrameChild.sys.mjs).
 export function initialize(browsingContext, docShell) {
-  const data = { channel: undefined, pageAgent: undefined, frameTree: undefined, failedToOverrideTimezone: false };
+  const data = {
+    channel: undefined,
+    pageAgent: undefined,
+    frameTree: undefined,
+    failedToOverrideTimezone: false,
+    frozen: false,
+  };
 
   const applySetting = {
     geolocation: (geolocation) => {
       if (geolocation) {
-        browsingContext.setGeolocationServiceOverride({
+        browsingContext.top.setGeolocationServiceOverride({
           coords: {
             latitude: geolocation.latitude,
             longitude: geolocation.longitude,
@@ -38,7 +58,7 @@ export function initialize(browsingContext, docShell) {
           timestamp: Date.now() + 24 * 60 * 60 * 1000,  // Make sure it does not expire for a day.
         });
       } else {
-        browsingContext.setGeolocationServiceOverride();
+        browsingContext.top.setGeolocationServiceOverride();
       }
     },
     bypassCSP: (bypassCSP) => {
@@ -67,8 +87,7 @@ export function initialize(browsingContext, docShell) {
     },
   };
 
-  const contextCrossProcessCookie = Services.cpmm.sharedData.get('juggler:context-cookie-' + browsingContext.originAttributes.userContextId) || { initScripts: [], bindings: [], settings: {} };
-  const pageCrossProcessCookie = Services.cpmm.sharedData.get('juggler:page-cookie-' + browsingContext.browserId) || { initScripts: [], bindings: [], interceptFileChooserDialog: false };
+  const { context: contextCrossProcessCookie, page: pageCrossProcessCookie } = crossProcessCookies(browsingContext);
 
   // Camoucat: a driven page stays focused and active, even when another
   // window or tab is in front. This is deliberate, not stock: the product
@@ -78,20 +97,9 @@ export function initialize(browsingContext, docShell) {
   // see ci/tribal-rules.yml, driven-pages-stay-focused. Juggler's own OS input
   // path still raises the selected tab through activateAndRun where the OS
   // needs it.
-  docShell.overrideHasFocus = true;
+  // Only the top document: a frame has focus when it was given it.
+  docShell.overrideHasFocus = !browsingContext.parent;
   docShell.forceActiveState = true;
-  // A page reads this back: after a scripted same-origin `location.href = ...`
-  // and `history.back()` -- no gesture, no permission -- stock Firefox 152.0.4
-  // fires pageshow with persisted=true and does not re-run the document's
-  // scripts, while camoucat fires persisted=false and rebuilds the document.
-  // It stays set anyway, because juggler cannot yet report a bfcache restore:
-  // with it removed (measured 2026-09-18) the document IS cached
-  // (SHIPBFCache logs `OnPageHide persisted=1`), but the restore emits no
-  // navigation, no lifecycle event and no execution context, so `page.go_back()`
-  // times out waiting for "load" and the next `page.evaluate` throws "The
-  // operation is insecure" against the stale context. Closing this needs
-  // FrameTree/PageAgent to treat a persisted pageshow as a navigation.
-  docShell.disallowBFCache = true;
   data.frameTree = new FrameTree(browsingContext);
   for (const [name, value] of Object.entries(contextCrossProcessCookie.settings)) {
     if (value !== undefined)
@@ -100,14 +108,7 @@ export function initialize(browsingContext, docShell) {
   for (const { worldName, name, script } of [...contextCrossProcessCookie.bindings, ...pageCrossProcessCookie.bindings])
     data.frameTree.addBinding(worldName, name, script);
   data.frameTree.setInitScripts([...contextCrossProcessCookie.initScripts, ...pageCrossProcessCookie.initScripts]);
-  data.channel = new SimpleChannel('', 'process-' + Services.appinfo.processID);
-  data.pageAgent = new PageAgent(data.channel, data.frameTree);
-  // After PageAgent: what these scripts emit (binding calls, console) needs its
-  // listeners, and the driver needs the contexts it has just reported.
-  data.frameTree.runInitScriptsOnInitialDocuments();
-  docShell.fileInputInterceptionEnabled = !!pageCrossProcessCookie.interceptFileChooserDialog;
-
-  data.channel.register('', {
+  const handlers = {
     setInitScripts(scripts) {
       data.frameTree.setInitScripts(scripts);
     },
@@ -152,7 +153,42 @@ export function initialize(browsingContext, docShell) {
 
     dispose() {
     },
-  });
+  };
+
+  const connect = ({restored} = {}) => {
+    // Every channel is a new peer to the browser side, the process's next one too.
+    data.channel = new SimpleChannel('', `process-${Services.appinfo.processID}-${++lastChannelId}`);
+    data.pageAgent = new PageAgent(data.channel, data.frameTree, {restored});
+    data.channel.register('', handlers);
+  };
+  data.freeze = () => {
+    data.frozen = true;
+    data.pageAgent.dispose();
+    data.channel.dispose();
+  };
+  // The document, its frames and their execution contexts come back as they
+  // were left. The driver sees a navigation that commits and has loaded.
+  data.thaw = () => {
+    data.frozen = false;
+    // What changed while the page was away.
+    const { context, page } = crossProcessCookies(browsingContext);
+    for (const [name, value] of Object.entries(context.settings)) {
+      if (value !== undefined)
+        applySetting[name](value);
+    }
+    data.frameTree.setInitScripts([...context.initScripts, ...page.initScripts]);
+    for (const { worldName, name, script } of [...context.bindings, ...page.bindings]) {
+      if (!data.frameTree.hasBinding(worldName, name, script))
+        data.frameTree.addBinding(worldName, name, script);
+    }
+    docShell.fileInputInterceptionEnabled = !!page.interceptFileChooserDialog;
+    connect({restored: true});
+  };
+  connect();
+  // After PageAgent: what these scripts emit (binding calls, console) needs its
+  // listeners, and the driver needs the contexts it has just reported.
+  data.frameTree.runInitScriptsOnInitialDocuments();
+  docShell.fileInputInterceptionEnabled = !!pageCrossProcessCookie.interceptFileChooserDialog;
 
   return data;
 }

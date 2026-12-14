@@ -10,7 +10,11 @@ export class JugglerFrameParent extends JSWindowActorParent {
     super();
   }
 
-  receiveMessage() { }
+  receiveMessage({ name }) {
+    // The page is back from the bfcache: its actor is the page's again.
+    if (name === 'juggler:thawed')
+      TargetRegistry.instance()?.onActorCreated(this);
+  }
 
   async actorCreated() {
     // Actors are registered per the WindowGlobalParent / WindowGlobalChild pair. We are only
