@@ -1,6 +1,6 @@
 diff --git a/dom/base/FontListManager.cpp b/dom/base/FontListManager.cpp
 new file mode 100644
-index 0000000000..cf06d78266
+index 0000000000..6b73231a91
 --- /dev/null
 +++ b/dom/base/FontListManager.cpp
 @@ -0,0 +1,92 @@
@@ -98,7 +98,7 @@ index 0000000000..cf06d78266
 +}  // namespace mozilla
 diff --git a/dom/base/FontListManager.h b/dom/base/FontListManager.h
 new file mode 100644
-index 0000000000..9b394237c2
+index 0000000000..21147159d1
 --- /dev/null
 +++ b/dom/base/FontListManager.h
 @@ -0,0 +1,43 @@
@@ -164,7 +164,7 @@ index ac1d2ddbf4..7ac2ff4458 100644
  # CharacterDataBuffer.cpp
  if CONFIG["INTEL_ARCHITECTURE"]:
 diff --git a/dom/base/nsGlobalWindowInner.cpp b/dom/base/nsGlobalWindowInner.cpp
-index bb0c62cd48..df2c2063d0 100644
+index 9b9255e395..93146ea2b5 100644
 --- a/dom/base/nsGlobalWindowInner.cpp
 +++ b/dom/base/nsGlobalWindowInner.cpp
 @@ -21,6 +21,7 @@
@@ -222,7 +222,7 @@ index 6d4116755b..3a44627ba4 100644
  // finding on a page.
  partial interface Window {
 diff --git a/gfx/thebes/gfxPlatformFontList.cpp b/gfx/thebes/gfxPlatformFontList.cpp
-index 164c33448d..c2181d76c7 100644
+index ce15fdbf4e..26880cab6c 100644
 --- a/gfx/thebes/gfxPlatformFontList.cpp
 +++ b/gfx/thebes/gfxPlatformFontList.cpp
 @@ -29,6 +29,7 @@
@@ -272,7 +272,7 @@ index 20a08075b9..ed4b968e52 100644
    auto* pfl = gfxPlatformFontList::PlatformFontList();
    if (mFontListGeneration != pfl->GetGeneration()) {
 diff --git a/gfx/thebes/gfxUserFontSet.cpp b/gfx/thebes/gfxUserFontSet.cpp
-index ef04e92585..fa9e085c56 100644
+index 391aca5ffa..5343c64d67 100644
 --- a/gfx/thebes/gfxUserFontSet.cpp
 +++ b/gfx/thebes/gfxUserFontSet.cpp
 @@ -4,6 +4,7 @@
@@ -283,40 +283,34 @@ index ef04e92585..fa9e085c56 100644
  #include "gfxOTSUtils.h"
  #include "gfxPlatform.h"
  #include "gfxPlatformFontList.h"
-@@ -16,6 +17,7 @@
+@@ -16,6 +17,8 @@
  #include "mozilla/ServoStyleSet.h"
  #include "mozilla/StaticPrefs_gfx.h"
  #include "mozilla/dom/FontFaceSetImpl.h"
 +#include "mozilla/dom/FontListManager.h"
++#include "mozilla/dom/RoverfoxStorageManager.h"
  #include "mozilla/dom/WorkerCommon.h"
  #include "mozilla/gfx/2D.h"
  #include "mozilla/glean/GfxMetrics.h"
-@@ -491,6 +493,36 @@ void gfxUserFontEntry::DoLoadNextSrc(bool aIsContinue) {
+@@ -491,6 +494,29 @@ void gfxUserFontEntry::DoLoadNextSrc(bool aIsContinue) {
              fe = nullptr;
            }
          }
-+        // Camoufox per-context: the same resolved-family check against the
-+        // context's font list that FindAndAddFamiliesLocked applies to
-+        // measureText. The global check above passes every family when no
-+        // CAMOU_CONFIG allowlist is set -- the per-context case -- so a
-+        // local() face loaded from the host's real families while
-+        // measureText hid them (daijro/camoufox#759). The thread-local
-+        // context is the one FontFaceSet::Load/Check and
-+        // gfxFontGroup::EnsureFontList set; a direct FontFace load sets
-+        // neither, so fall back to this font set's document. Chrome is
-+        // exempt, as in MaskedFontListAppliesTo: its UI fonts are the
-+        // host's.
++        // Camoucat per-context: the same check against the context's own font
++        // list, which the global one above knows nothing about (#759). The
++        // context is the font set's principal's: a worker has no document, and
++        // a src after a failed url() loads on the main thread for it. Chrome
++        // is exempt, as in MaskedFontListAppliesTo.
 +        if (fe) {
 +          FontVisibilityProvider* provider =
 +              fontSet->GetFontVisibilityProvider();
-+          const bool chrome = provider && provider->IsChrome();
-+          uint32_t ctx = mozilla::dom::FontListManager::GetCurrentContext();
-+          if (!chrome && ctx == 0 && provider && NS_IsMainThread()) {
-+            ctx = mozilla::dom::RoverfoxStorageManager::UserContextId(
-+                provider->GetDocument());
-+          }
-+          if (!chrome && ctx != 0 &&
-+              mozilla::dom::FontListManager::HasFontList(ctx)) {
++          RefPtr<gfxFontSrcPrincipal> principal =
++              fontSet->GetStandardFontLoadPrincipal();
++          const uint32_t ctx =
++              principal ? mozilla::dom::RoverfoxStorageManager::UserContextId(
++                              principal->NodePrincipal())
++                        : 0;
++          if (ctx != 0 && !(provider && provider->IsChrome())) {
 +            nsAutoCString familyKey(fe->FamilyName());
 +            ToLowerCase(familyKey);
 +            if (!mozilla::dom::FontListManager::IsFontAllowed(ctx,

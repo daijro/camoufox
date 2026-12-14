@@ -9,13 +9,17 @@ consulted the global CAMOU_CONFIG allowlist, which a per-context launch does
 not set: local() loaded the host's real families while measureText hid them
 (daijro/camoufox#759).
 
+local() is read four ways, since each finds its context on another path: alone
+and after a url() that fails (which resumes on the main thread), in the page
+and in a worker, which has no document.
+
 The launch is raw (no global fonts allowlist), so only the per-context list
 filters. Families that are locally loadable are discovered unmasked first;
 a context then excludes several of them and keeps the rest, generics
 included so the measureText baselines still resolve.
 
-What PASS means: every excluded family is hidden from both routes, and a
-kept family shows on both. Fewer than five locally loadable candidates, or
+What PASS means: every excluded family is hidden from every route, and a
+kept family shows on all. Fewer than five locally loadable candidates, or
 fewer than three excluded ones, fails instead of passing: the probe would
 prove nothing about the routes.
 
@@ -49,17 +53,32 @@ PROBE = """async (fonts) => {
   const bases = ['monospace', 'serif'].map(g => [g, width(`72px ${g}`)]);
   const byWidth = f => bases.some(([g, b]) => width(`72px "${f}", ${g}`) !== b);
   const out = [];
-  for (const [i, f] of fonts.entries()) {
-    let local = false;
-    try {
-      const face = new FontFace('probe' + i, 'local("' + f + '")');
-      await face.load();
-      local = face.status === 'loaded';
-    } catch (e) { local = false; }
-    out.push({font: f, width: byWidth(f), local});
-  }
+  const loads = async fonts => {
+    const load = async source => {
+      try { return (await new FontFace('probe', source).load()).status === 'loaded'; }
+      catch (e) { return false; }
+    };
+    const out = [];
+    for (const f of fonts)
+      out.push([await load(`local("${f}")`),
+                await load(`url("data:font/ttf;base64,AAAA"), local("${f}")`)]);
+    return out;
+  };
+  const page = await loads(fonts);
+  const source = `onmessage = async e => postMessage(await (${loads})(e.data))`;
+  const worker = new Worker(URL.createObjectURL(new Blob([source])));
+  const inWorker = await new Promise((resolve, reject) => {
+    worker.onmessage = e => resolve(e.data);
+    worker.onerror = e => reject(new Error('worker: ' + e.message));
+    worker.postMessage(fonts);
+  });
+  worker.terminate();
+  for (const [i, f] of fonts.entries())
+    out.push({font: f, width: byWidth(f), local: page[i][0], 'local after url': page[i][1],
+              'worker local': inWorker[i][0], 'worker local after url': inWorker[i][1]});
   return out;
 }"""
+ROUTES = ("width", "local", "local after url", "worker local", "worker local after url")
 
 
 def candidates() -> list:
@@ -82,7 +101,7 @@ async def main() -> int:
 
             # The probe is sound only for families both routes can see
             # unmasked, as in the issue's control row.
-            loadable = [r["font"] for r in unmasked if r["width"] and r["local"]]
+            loadable = [r["font"] for r in unmasked if all(r[route] for route in ROUTES)]
             print(f"  locally loadable families: {len(loadable)}")
             if len(loadable) < 5:
                 print("FAIL: fewer than five candidate families load locally; "
@@ -91,9 +110,8 @@ async def main() -> int:
 
             targets = [f for f in loadable if f not in GENERIC_FAMILIES][:7]
             if len(targets) < 3:
-                targets = loadable[:7]
-            if len(targets) >= len(loadable):  # leave at least one kept control
-                targets = targets[:len(loadable) - 1]
+                print("FAIL: fewer than three candidate families besides the generics' own")
+                return 1
             kept = [f for f in loadable if f not in targets]
             control = next((f for f in kept if f not in GENERIC_FAMILIES), kept[0])
             allowed = sorted((set(kept) | GENERIC_FAMILIES) - set(targets))
@@ -112,22 +130,17 @@ async def main() -> int:
 
     failures = []
     for row in masked:
-        font, shown = row["font"], (row["width"], row["local"])
-        if font in targets:
-            if shown != (False, False):
-                failures.append(
-                    f"{font}: excluded by the context list but measureText={row['width']}, "
-                    f"local()={row['local']}")
-        elif shown != (True, True):
-            failures.append(
-                f"{font}: kept by the context list but measureText={row['width']}, "
-                f"local()={row['local']}")
+        want = row["font"] not in targets
+        wrong = [route for route in ROUTES if row[route] != want]
+        if wrong:
+            failures.append(f"{row['font']}: {'kept' if want else 'excluded'} by the context list, "
+                            f"but {'hidden from' if want else 'shown by'} {', '.join(wrong)}")
     for failure in failures:
         print(f"FAIL: {failure}")
     if failures:
         return 1
-    print(f"PASS: {len(targets)} excluded families are hidden from both routes, "
-          f"and {control} shows on both")
+    print(f"PASS: {len(targets)} excluded families are hidden from every route, "
+          f"and {control} shows on all")
     return 0
 
 
