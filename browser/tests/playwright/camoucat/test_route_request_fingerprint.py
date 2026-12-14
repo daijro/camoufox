@@ -1,7 +1,7 @@
-# Camoufox-specific: page.route() must not change what a request looks like on the wire.
+# Camoucat-specific: page.route() must not change what a request looks like on the wire.
 #
 # Enabling request interception used to alter every request the page made, which let anti-bot
-# services tell an intercepted page apart from a normal one (daijro/camoufox#428, #271):
+# services tell an intercepted page apart from a normal one (daijro/camoucat#428, #271):
 #
 #   - Playwright pairs every setRequestInterception() with setCacheDisabled(true), and the load
 #     flags behind that made necko attach "Pragma: no-cache" / "Cache-Control: no-cache", which
@@ -193,7 +193,7 @@ async def test_page_route_should_preserve_fetch_header_order(
 
 async def test_page_route_installs_and_fulfils(context: BrowserContext, server: Server) -> None:
     # Playwright >= 1.64 passes bypassServiceWorker with Network.setRequestInterception. A browser
-    # that rejects the parameter fails every page.route() call outright (daijro/camoufox#873).
+    # that rejects the parameter fails every page.route() call outright (daijro/camoucat#873).
     server.set_route("/probe.html", lambda request: (
         request.setHeader("content-type", "text/html"),
         request.write(b"<html><body>probe</body></html>"),

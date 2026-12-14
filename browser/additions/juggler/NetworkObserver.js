@@ -308,7 +308,7 @@ class NetworkRequest {
       return false;
     let credentials = null;
     if (authInfo.flags & Ci.nsIAuthInformation.AUTH_PROXY) {
-      // Camoufox: answered from the channel's proxy, not its page, so traffic
+      // Camoucat: answered from the channel's proxy, not its page, so traffic
       // no page owns (the push connection a context's proxy carries) can
       // authenticate too.
       const proxy = this._networkObserver._targetRegistry.getProxyInfo(aChannel);
@@ -584,7 +584,7 @@ class NetworkRequest {
       requestStart: this.httpChannel.requestStartTime,
       responseStart: this.httpChannel.responseStartTime,
     };
-    // Camoufox: Page.navigate pre-connects as a typed load does, so a page's
+    // Camoucat: Page.navigate pre-connects as a typed load does, so a page's
     // connection can predate its channel. Report those phases as a reused
     // connection's (0, which the client reads as -1), not as negative times.
     for (const phase of ['domainLookupStart', 'domainLookupEnd', 'connectStart', 'secureConnectionStart', 'connectEnd']) {
@@ -683,7 +683,7 @@ export class NetworkObserver {
         }
         if (this._targetRegistry.shouldBustHTTPAuthCacheForProxy(proxy))
           Services.obs.notifyObservers(null, "net:clear-active-logins");
-        // Camoufox: a SOCKS5 proxy gets its username and password (RFC 1929);
+        // Camoucat: a SOCKS5 proxy gets its username and password (RFC 1929);
         // Firefox takes credentials for SOCKS proxies only.
         if (proxy.type === 'socks' && (proxy.username || proxy.password)) {
           proxyFilter.onProxyFilterResult(protocolProxyService.newProxyInfoWithAuth(

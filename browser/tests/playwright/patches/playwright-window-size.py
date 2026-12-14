@@ -1,7 +1,7 @@
 """
 A Playwright launch gives its pages the identity's window, as a plain launch does.
 
-CamoufoxWindow.sys.mjs sizes the first window so that its content area is the
+CamoucatWindow.sys.mjs sizes the first window so that its content area is the
 identity's innerWidth x innerHeight. Playwright starts the browser on
 about:blank, where Firefox shows the bookmarks toolbar that appears only on a
 new tab page (31 px on Linux), and the window was sized with that toolbar

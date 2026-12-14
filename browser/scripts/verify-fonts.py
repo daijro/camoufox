@@ -2,14 +2,14 @@
 """Verify the font bundle, the per-OS fontconfig and fonts.json agree.
 
 The invariant this guards: every family the Python launcher can REPORT for an
-OS (the camoufox package's fonts.json[os], plus the essential, Windows 11 and
+OS (the camoucat package's fonts.json[os], plus the essential, Windows 11 and
 marker fonts in essential-fonts.json and launcher-constants.json beside it) is a
 family the packaged browser can RENDER under that OS's bundled fontconfig. A
 name that fails this is a reverse leak: the page is told the font exists and then measures the
 fallback.
 
 For each OS it
-  1. generates a runtime fonts.conf the way the camoufox package's utils.py does
+  1. generates a runtime fonts.conf the way the camoucat package's utils.py does
      (the cwd-relative <dir> rewritten to an absolute bundle/fonts, which is the
      Linux package layout: fonts/{linux,windows,macos} plus the browser's own
      TwemojiMozilla.ttf) and runs fc-list against it;
@@ -40,7 +40,7 @@ import subprocess
 import sys
 import tempfile
 
-from _camoufox_package import package_dir
+from _camoucat_package import package_dir
 from _font_bundle import read_groups, require_bundle
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -140,9 +140,9 @@ def main():
 
     # Browser-shipped fonts live beside the bundle in the package (fonts/ holds
     # TwemojiMozilla.ttf from the Firefox build plus the per-OS subdirs).
-    extra_dirs = sorted({os.path.dirname(p) for p in glob.glob(os.path.join(REPO, 'camoufox-*', 'browser', 'fonts', 'TwemojiMozilla.ttf'))})[:1]
+    extra_dirs = sorted({os.path.dirname(p) for p in glob.glob(os.path.join(REPO, 'camoucat-*', 'browser', 'fonts', 'TwemojiMozilla.ttf'))})[:1]
     if not extra_dirs:
-        warn('no camoufox-*/browser/fonts/TwemojiMozilla.ttf found; "Twemoji Mozilla" is treated as browser-shipped')
+        warn('no camoucat-*/browser/fonts/TwemojiMozilla.ttf found; "Twemoji Mozilla" is treated as browser-shipped')
 
     # 6. bundle layout. Each face is stored ONCE, in a directory named for the
     #    set of OSes that use it (L, M, W, LM, LW, MW, LMW). An OS reads the
@@ -201,7 +201,7 @@ def main():
         else:
             print(f'OK: {os_key} reads {"+".join(gs)} -- {len(flat)} files, no basename collisions')
 
-    with tempfile.TemporaryDirectory(prefix='camoufox-verify-fonts-') as tmp:
+    with tempfile.TemporaryDirectory(prefix='camoucat-verify-fonts-') as tmp:
         cache = args.cache or os.path.join(tmp, 'cache')
         os.makedirs(cache, exist_ok=True)
         for os_key, sub in OSDIRS.items():

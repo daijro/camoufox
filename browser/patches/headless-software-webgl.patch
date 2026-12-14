@@ -184,7 +184,7 @@ index cac1557e2f..35335a750e 100644
      return NS_OK;
    }
  
-+  // Camoufox: a display-less headless launch's WebGL is Mesa's software EGL
++  // Camoucat: a display-less headless launch's WebGL is Mesa's software EGL
 +  // device, the llvmpipe a headed browser on Xvfb gets. Without this, EGL
 +  // picks the first device it enumerates (a real GPU, NVIDIA's on a mixed
 +  // host). A headless launch that has a display uses that display's GL, as

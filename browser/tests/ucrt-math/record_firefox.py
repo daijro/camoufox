@@ -3,7 +3,7 @@
     py browser/tests/ucrt-math/record_firefox.py "C:\\Program Files\\Mozilla Firefox\\firefox.exe"
 
 Writes browser/tests/playwright/patches/assets/windows-crt-math.json, the
-reference the windows-crt-math patch guard compares Camoufox against: a sample
+reference the windows-crt-math patch guard compares Camoucat against: a sample
 of inputs.py, and what Firefox's Math.sin/cos/tan/pow and ** gave for them,
 cold, hot and constant-folded. Windows gives the same results cold and hot, and
 this fails if it does not. Use the Firefox version browser/upstream.sh pins;

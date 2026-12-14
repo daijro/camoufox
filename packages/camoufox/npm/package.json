@@ -1,0 +1,41 @@
+{
+  "name": "camoufox",
+  "version": "0.5.11",
+  "description": "Camoufox is now Camoucat: install camoucat instead",
+  "type": "module",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "camoufox": "cli.js"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "cli.js",
+    "renamed.js",
+    "LICENSE"
+  ],
+  "dependencies": {
+    "camoucat": ">=0.5.10"
+  },
+  "homepage": "https://camoufox.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/daijro/camoucat.git",
+    "directory": "packages/camoufox/npm"
+  },
+  "bugs": {
+    "url": "https://github.com/daijro/camoucat/issues"
+  },
+  "engines": {
+    "node": ">= 22.15"
+  },
+  "license": "MIT"
+}

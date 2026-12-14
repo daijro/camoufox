@@ -6,7 +6,7 @@ index d3b32a07ec..1433defff8 100644
  # Browser global components initializing before UI startup
  category browser-before-ui-startup moz-src:///browser/components/sessionstore/SessionStore.sys.mjs SessionStore.init
  category browser-before-ui-startup resource:///modules/BuiltInThemes.sys.mjs BuiltInThemes.maybeInstallActiveBuiltInTheme
-+category browser-before-ui-startup resource:///modules/CamoufoxWindow.sys.mjs CamoufoxWindow.onStartup
++category browser-before-ui-startup resource:///modules/CamoucatWindow.sys.mjs CamoucatWindow.onStartup
  #ifdef MOZ_NORMANDY
  category browser-before-ui-startup resource://normandy/Normandy.sys.mjs Normandy.init
  #endif
@@ -14,7 +14,7 @@ index d3b32a07ec..1433defff8 100644
  
  category browser-window-load-before-sessionstore-init chrome://browser/content/browser-captivePortal.js CaptivePortalWatcher.init
  category browser-window-load-before-sessionstore-init resource:///modules/ZoomUI.sys.mjs ZoomUI.init
-+category browser-window-load-before-sessionstore-init resource:///modules/CamoufoxWindow.sys.mjs CamoufoxWindow.onWindowLoad
++category browser-window-load-before-sessionstore-init resource:///modules/CamoucatWindow.sys.mjs CamoucatWindow.onWindowLoad
  category browser-window-load-before-sessionstore-init chrome://browser/content/sidebar/browser-sidebar.js SidebarController.init
  category browser-window-load-before-sessionstore-init chrome://browser/content/downloads/indicator.js DownloadsButton.init
  
@@ -26,7 +26,7 @@ index 0259249ed2..1834172641 100644
      "BrowserUIUtils.sys.mjs",
      "BrowserUsageTelemetry.sys.mjs",
      "BrowserWindowTracker.sys.mjs",
-+    "CamoufoxWindow.sys.mjs",
++    "CamoucatWindow.sys.mjs",
      "ContentCrashHandlers.sys.mjs",
      "Dedupe.sys.mjs",
      "EveryWindow.sys.mjs",

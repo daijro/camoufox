@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Run the Playwright suite against a Camoufox build.
+"""Run the Playwright suite against a Camoucat build.
 
 One suite: playwright-python's own tests, fetched fresh at the tag
 `ci/versions.py` resolved for this browser, run unmodified with
-`ci/skiplist.yml` applied, plus the Camoufox-specific modules `ci/suite.py`
-overlays from `browser/tests/playwright/camoufox/`.
+`ci/skiplist.yml` applied, plus the Camoucat-specific modules `ci/suite.py`
+overlays from `browser/tests/playwright/camoucat/`.
 
-This is the conformance check -- does Camoufox still honour the automation
+This is the conformance check -- does Camoucat still honour the automation
 contract its users hold it to -- and, through the overlay, the regression check
 for the behaviours that are ours alone. Shardable.
 
 **Isolated first, main world as a counted fallback.** Each group is run up to
 three times, and normally twice:
 
-  1. isolated world -- the configuration Camoufox actually ships. `evaluate()`
+  1. isolated world -- the configuration Camoucat actually ships. `evaluate()`
      runs in its own compartment, so a test that reads a global its page script
      defined fails here by design. Upstream's own pytest-rerunfailures has
      already retried anything that failed, so what arrives at 2 is settled.
@@ -43,7 +43,7 @@ from typing import Dict, List, NamedTuple, Optional, Tuple
 from . import results
 from ._pytest import parse_junit, require_binary, run_pytest
 from ._util import REPO_ROOT, RESULTS_DIR, WORK_DIR, log
-from .pw_camoufox_plugin import ISOLATED_WORLD, MAIN_WORLD
+from .pw_camoucat_plugin import ISOLATED_WORLD, MAIN_WORLD
 from .suite import prepare
 from .versions import resolve
 
@@ -79,7 +79,7 @@ GROUPS: Tuple[Group, ...] = (
 TARGETS: Tuple[str, ...] = tuple(t for g in GROUPS for t in g.targets)
 
 
-# The isolated pass only classifies "does this pass as Camoufox ships?", so it
+# The isolated pass only classifies "does this pass as Camoucat ships?", so it
 # bounds what a "no" can cost. Some isolation failures hang on waits with no
 # Playwright timeout behind them; 90s is three times the slowest test measured in
 # the main-world baseline (30.4s over 2295 tests). Hangs this cannot bound are in
@@ -97,7 +97,7 @@ _NO_UPSTREAM_RERUNS = {"CI": ""}
 # (run 34799668707 sat for 1h50m); the thread method kills the whole group. So
 # they run in the main world and count as fallbacks; they pass there, so the
 # skiplist audit would reject them. Cause: route_web_socket()'s init script lands
-# in the sandbox (https://github.com/daijro/camoufox/issues/775).
+# in the sandbox (https://github.com/daijro/camoucat/issues/775).
 ISOLATION_HANGS: Tuple[str, ...] = (
     "tests/async/test_route_web_socket.py",
     "tests/sync/test_route_web_socket.py",
@@ -165,7 +165,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         result.finish(results.ERROR).save(args.results_dir)
         return 1
 
-    env = {"CAMOUFOX_EXECUTABLE_PATH": str(binary.resolve())}
+    env = {"CAMOUCAT_EXECUTABLE_PATH": str(binary.resolve())}
 
     versions = resolve(
         browser_version=args.browser_version, playwright_tag=args.playwright_tag
@@ -180,7 +180,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     manifest = prepare(tag)
     cwd = Path(manifest["checkout"])
     python = Path(manifest["python"])
-    result.metrics["camoufox_tests"] = len(manifest.get("camoufox_tests", []))
+    result.metrics["camoucat_tests"] = len(manifest.get("camoucat_tests", []))
 
     missed = unclaimed(cwd)
     if missed:
@@ -193,7 +193,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         result.finish(results.ERROR).save(args.results_dir)
         return 1
 
-    base_args = ["-p", "pw_camoufox_plugin", "--browser", "firefox"]
+    base_args = ["-p", "pw_camoucat_plugin", "--browser", "firefox"]
     if args.headful:
         base_args.append("--headed")
 
@@ -378,7 +378,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if fallbacks:
         result.note(
             f"{len(fallbacks)} test(s) failed under world isolation and passed with it off. "
-            "They count as passes -- Camoufox honours the contract -- but the set is "
+            "They count as passes -- Camoucat honours the contract -- but the set is "
             "recorded so a change in it is visible: "
             + ", ".join(sorted(fallbacks)[:8])
             + (" ..." if len(fallbacks) > 8 else "")
