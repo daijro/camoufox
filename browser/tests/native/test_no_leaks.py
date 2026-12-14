@@ -218,16 +218,15 @@ async def test_no_stale_x11_artifacts_after_virtual_display(leak_check):
     A leftover /tmp/.X{n}-lock blocks that display number for every later
     process on the machine, so this leaks across runs, not just within one.
     """
-    if os.environ.get("CI_SKIP_VIRTUAL_DISPLAY"):
-        pytest.skip("virtual display tests disabled for this run")
     from camoucore.camoucat.product import PRODUCT
+    from camoucore.exceptions import VirtualDisplayError
     from camoucore.virtdisplay import VirtualDisplay
 
     try:
         display = VirtualDisplay(PRODUCT)
         number = display.get()
-    except Exception as exc:  # noqa: BLE001
-        pytest.skip(f"Xvfb unavailable: {exc}")
+    except VirtualDisplayError as exc:
+        pytest.fail(f"Xvfb unavailable: {exc}")
 
     assert number.startswith(":")
     index = number.lstrip(":")
@@ -251,6 +250,7 @@ async def test_many_virtual_displays_are_unique_and_all_release(psutil_mod):
     are distinct, release them, assert nothing is left.
     """
     from camoucore.camoucat.product import PRODUCT
+    from camoucore.exceptions import VirtualDisplayError
     from camoucore.virtdisplay import VirtualDisplay
 
     displays = []
@@ -258,10 +258,16 @@ async def test_many_virtual_displays_are_unique_and_all_release(psutil_mod):
         for _ in range(8):
             display = VirtualDisplay(PRODUCT)
             displays.append((display, display.get()))
-    except Exception as exc:  # noqa: BLE001
+    except VirtualDisplayError as exc:
         for display, _ in displays:
             display.kill()
-        pytest.skip(f"Xvfb unavailable: {exc}")
+        pytest.fail(f"Xvfb unavailable: {exc}")
+    except BaseException:
+        # A failure other than the display's own must still release the
+        # displays already claimed, then fail -- not leak them into a skip.
+        for display, _ in displays:
+            display.kill()
+        raise
 
     numbers = [n for _, n in displays]
     assert len(set(numbers)) == len(numbers), f"duplicate display numbers handed out: {numbers}"
@@ -286,16 +292,15 @@ async def test_cleanup_runs_even_when_xvfb_already_died(psutil_mod):
     -displayfd scans upward for a free number, each one pushes the next display
     higher until the host cannot allocate at all.
     """
-    if os.environ.get("CI_SKIP_VIRTUAL_DISPLAY"):
-        pytest.skip("virtual display tests disabled for this run")
     from camoucore.camoucat.product import PRODUCT
+    from camoucore.exceptions import VirtualDisplayError
     from camoucore.virtdisplay import VirtualDisplay
 
     try:
         display = VirtualDisplay(PRODUCT)
         number = display.get().lstrip(":")
-    except Exception as exc:  # noqa: BLE001
-        pytest.skip(f"Xvfb unavailable: {exc}")
+    except VirtualDisplayError as exc:
+        pytest.fail(f"Xvfb unavailable: {exc}")
 
     # Kill it out from under the object, the way a crash or the OOM killer does.
     os.kill(display.proc.pid, signal.SIGKILL)

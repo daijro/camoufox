@@ -252,6 +252,13 @@ authority on what fails; a local run is a hypothesis.
 | Settled decisions | Every mechanically checkable rule in [`ci/tribal-rules.yml`](tribal-rules.yml) (`test_tribal_rules.py`) |
 | GPU display | `headless="virtual-gpu"` renders on the card `CAMOUCAT_GPU` names, the identity claims that card, and the Xorg server exits with the browser (`test_gpu_display.py`). No runner has a GPU, so the `gpu` subset is run by hand and is not part of `all` |
 
+A skip is not a pass. `ci.run_native` fails on any skipped test whose reason is
+not in `ALLOWED_SKIP_REASONS` (`ci/run_native.py`), the skips that judge nothing:
+no separate driver to kill, no such process in this build's tree, growth under
+the noise floor, no cached sandbox in this version of FrameTree.js. A new skip
+fails the gate until its reason is added there. A missing Xvfb is a failure in
+the tests themselves.
+
 ## Stealth grade
 
 `ci/run_sundial.py` reports **a letter grade and a count**, nothing else: no
