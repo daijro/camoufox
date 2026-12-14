@@ -172,10 +172,9 @@ export function initialize(browsingContext, docShell) {
     data.frozen = false;
     // What changed while the page was away.
     const { context, page } = crossProcessCookies(browsingContext);
-    for (const [name, value] of Object.entries(context.settings)) {
-      if (value !== undefined)
-        applySetting[name](value);
-    }
+    // One that is undefined now was cleared.
+    for (const [name, value] of Object.entries(context.settings))
+      applySetting[name](value);
     data.frameTree.setInitScripts([...context.initScripts, ...page.initScripts]);
     for (const { worldName, name, script } of [...context.bindings, ...page.bindings]) {
       if (!data.frameTree.hasBinding(worldName, name, script))

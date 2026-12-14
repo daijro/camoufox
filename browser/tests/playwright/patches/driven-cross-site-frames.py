@@ -108,6 +108,11 @@ def checks(page, port):
     outer.click("#b", position={"x": 10, "y": 12})
     click = outer.evaluate("window.heard")
     yield "a click lands where it was aimed", near(click, 42, 44) and click[2] is True, click
+    page.evaluate("document.querySelector('#outer').style.transform = 'perspective(500px) rotateY(50deg)'")
+    outer.click("#b")
+    click = outer.evaluate("window.heard")
+    page.evaluate("document.querySelector('#outer').style.transform = ''")
+    yield "and in a frame turned away in perspective", abs(click[0] - 80) <= 8 and abs(click[1] - 50) <= 8, click
     inner.evaluate("document.querySelector('#b').addEventListener('click', () => { window.heard = true })")
     inner.click("#b")
     yield "and in a frame in a frame", inner.evaluate("window.heard") is True, None
@@ -162,8 +167,21 @@ def same_process(page, port):
     import os
     page.goto(f"http://127.0.0.1:{port}/", wait_until="load")
     binary = os.path.realpath(resolve_binary())
-    names = []
+    parents, names = {}, []
     for entry in Path("/proc").glob("[0-9]*"):
+        try:
+            # The name, in parentheses, may hold spaces; the parent is the second field after it.
+            parents[int(entry.name)] = int((entry / "stat").read_text().rpartition(")")[2].split()[1])
+        except OSError:
+            continue
+
+    def started_here(pid):
+        while pid in parents and pid != os.getpid():
+            pid = parents[pid]
+        return pid == os.getpid()
+
+    for pid in filter(started_here, list(parents)):
+        entry = Path("/proc") / str(pid)
         try:
             if os.path.dirname(os.path.realpath(entry / "exe")) == os.path.dirname(binary):
                 names.append((entry / "comm").read_text().strip())
@@ -200,6 +218,16 @@ def settings(browser, port):
     page.go_back()
     seen = page.evaluate(OVERRIDES)
     yield "a page from the cache has them as they are now", seen == {**want, "print": False, "dark": True}, seen
+    where = """() => new Promise(done => navigator.geolocation.getCurrentPosition(
+        at => done(at.coords.latitude), error => done('none'), {timeout: 1500, maximumAge: 0}))"""
+    context.grant_permissions(["geolocation"])
+    context.set_geolocation({"latitude": 12.5, "longitude": 1})
+    page.goto(top + "next")
+    set_, _ = page.evaluate(where), page.goto(other + "next")
+    context.set_geolocation(None)
+    page.go_back()
+    cleared = page.evaluate(where)
+    yield "and not one that was cleared meanwhile", set_ == 12.5 and cleared != 12.5, (set_, cleared)
     page.goto("data:text/html,hello")
     page.goto("about:blank")
     yield "about:blank is one navigation", page.url == "about:blank", page.url
@@ -241,6 +269,18 @@ def main() -> int:
             print(f"{'ok' if near(touched, 42, 44) else 'FAIL'}  a tap lands in the frame: {touched}")
             if not near(touched, 42, 44):
                 failed.append("tap")
+        # There the driver holds the window itself, and the frame outlived its removal.
+        with Camoucat(executable_path=str(resolve_binary()), headless=True, os="linux",
+                      config={"disableWorldIsolation": True}, i_know_what_im_doing=True) as browser:
+            page = browser.new_page()
+            page.goto(f"http://127.0.0.1:{port}/next")
+            page.evaluate("""async url => { const frame = document.createElement('iframe'); frame.src = url;
+                document.body.appendChild(frame); await new Promise(done => frame.onload = done); frame.remove() }""",
+                          f"http://127.0.0.1:{port}/inner")
+            page.wait_for_timeout(300)
+            print(f"{'ok' if len(page.frames) == 1 else 'FAIL'}  a frame leaves without world isolation too: {len(page.frames)}")
+            if len(page.frames) != 1:
+                failed.append("no isolation")
     finally:
         server.shutdown()
     if failed:

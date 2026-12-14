@@ -677,6 +677,7 @@ class FrameHost {
     this._reported = false;
     this._gone = new Promise((_, reject) => this._reject = reject);
     this._gone.catch(() => {});
+    this._actorLost = Promise.withResolvers();
   }
 
   frameId() {
@@ -707,6 +708,7 @@ class FrameHost {
 
   setActor(actor) {
     this._actor = actor;
+    this._actorLost = Promise.withResolvers();
     if (this._reported)
       this._channel.bindToActor(actor);
   }
@@ -720,8 +722,15 @@ class FrameHost {
     if (this._actor !== actor)
       return false;
     this._actor = null;
+    this._actorLost.resolve();
     this._channel.resetTransport();
     return true;
+  }
+
+  // Resolves once the frame's process no longer has it. Another may take it,
+  // or none, after a crash.
+  actorLost() {
+    return this._actorLost.promise;
   }
 
   // The promise, or a rejection once the frame is gone from this process.
@@ -912,11 +921,12 @@ export class PageTarget {
     const ignore = e => void e;
     return Promise.all([
       this._channel.connect('').send(method, ...args).catch(ignore),
-      // A frame's process may go before it answers. One that is not heard yet
-      // gets the call with the rest.
+      // A frame's process may go before it answers: the next one starts from
+      // what this call has set. One that is not heard yet gets the call with
+      // the rest.
       ...this.frameHosts().map(host => {
         const answer = host.settled(host.channel().connect('').send(method, ...args)).catch(ignore);
-        return host.isReported() ? answer : undefined;
+        return host.isReported() ? Promise.race([answer, host.actorLost()]) : undefined;
       }),
     ]);
   }

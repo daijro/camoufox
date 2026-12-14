@@ -662,7 +662,16 @@ class Runtime {
     }
     if (!this._pendingPromises.size)
       this._debugger.onDebuggerStatement = undefined;
-    this._debugger.removeDebuggee(context._contextGlobal);
+    this._removeDebuggee(context._contextGlobal);
+  }
+
+  // The window of a frame that has left can be gone already, and the debugger
+  // with it: it then refuses the global, and the rest of the cleanup must run.
+  _removeDebuggee(global) {
+    try {
+      this._debugger.removeDebuggee(global);
+    } catch (e) {
+    }
   }
 
   destroyExecutionContext(destroyedContext) {
@@ -678,7 +687,7 @@ class Runtime {
     }
     if (!this._pendingPromises.size)
       this._debugger.onDebuggerStatement = undefined;
-    this._debugger.removeDebuggee(destroyedContext._contextGlobal);
+    this._removeDebuggee(destroyedContext._contextGlobal);
     this._executionContexts.delete(destroyedContext._id);
     if (destroyedContext._domWindow)
       this._windowToExecutionContext.delete(destroyedContext._domWindow);

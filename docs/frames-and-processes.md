@@ -29,10 +29,9 @@ command to the process that has the execution context or the frame it names.
   embedder's commit for it is what ends its `FrameHost`.
 - Boxes are in the page's viewport. An iframe's process answers in its own, and
   each embedder maps the answer outwards (`mapQuadsFromFrame`).
-- Mouse and wheel events go through Firefox's own hit test. Touches and drags
-  are dispatched in the process under the pointer (`_hostAtPoint`), keys in the
-  one with the focus (`_focusedHost`).
-- A drag stays in the process it started in.
+- Mouse and wheel events go through Firefox's own hit test. A touch or a drag
+  stays in the process that was under the pointer when it started
+  (`_hostAtPoint`). Keys go to the one with the focus (`_focusedHost`).
 
 ## Pages in the bfcache
 

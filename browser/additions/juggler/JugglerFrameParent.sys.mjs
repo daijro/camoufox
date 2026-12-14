@@ -11,8 +11,9 @@ export class JugglerFrameParent extends JSWindowActorParent {
   }
 
   receiveMessage({ name }) {
-    // The page is back from the bfcache: its actor is the page's again.
-    if (name === 'juggler:thawed')
+    // The page is back from the bfcache: its actor is the page's again, unless
+    // the page has moved on meanwhile.
+    if (name === 'juggler:thawed' && this.manager?.isCurrentGlobal)
       TargetRegistry.instance()?.onActorCreated(this);
   }
 

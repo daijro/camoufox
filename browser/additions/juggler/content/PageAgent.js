@@ -1004,18 +1004,29 @@ function frameBox(element, document) {
   const own = element.getBoxQuads({box: 'content', relativeTo: element})[0].getBounds();
   if (!own.width || !own.height)
     return null;
-  const {p1, p2, p4} = quad;
-  const ax = (p2.x - p1.x) / own.width, ay = (p2.y - p1.y) / own.width;
-  const bx = (p4.x - p1.x) / own.height, by = (p4.y - p1.y) / own.height;
-  const det = ax * by - bx * ay;
-  if (!det)
+  // The projective map from the unit square to the quad (Heckbert, "Fundamentals
+  // of Texture Mapping", 1989): under perspective() the quad is no parallelogram.
+  const {p1, p2, p3, p4} = quad;
+  const dx1 = p2.x - p3.x, dy1 = p2.y - p3.y;
+  const dx2 = p4.x - p3.x, dy2 = p4.y - p3.y;
+  const sx = p1.x - p2.x + p3.x - p4.x, sy = p1.y - p2.y + p3.y - p4.y;
+  const area = dx1 * dy2 - dx2 * dy1;
+  if (!area)
     return null;
+  const g = (sx * dy2 - dx2 * sy) / area, h = (dx1 * sy - sx * dy1) / area;
+  const a = p2.x - p1.x + g * p2.x, b = p4.x - p1.x + h * p4.x, c = p1.x;
+  const d = p2.y - p1.y + g * p2.y, e = p4.y - p1.y + h * p4.y, f = p1.y;
   return {
-    toOuter: (x, y) => ({x: p1.x + ax * x + bx * y, y: p1.y + ay * x + by * y}),
-    toInner: (x, y) => ({
-      x: ((x - p1.x) * by - (y - p1.y) * bx) / det,
-      y: ((y - p1.y) * ax - (x - p1.x) * ay) / det,
-    }),
+    toOuter: (x, y) => {
+      const u = x / own.width, v = y / own.height, w = g * u + h * v + 1;
+      return {x: (a * u + b * v + c) / w, y: (d * u + e * v + f) / w};
+    },
+    toInner: (x, y) => {
+      const u = (e - f * h) * x + (c * h - b) * y + (b * f - c * e);
+      const v = (f * g - d) * x + (a - c * g) * y + (c * d - a * f);
+      const w = (d * h - e * g) * x + (b * g - a * h) * y + (a * e - b * d);
+      return {x: u / w * own.width, y: v / w * own.height};
+    },
   };
 }
 
