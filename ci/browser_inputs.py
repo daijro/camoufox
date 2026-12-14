@@ -80,7 +80,7 @@ BROWSER_FILES = ("browser/upstream.sh", "browser/Makefile", "browser/multibuild.
 # run would serve a stale binary to every suite downstream.
 NON_NATIVE_SCRIPTS = frozenset(
     {
-        "browser/scripts/_camoufox_package.py",
+        "browser/scripts/_camoucat_package.py",
         "browser/scripts/_font_bundle.py",
         "browser/scripts/check-input-dispatch.py",
         "browser/scripts/gen-contentaccessible-manifest.py",

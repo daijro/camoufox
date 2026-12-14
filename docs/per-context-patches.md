@@ -149,7 +149,7 @@ real value.
 
 ### Prefs that make it work
 
-[`browser/settings/camoufox.cfg`](../browser/settings/camoufox.cfg):
+[`browser/settings/camoucat.cfg`](../browser/settings/camoucat.cfg):
 
 | Pref | Why |
 |---|---|

@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """
-Camoufox Service Tester — Python CLI
+Camoucat Service Tester — Python CLI
 
-Tests an official Camoufox release (installed via pip) using the same
+Tests an official Camoucat release (installed via pip) using the same
 antibot-detection checks as the build-tester, but launched via the
-camoufox Python API instead of a raw binary path.
+camoucat Python API instead of a raw binary path.
 
 Usage:
   python run_tests.py [options]
 
 Options:
-  --browser-version VER   Camoufox version specifier (default: official/stable)
+  --browser-version VER   Camoucat version specifier (default: official/stable)
                           e.g. official/stable/152.0.4-beta.31
   --profile-count N       Number of profiles to test (1-6, default: 6)
   --headful               Run with visible browser window
@@ -65,7 +65,7 @@ async def run_tests(
     proxies = load_proxies(proxies_path)
     print(f"Loaded {len(proxies)} proxy/proxies from {proxies_path.name}")
 
-    # 3. Build profile specs — fingerprints and timezone resolved by camoufox per-context
+    # 3. Build profile specs — fingerprints and timezone resolved by camoucat per-context
     all_specs = [
         {"os": "macos", "name": f"macOS Per-Context {chr(65 + i)}"} for i in range(3)
     ] + [
@@ -103,7 +103,7 @@ async def run_tests(
     try:
         from camoucat.async_api import AsyncCamoucat, AsyncNewContext
     except ImportError:
-        print("ERROR: camoufox package not installed.", file=sys.stderr)
+        print("ERROR: camoucat package not installed.", file=sys.stderr)
         return 1
 
     print(f"\n{'─' * 60}")
@@ -120,7 +120,7 @@ async def run_tests(
 
     try:
         async with AsyncCamoucat(**launch_kwargs) as browser:
-            # Create all contexts simultaneously — camoufox handles all fingerprint injection
+            # Create all contexts simultaneously — camoucat handles all fingerprint injection
             open_contexts = []
             for entry in entries:
                 profile = {"name": entry["name"], "os": entry["os"], "mode": "per-context",
@@ -189,7 +189,7 @@ async def run_tests(
                         pass
 
     except Exception as e:
-        print(f"{RED}ERROR: Failed to launch Camoufox: {e}{RESET}", file=sys.stderr)
+        print(f"{RED}ERROR: Failed to launch Camoucat: {e}{RESET}", file=sys.stderr)
         return 1
 
     # ── Final summary ──────────────────────────────────────────────────────────
@@ -215,7 +215,7 @@ async def run_tests(
     if not no_cert:
         cert = generate_certificate(full_result, secret)
         print_certificate(cert, cross_profile, overall_grade,
-                          title="CAMOUFOX SERVICE VERIFICATION CERTIFICATE")
+                          title="CAMOUCAT SERVICE VERIFICATION CERTIFICATE")
         print(f"{BOLD}Proxies:{RESET}")
         for entry in entries:
             geo = entry["proxy_geo"]
@@ -238,23 +238,23 @@ async def run_tests(
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Camoufox Service Tester")
+    parser = argparse.ArgumentParser(description="Camoucat Service Tester")
     parser.add_argument("--browser-version", default="official/stable",
-                        help="Camoufox version specifier (default: official/stable)")
+                        help="Camoucat version specifier (default: official/stable)")
     parser.add_argument("--profile-count", type=int, default=6,
                         help="Number of profiles to test (1-6, default: 6)")
     parser.add_argument("--headful", action="store_true",
                         help="Run with visible browser window")
     parser.add_argument("--proxies", default=str(PROXIES_FILE),
                         help=f"Path to proxies file (default: {PROXIES_FILE.name} next to this script)")
-    parser.add_argument("--secret", default="camoufox-service-test",
+    parser.add_argument("--secret", default="camoucat-service-test",
                         help="HMAC signing key for certificate")
     parser.add_argument("--save-cert", default=None,
                         help="Save certificate to this file path")
     parser.add_argument("--no-cert", action="store_true",
                         help="Skip certificate generation")
     parser.add_argument("--executable-path", default=None,
-                        help="Use a specific Camoufox binary (skips fetched-version selection)")
+                        help="Use a specific Camoucat binary (skips fetched-version selection)")
     args = parser.parse_args()
 
     sys.exit(asyncio.run(run_tests(

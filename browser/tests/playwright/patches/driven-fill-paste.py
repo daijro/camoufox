@@ -11,7 +11,7 @@ Juggler runs Firefox's own paste with the text, so every field of those events
 is Firefox's; the system clipboard is not used.
 
 A person clicks the field before pasting into it, so fill() clicks a text
-field that does not have focus (the launcher, camoufox/driver_defaults.py).
+field that does not have focus (the launcher, camoucat/driver_defaults.py).
 A field that has focus is pasted into as it is. A field in a frame gets the
 same paste: the system clipboard must not reach it, whatever it holds.
 

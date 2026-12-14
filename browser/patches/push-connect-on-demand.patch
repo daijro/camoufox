@@ -7,7 +7,7 @@ index 9010576b00..f9b0b34b21 100644
      lazy.console.debug("connect()", broadcastListeners);
      this._broadcastListeners = broadcastListeners;
 -    this._beginWSSetup();
-+    // Camoufox: a browser no page has subscribed in has nothing to hear, and a
++    // Camoucat: a browser no page has subscribed in has nothing to hear, and a
 +    // connection at startup is traffic no user caused. A first subscription
 +    // connects through _queueRequest.
 +    this._mainPushService.getAllUnexpired().then(records => {

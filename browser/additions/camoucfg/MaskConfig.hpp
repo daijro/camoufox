@@ -656,7 +656,7 @@ MSpeechdVoices() {
   return grid ? ExpandSpeechdGrid(*grid) : std::nullopt;
 }
 
-// True while Camoufox owns the voice list, whatever its form: an empty or
+// True while Camoucat owns the voice list, whatever its form: an empty or
 // unusable list must mean "no voices", never "all of the host's".
 inline bool SpoofsVoices() {
   return GetBool("voices:blockIfNotDefined") || Find("voices") ||

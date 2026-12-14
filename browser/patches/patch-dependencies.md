@@ -11,7 +11,7 @@ compile.
 ## camoucfg (MaskConfig)
 
 `additions/camoucfg/MaskConfig.hpp` reads the spoofing config (`CAMOU_CONFIG` /
-`camoufox.cfg`) through `MaskConfig::GetBool()`, `GetString()`, `GetUint32()`
+`camoucat.cfg`) through `MaskConfig::GetBool()`, `GetString()`, `GetUint32()`
 and friends. `GetBool()` is false for an unset key; `GetOptionalBool()` is for
 the rare caller that must tell unset from false. `SpoofedOSFor()` is the one
 reading of a `navigator.platform` as an OS. `GetSpoofedOS()` is the launch's,

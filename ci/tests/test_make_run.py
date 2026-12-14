@@ -21,7 +21,7 @@ def _make_run(tmp_path, config):
     mach = source / "mach"
     mach.write_text('#!/bin/sh\nprintf "%s\n" "$CAMOU_CONFIG"\n', encoding="utf-8")
     mach.chmod(mach.stat().st_mode | stat.S_IEXEC)
-    home = tmp_path / "home"  # `make run` wipes ~/.camoufox
+    home = tmp_path / "home"  # `make run` wipes ~/.camoucat
     home.mkdir()
     env = {**os.environ, "HOME": str(home)}
     env.pop("CAMOU_CONFIG", None)

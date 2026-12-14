@@ -3,7 +3,7 @@
 Stock Firefox's Enhanced Tracking Protection (standard) blocks known
 fingerprinting and cryptomining scripts by checking each load against the
 URL-classifier tables. Without the tables nothing is blocked, so a page sees a
-fingerprinting script load that stock Firefox would have refused. Camoufox
+fingerprinting script load that stock Firefox would have refused. Camoucat
 bundles them (scripts/remote_settings.py) so no request goes to Mozilla.
 
 Every proxy pref points at a closed port here, so a table that shows up came
@@ -43,7 +43,7 @@ check();
 def main() -> int:
     binary = resolve_binary()
     port = free_port()
-    with tempfile.TemporaryDirectory(prefix="camoufox-etp-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="camoucat-etp-") as tmp:
         closed = free_port()
         prefs = {"marionette.port": port, "network.proxy.type": 1, "network.proxy.http": "127.0.0.1",
                  "network.proxy.http_port": closed, "network.proxy.ssl": "127.0.0.1",

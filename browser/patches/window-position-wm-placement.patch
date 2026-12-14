@@ -11,7 +11,7 @@ index ff293fde9f..54fec820cb 100644
 +  bool positionSet = !mIgnoreXULPosition;
 +
 +#if defined(XP_UNIX) && !defined(XP_MACOSX)
-+  // Camoufox: leave independent top-level windows where the window manager
++  // Camoucat: leave independent top-level windows where the window manager
 +  // puts them, which is what Firefox did here until bug 2070008 (157). Nobody
 +  // places an automation browser's window by hand, so honouring the persisted
 +  // XUL position makes window.screenX/screenY a function of leftover profile

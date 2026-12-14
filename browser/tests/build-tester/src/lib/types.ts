@@ -154,7 +154,7 @@ export interface CertificateData {
   id: string;
   timestamp: string;
   platform: string;
-  camoufoxVersion: string;
+  camoucatVersion: string;
   passCount: number;
   totalTests: number;
   overallPass: boolean;

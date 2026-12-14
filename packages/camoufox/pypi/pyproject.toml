@@ -1,0 +1,30 @@
+# `camoufox`, Camoucat's name before the rename: installs the latest `camoucat`
+# and warns that the name changed. Published by hand, not with every release
+# (ci/README.md, "The camoufox packages").
+
+[build-system]
+requires = ["poetry-core>=2.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[project]
+name = "camoufox"
+version = "0.5.11"
+description = "Camoufox is now Camoucat: install camoucat instead"
+authors = [{ name = "daijro", email = "daijro.dev@gmail.com" }]
+license = "MIT"
+license-files = ["camoufox/LICENSE"]
+readme = "README.md"
+requires-python = ">=3.11"
+classifiers = ["Development Status :: 7 - Inactive"]
+dependencies = ["camoucat>=0.5.10"]
+
+[project.optional-dependencies]
+geoip = ["camoucat[geoip]>=0.5.10"]
+
+[project.scripts]
+camoufox = "camoucore.camoufox.__main__:cli"
+
+[project.urls]
+Homepage = "https://camoufox.com/python"
+Repository = "https://github.com/daijro/camoucat"
+Replacement = "https://pypi.org/project/camoucat/"
