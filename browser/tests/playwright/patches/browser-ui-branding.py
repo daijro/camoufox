@@ -4,7 +4,8 @@ Verify that Camoucat's own UI shows its logos and that pages still load Firefox'
 Any page can load chrome://branding/content/, so that directory is stock
 Firefox's, byte for byte. branding-ui.patch makes the processes that run only
 browser UI read the same names from branding-ui/ instead. A web process that
-did so would show a page Camoucat's logo, which no Firefox has.
+did so would show a page Camoucat's logo, which no Firefox has. The patch does
+the same for Firefox's mascot and logo elsewhere in chrome:// (kFirefoxArt).
 
 Run against a specific build:
     CAMOUCAT_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/browser-ui-branding.py
@@ -15,6 +16,8 @@ What PASS means:
       own pages have rendered Camoucat's;
     * about:preferences (the parent process) and about:privatebrowsing (the
       privileged about process) render each as Camoucat's file;
+    * each kFirefoxArt image is Camoucat's logo in those two, and never in a web
+      page. PRIVATE_PACKAGES load in about:preferences alone, as in Firefox;
     * a page that follows a redirect to a logo gets an error, as in Firefox:
       redirects are opened by the parent process.
 """
@@ -22,6 +25,7 @@ What PASS means:
 import asyncio
 import base64
 import http.server
+import re
 import subprocess
 import sys
 import tempfile
@@ -33,6 +37,11 @@ from helpers import launch_kwargs, resolve_binary
 
 LOGOS = ("about-logo.png", "about-logo@2x.png", "about-logo-private.png", "icon64.png", "icon128.png")
 BROWSER_PAGES = ("about:preferences", "about:privatebrowsing")
+ART_LOGO = "chrome://branding/content/about-logo.svg"
+PATCH = Path(__file__).resolve().parents[3] / "patches" / "branding-ui.patch"
+# The packages of kFirefoxArt that are not contentaccessible: only a page with
+# the system principal, which about:privatebrowsing does not have, loads them.
+PRIVATE_PACKAGES = ("devtools", "mozapps")
 
 SHOW = """src => new Promise(resolve => {
   const img = document.createElement('img');
@@ -56,6 +65,15 @@ def shipped(directory: str) -> dict:
             subprocess.run(["unzip", "-qo", str(root / "omni.ja"), f"{path}/*", "-d", tmp], capture_output=True)
             root = Path(tmp)
         return {f.name: f.read_bytes() for f in (root / path).iterdir()}
+
+
+def firefox_art() -> list:
+    """The chrome:// URLs in the patch's kFirefoxArt."""
+    return ["chrome://" + path for path in re.findall(r'^\+    "(.+)"_ns,$', PATCH.read_text(), re.M)]
+
+
+def is_private(url: str) -> bool:
+    return url.split("/")[2] in PRIVATE_PACKAGES
 
 
 class Site(http.server.BaseHTTPRequestHandler):
@@ -115,11 +133,27 @@ async def main() -> int:
                 if actual != whose:
                     failures.append(f"{where} shows {actual} {name}, expected {whose}")
 
+        art = firefox_art()
+        if not art:
+            failures.append(f"no kFirefoxArt in {PATCH}")
+        camoucat_art = []
+
         await check(web, "web page", "Firefox")
         for url in BROWSER_PAGES:
             page = await browser.new_page()
             await page.goto(url)
             await check(page, url, "Camoucat")
+            logo = await render(page, ART_LOGO)
+            camoucat_art.append(logo)
+            for src in art:
+                expected_art = None if is_private(src) and url != "about:preferences" else logo
+                if await render(page, src) != expected_art:
+                    failures.append(f"{url} {'does not show' if expected_art else 'loads'} Camoucat's logo for {src}")
+        for src in art:
+            got = await render(web, src)
+            if got in camoucat_art or (got is None) != is_private(src):
+                failures.append(f"web page: {src} is {'missing' if got is None else 'not what Firefox gives a page'}")
+        print(f"{len(art)} mascot and logo images checked in the browser's pages and a web page")
         await check(web, "web page afterwards", "Firefox")
         if await render(web, f"{site}/to-image") is None:
             failures.append("a page could not follow a redirect to an ordinary image")

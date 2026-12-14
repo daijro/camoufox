@@ -982,10 +982,11 @@ rules:
       Stock Firefox releases are official builds with Firefox branding, so
       anything a page can reach must be what that build ships. Camoucat keeps
       its own name only where no page can see it: the binary, window class,
-      profile directory, OS icons, and the logos of the browser's own pages and
-      windows. Those read the same chrome://branding/content/ names, which
-      branding-ui.patch resolves to Camoucat's files in the processes that run
-      only browser UI; browser-ui-branding.py checks both sides. MOZILLA_OFFICIAL also switches on
+      profile directory, OS icons, and the logos and mascot images of the
+      browser's own pages and windows. Those read the same chrome:// names,
+      which branding-ui.patch resolves to Camoucat's files in the processes that
+      run only browser UI; browser-ui-branding.py checks both sides. Network error
+      pages run in a web process, so they keep Firefox's images. MOZILLA_OFFICIAL also switches on
       compile-time telemetry reporting, which base.mozconfig turns back off;
       turns dump() off, which Juggler's readiness line needs, so camoucat.cfg
       turns it back on; and makes Widevine verify host binaries that Camoucat
