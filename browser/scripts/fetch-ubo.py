@@ -11,7 +11,9 @@ is false (freeze_lists). Every launch is a fresh profile, and uBO's own default
 downloads every list from its CDNs within a minute of each launch, which a
 long-lived install does not. A policy cannot set it: any policies.json puts
 Firefox in enterprise mode, which pages and the network can tell (DNS over
-HTTPS stands down, for one).
+HTTPS stands down, for one). A locale's regional list (EasyList Germany for
+de) is not packaged, and uBO would download it before it filters, holding the
+page's requests for up to 30 s, so it selects none (LIST_EDITS).
 
 A fresh profile also starts uBO the way a fresh install does: it compiles every
 list before it filters, and its blocking webRequest listener holds every request
@@ -21,8 +23,8 @@ and filters within a second. So the bundled copy carries that selfie
 (seed_layer, `seed`): a release generates it once with its Linux build, adds it
 to every package (`inject`), and on a profile's first run uBO reads it from the
 package wherever its storage has nothing, then saves it, as it would its own.
-It is served only for the list selection it was made from, uBO's default one:
-a first run that selects a regional list for its locale compiles as before.
+It is served only for the list selection it was made from, uBO's default one,
+which every locale's first run has.
 
 The release is pinned in data/ubo.json (version, AMO URL, sha256), so a new uBO
 reaches the browser only as a reviewed commit. uBO's code runs in every page
@@ -41,6 +43,18 @@ import argparse, hashlib, io, json, os, shutil, sys, tempfile, time, urllib.requ
 
 # uBO's userSettingsDefault entry, as js/background.js writes it.
 AUTO_UPDATE_DEFAULT = "    autoUpdate: true,\n"
+
+# js/storage.js autoSelectRegionalFilterLists: a first run selects the lists of
+# its locale, every one of which has only remote URLs in uBO's assets.json.
+LIST_EDITS = (
+    (
+        os.path.join("js", "storage.js"),
+        "        if ( this.listMatchesEnvironment(list) ) {\n            selectedListKeys.push(key);\n",
+        "        // camoucat: only a packaged list, which a launch need not download\n"
+        "        const packaged = [ list.contentURL ].flat().some(url => /^https?:/.test(url) === false);\n"
+        "        if ( packaged && this.listMatchesEnvironment(list) ) {\n            selectedListKeys.push(key);\n",
+    ),
+)
 
 # The selfie a profile's first run reads: index.json and one file per storage
 # key, so the extension reads only the keys uBO asks for, as text, never one
@@ -257,9 +271,9 @@ def pin_from_env():
 
 
 def freeze_lists(addon_dir):
-    """Make the extracted uBO default to autoUpdate: false. Fails if uBO's
-    source no longer has the one line this edits, rather than shipping a uBO
-    that downloads its lists."""
+    """Make the extracted uBO default to autoUpdate: false and select only
+    packaged lists (LIST_EDITS). Fails if uBO's source no longer has a line
+    this edits, rather than shipping a uBO that downloads its lists."""
     path = os.path.join(addon_dir, "js", "background.js")
     with open(path, encoding="utf-8") as f:
         source = f.read()
@@ -268,6 +282,7 @@ def freeze_lists(addon_dir):
                          "userSettingsDefault; uBO changed, update freeze_lists()")
     with open(path, "w", encoding="utf-8") as f:
         f.write(source.replace(AUTO_UPDATE_DEFAULT, "    autoUpdate: false,\n"))
+    edit_source(addon_dir, LIST_EDITS, "LIST_EDITS")
 
 
 def seed_layer(addon_dir):
