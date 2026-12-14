@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Camoufox Check</title>
+  <title>Camoucat Check</title>
 </head>
 <body>
 <script src="/checks-bundle.js"></script>
@@ -34,7 +34,7 @@
   function handOff(payload) {
     var node = document.createElement('script');
     node.type = 'application/json';
-    node.id = '__camoufoxResults__';
+    node.id = '__camoucatResults__';
     try {
       node.textContent = JSON.stringify(payload, replacer);
     } catch (e) {
@@ -44,7 +44,7 @@
   }
 
   Promise.resolve()
-    .then(function () { return CamoufoxChecks.runAllChecks(); })
+    .then(function () { return CamoucatChecks.runAllChecks(); })
     .then(function (results) { handOff({ results: results }); })
     .catch(function (e) { handOff({ error: String(e) }); });
 })();

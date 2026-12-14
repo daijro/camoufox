@@ -26,7 +26,7 @@ export function usesSystemProxy(proxyType, settings) {
     // No PAC file.
   }
   try {
-    return settings.getProxyForURI('https://camoufox.invalid/', 'https', 'camoufox.invalid', 443) !== 'DIRECT';
+    return settings.getProxyForURI('https://camoucat.invalid/', 'https', 'camoucat.invalid', 443) !== 'DIRECT';
   } catch (e) {
     return false;
   }

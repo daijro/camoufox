@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate the camoufox package's fonts.json FROM the actual bundled fonts.
+"""Regenerate the camoucat package's fonts.json FROM the actual bundled fonts.
 
 fonts.json[os] is the pool the per-launch font draw reports from
 (fingerprints._generate_random_font_subset) and the list update_fonts() merges
@@ -16,7 +16,7 @@ font manifest (scripts/data/font-manifests.json) can ever report:
                  + ALIASES (rewritten by fonts.conf)       # Courier -> Courier New ...
                  + SHIPPED_BY_BROWSER                      # Twemoji Mozilla
                  INTERSECT names(font-manifests.json)      # bases + additions + MARKER_FONTS
-                 + REPORTABLE_EXTRA                        # camoufox-only additions
+                 + REPORTABLE_EXTRA                        # camoucat-only additions
 
 The intersection is deliberate: the bundle carries families a real OS never
 presents as families (weight-variant subfamilies such as "Barlow Black" that
@@ -36,12 +36,12 @@ The manifest lists, per OS, the base font sets of each OS version (with their
 real-world share) and the optional additions (Office, LibreOffice, developer
 and web fonts) with their install probability, per OS. --print-bases prints
 the OS base lists (intersected with the result) and writes the essential floor
-to the camoufox package's essential-fonts.json, which both launchers read and which
+to the camoucat package's essential-fonts.json, which both launchers read and which
 must be kept in step with this file.
 
 The driver's data files live in https://github.com/CamouBrowser/camoucore, so
 this reads and writes a camoucore checkout (--camoucore DIR, $CAMOUCORE_DIR, or
-../camoucore beside this repository; see _camoufox_package.py). Commit the
+../camoucore beside this repository; see _camoucat_package.py). Commit the
 output there, in a camoucore pull request. Imported without a checkout (the
 tests do, for ALIASES), it reads the installed driver instead.
 """
@@ -51,7 +51,7 @@ import os
 import subprocess
 import sys
 
-from _camoufox_package import add_camoucore_argument, camoucore_package_dir, package_dir
+from _camoucat_package import add_camoucore_argument, camoucore_package_dir, package_dir
 from _font_bundle import read_groups, require_bundle
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -136,7 +136,7 @@ ALIASES = {
 # Families the BROWSER ships (dist/bin/fonts/TwemojiMozilla.ttf, staged by the
 # Firefox build into the same fonts/ dir the bundled fontconfig scans), so an
 # fc-scan over bundle/fonts cannot see them. The manifest lists it for win only
-# (it is in the Windows base, measured); lin keeps camoufox's long-standing
+# (it is in the Windows base, measured); lin keeps camoucat's long-standing
 # CreepJS marker.
 SHIPPED_BY_BROWSER = {'win': ['Twemoji Mozilla'], 'mac': [], 'lin': ['Twemoji Mozilla']}
 
@@ -147,7 +147,7 @@ with open(os.path.join(PACKAGE, 'launcher-constants.json'), encoding='utf-8') as
     MARKER_FONTS = json.load(_fh)['markerFonts']
 
 # Reportable names that are NOT in the manifest for that OS. Each entry is a
-# deliberate camoufox deviation and must be renderable (checked below).
+# deliberate camoucat deviation and must be renderable (checked below).
 REPORTABLE_EXTRA = {
     'win': [],
     'mac': [],
@@ -329,7 +329,7 @@ def main():
             essential[os_key] = sorted(common)
         path = os.path.join(str(camoucore_package_dir()), 'essential-fonts.json')
         # Both launchers read every OS's list at import, so a file missing one
-        # breaks `import camoufox`. Keep the old file rather than write that.
+        # breaks `import camoucat`. Keep the old file rather than write that.
         missing = [k for k in OSDIRS if k not in essential]
         if missing:
             sys.exit(f'not writing {path}: no OS bases for {", ".join(missing)} '

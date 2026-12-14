@@ -1,11 +1,11 @@
 """A local page that churns one browser mechanism, hard, offline.
 
-daijro/camoufox#762 needs an ad-heavy page and a couple of minutes to reach 15 GB.
+daijro/camoucat#762 needs an ad-heavy page and a couple of minutes to reach 15 GB.
 That is not a test. But the *shape* of a runaway is reproducible without the ads:
 drive one mechanism thousands of times and watch whether the content process's
 memory scales with the count.
 
-The theory this is built to test is that Camoufox adds per-something state that
+The theory this is built to test is that Camoucat adds per-something state that
 stock Firefox does not have -- an isolated world, a per-context font
 list -- and that something churning fast enough (an ad stack creating and
 destroying iframes, compiling scripts, drawing to canvases) accumulates it.
@@ -47,7 +47,7 @@ run();
 # that grows here is the browser's doing, not the page's.
 BODIES: Dict[str, str] = {
     # Ad stacks are iframe machines. Every document creates a fresh scope, and
-    # under Camoufox a fresh isolated world alongside it.
+    # under Camoucat a fresh isolated world alongside it.
     "iframe": """
     const f = document.createElement('iframe');
     f.srcdoc = '<script>var x = 1;<\\/script>';
@@ -55,7 +55,7 @@ BODIES: Dict[str, str] = {
     await new Promise(r => setTimeout(r, 0));
     f.remove();
     """,
-    # Canvas readback is noised per-context by Camoufox. If the noise or its
+    # Canvas readback is noised per-context by Camoucat. If the noise or its
     # seed is cached against something unbounded, this is where it shows.
     "canvas": """
     const c = document.createElement('canvas');
@@ -66,7 +66,7 @@ BODIES: Dict[str, str] = {
     g.fillText('churn' + i, 2, 20);
     c.toDataURL();
     """,
-    # A WebGL context per iteration, each of which Camoufox answers with spoofed
+    # A WebGL context per iteration, each of which Camoucat answers with spoofed
     # parameters and a noised readback.
     "webgl": """
     const c = document.createElement('canvas');
@@ -81,7 +81,7 @@ BODIES: Dict[str, str] = {
       if (ext) ext.loseContext();
     }
     """,
-    # Workers get their own global, and Camoufox spoofs inside them too.
+    # Workers get their own global, and Camoucat spoofs inside them too.
     "worker": """
     const src = 'self.onmessage = () => self.postMessage(1);';
     const url = URL.createObjectURL(new Blob([src], {type: 'text/javascript'}));
@@ -97,7 +97,7 @@ BODIES: Dict[str, str] = {
     document.head.appendChild(s);
     s.remove();
     """,
-    # Font measurement, which routes through Camoufox's font-list and spacing
+    # Font measurement, which routes through Camoucat's font-list and spacing
     # spoofing on every fresh family name.
     "font": """
     const c = document.createElement('canvas').getContext('2d');

@@ -1,6 +1,6 @@
 """
 WSL (Windows Subsystem for Linux) detection helpers.
-Used when running a Linux Camoufox binary from a Windows host.
+Used when running a Linux Camoucat binary from a Windows host.
 """
 
 import re

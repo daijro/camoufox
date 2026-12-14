@@ -56,7 +56,7 @@ index aa8b0d72..b3bc50a3 100644
  Promise* FontFaceSet::GetReady(ErrorResult& aRv) {
    mImpl->EnsureReady();
  
-+  // Camoufox: a system or expanded principal is never a web page's.
++  // Camoucat: a system or expanded principal is never a web page's.
 +  if (NS_IsMainThread() && nsContentUtils::GetCurrentJSContext()) {
 +    nsIPrincipal* subject = nsContentUtils::SubjectPrincipal();
 +    if (subject->IsSystemPrincipal() ||
@@ -87,7 +87,7 @@ index 4fe3cabe..5ce78f9f 100644
    // Whether the ready promise must be resolved when it's created.
    bool mResolveLazilyCreatedReadyPromise = false;
  
-+  // Camoufox: ready promises handed to privileged callers (a driver's utility
++  // Camoucat: ready promises handed to privileged callers (a driver's utility
 +  // world), each in the caller's own global, resolved alongside mReady.
 +  // GetReady() for such a caller neither creates mReady nor resolves it: that
 +  // looks up "then" on this FontFaceSet in the page's realm, which a page

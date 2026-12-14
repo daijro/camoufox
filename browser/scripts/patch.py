@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
 """
-The script that patches the Firefox source into the Camoufox source.
+The script that patches the Firefox source into the Camoucat source.
 Based on LibreWolf's patch script:
 https://gitlab.com/librewolf-community/browser/source/-/blob/main/scripts/librewolf-patches.py
 
@@ -45,14 +45,14 @@ def reset_to_unpatched():
 
 @dataclass
 class Patcher:
-    """Patch and prepare the Camoufox source"""
+    """Patch and prepare the Camoucat source"""
 
     moz_target: str
     target: str
     rust: str
     pgo_profile: str
 
-    def camoufox_patches(self):
+    def camoucat_patches(self):
         """
         Apply all patches, or with --mozconfig-only retarget the patched tree
         """
@@ -142,9 +142,9 @@ class Patcher:
         # Set first: base.mozconfig picks stock's LTO mode for the target and
         # reads the profile. configure resolves rustc and cargo through rustup,
         # which honours RUSTUP_TOOLCHAIN.
-        content = (f"CAMOUFOX_TARGET={self.moz_target}\n"
-                   f"CAMOUFOX_PGO_PROFILE={self.pgo_profile}\n"
-                   "ac_add_options --target=$CAMOUFOX_TARGET\n"
+        content = (f"CAMOUCAT_TARGET={self.moz_target}\n"
+                   f"CAMOUCAT_PGO_PROFILE={self.pgo_profile}\n"
+                   "ac_add_options --target=$CAMOUCAT_TARGET\n"
                    f"export RUSTUP_TOOLCHAIN={self.rust}\n\n")
         with open(os.path.join("..", "assets", "base.mozconfig"), encoding='utf-8') as f:
             content += f.read()
@@ -196,7 +196,7 @@ Preparation
 def extract_args():
     """Get version and release from args"""
     if len(args) != 2:
-        sys.stderr.write('error: please specify version and release of camoufox source')
+        sys.stderr.write('error: please specify version and release of camoucat source')
         sys.exit(1)
     return args[0], args[1]
 
@@ -231,16 +231,16 @@ if __name__ == "__main__":
     MOZ_TARGET = get_moz_target(TARGET, ARCH)
 
     # Check if the folder exists
-    if not os.path.exists(f'camoufox-{VERSION}-{RELEASE}/configure.py'):
+    if not os.path.exists(f'camoucat-{VERSION}-{RELEASE}/configure.py'):
         sys.stderr.write('error: folder doesn\'t look like a Firefox folder.')
         sys.exit(1)
 
-    RUST = mozilla_rust_version(f'camoufox-{VERSION}-{RELEASE}')
+    RUST = mozilla_rust_version(f'camoucat-{VERSION}-{RELEASE}')
     install_rust(RUST, TARGET)
     PGO_PROFILE = pgo.fetch(TARGET, ARCH, VERSION)
 
     # Apply the patches
     patcher = Patcher(MOZ_TARGET, TARGET, RUST, PGO_PROFILE)
-    patcher.camoufox_patches()
+    patcher.camoucat_patches()
 
     sys.exit(0)  # ensure 0 exit code

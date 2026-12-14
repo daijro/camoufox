@@ -3,8 +3,7 @@ description: >-
   The one way a job gets the camoucat driver (Python, and npm when asked).
   The launcher is camoucore.camoucat (npm: camoucore/camoucat) in the one
   `camoucore` package from CamouBrowser/camoucore; this repository ships the
-  browser and the `camoucat` release wrapper (pyproject.toml, camoucat/ and
-  camoucat_pin/ at its root; npm/), which is that launcher under its own name
+  browser and the `camoucat` release wrapper (packages/camoucat), which is that launcher under its own name
   at one exact camoucore version. The wrapper is always installed from this
   checkout, so `import camoucat` and the `camoucat` CLI are what users get.
   By default it brings the exact camoucore release it pins, as
@@ -15,9 +14,8 @@ description: >-
   can be tested before either ships (ci/README.md, "A paired change").
   ci/check_wrapper.py then checks the install against camoucore's wrapper
   contract. See ci/README.md, "The driver".
-  With `wrapper: camoufox` the wrapper is the same one under its old name, as
-  release.yml also publishes it (`python3 -m ci.release alias`), which needs
-  ci/requirements.txt installed first.
+  With `wrapper: camoufox` the package in packages/camoufox, Camoucat's old name, is
+  installed on top of it, as `pip install camoufox` would.
 
   The Python driver goes into a virtualenv made with --system-site-packages
   (anything the job installed before stays importable), and the venv's bin/ is
@@ -25,7 +23,7 @@ description: >-
 
 inputs:
   wrapper:
-    description: The wrapper to install, camoucat or an alias in ci/release.py's ALIASES
+    description: camoucat, or camoufox for the package under the old name as well
     required: false
     default: camoucat
   extras:
@@ -55,11 +53,10 @@ runs:
         VENV: ${{ inputs.venv }}
         WRAPPER: ${{ inputs.wrapper }}
       run: |
-        src="$GITHUB_WORKSPACE" also=""
+        src="$GITHUB_WORKSPACE/packages/camoucat" also=""
         if [ "$WRAPPER" != camoucat ]; then
-          # An old name depends on this checkout's camoucat wrapper, which has the pin.
-          src="$RUNNER_TEMP/$WRAPPER-wrapper" also="$GITHUB_WORKSPACE"
-          (cd "$GITHUB_WORKSPACE" && python3 -m ci.release alias --name "$WRAPPER" --out "$src")
+          # The old name installs camoucat, which here is this checkout's.
+          also="$src" src="$GITHUB_WORKSPACE/packages/$WRAPPER"
         fi
         ref=""
         if [ -f "$GITHUB_WORKSPACE/ci/driver-ref" ]; then
@@ -98,9 +95,9 @@ runs:
         ALSO: ${{ steps.ref.outputs.also }}
         WRAPPER: ${{ inputs.wrapper }}
       run: |
-        spec="$SRC"
-        if [ -n "$EXTRAS" ]; then spec="${SRC}[${EXTRAS}]"; fi
-        "$VENV/bin/python" -m pip install --upgrade "$spec" ${ALSO:+"$ALSO"}
+        spec="$SRC/pypi"
+        if [ -n "$EXTRAS" ]; then spec="${spec}[${EXTRAS}]"; fi
+        "$VENV/bin/python" -m pip install --upgrade "$spec" ${ALSO:+"$ALSO/pypi"}
         if [ -n "$NPM_DIR" ]; then
           mkdir -p "$NPM_DIR"
           pack=$(mktemp -d)
@@ -133,7 +130,7 @@ runs:
         "$GITHUB_WORKSPACE/.ci-work/camoucore/scripts/install-driver.sh" "$WRAPPER" "$VENV" "$NPM_DIR" "$EXTRAS"
         # --no-deps: the camoucore just installed stands in for the release
         # the wrapper pins.
-        "$VENV/bin/python" -m pip install --no-deps "$SRC" ${ALSO:+"$ALSO"}
+        "$VENV/bin/python" -m pip install --no-deps "$SRC/pypi" ${ALSO:+"$ALSO/pypi"}
         if [ -n "$NPM_DIR" ]; then
           pack=$(mktemp -d)
           for dir in "$SRC" $ALSO; do
@@ -155,6 +152,10 @@ runs:
         args=(--launcher "$WRAPPER")
         if [ -z "$REF" ]; then args+=(--exact-camoucore); fi
         if [ -n "$NPM_DIR" ]; then args+=(--npm-dir "$NPM_DIR"); fi
-        # Out of the checkout, whose camoucat/ would shadow the installed one.
         cd "$RUNNER_TEMP"
         "$VENV/bin/python" "$GITHUB_WORKSPACE/ci/check_wrapper.py" "${args[@]}"
+        # The contract imports the npm package. CommonJS projects require() it,
+        # which Node refuses for a module that awaits at its top level.
+        if [ -n "$NPM_DIR" ]; then
+          cd "$NPM_DIR" && node -e 'require(process.argv[1])' "$WRAPPER"
+        fi

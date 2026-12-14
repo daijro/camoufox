@@ -25,7 +25,7 @@ index b2d86d03ea..e00b738333 100644
 +  }
    if (customUserAgent.IsEmpty() || customUserAgent.IsVoid()) {
 -    return NS_OK;
-+    // Camoufox: a request with no browsing context of its own (a shared or
++    // Camoucat: a request with no browsing context of its own (a shared or
 +    // service worker's, a CSP report, a keepalive fetch, a font a worker
 +    // loads) sends its context's user agent, the one the context's
 +    // navigator.userAgent reports (setNavigatorUserAgent), not the launch's.

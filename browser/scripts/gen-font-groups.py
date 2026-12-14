@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate the camoufox package's font-groups.json from the per-OS font manifest.
+"""Regenerate the camoucat package's font-groups.json from the per-OS font manifest.
 
 The manifest (scripts/data/font-manifests.json) models a real machine's font set
 as ONE OS-version base plus independent additions, and it distinguishes two kinds
@@ -12,7 +12,7 @@ of addition because real users install them differently:
                      fonts). Present at its own probability, and then only
                      `sizes` of its members are actually installed.
 
-font-groups.json is that model projected onto the families Camoufox can really
+font-groups.json is that model projected onto the families Camoucat can really
 report: each unit's font list is intersected with fonts.json, which is itself
 generated from the bundle (scripts/gen-fonts-json.py). Emitting it here rather
 than maintaining it by hand is what keeps the draw's probabilities equal to the
@@ -26,7 +26,7 @@ Usage (after the bundle or the manifest changed, and AFTER gen-fonts-json.py):
 fonts.json, font-groups.json and font-bases.json are the driver's, in
 https://github.com/CamouBrowser/camoucore: this reads and writes a camoucore
 checkout (--camoucore DIR, $CAMOUCORE_DIR, or ../camoucore beside this
-repository; see _camoufox_package.py). Commit the output there, in a camoucore
+repository; see _camoucat_package.py). Commit the output there, in a camoucore
 pull request.
 """
 
@@ -34,7 +34,7 @@ import argparse
 import json
 import os
 
-from _camoufox_package import add_camoucore_argument, camoucore_package_dir
+from _camoucat_package import add_camoucore_argument, camoucore_package_dir
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OS_KEYS = ('win', 'mac', 'lin')

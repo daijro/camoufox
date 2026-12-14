@@ -1,4 +1,4 @@
-Camoufox: the popup blocker stays on, and the driver gets its own door.
+Camoucat: the popup blocker stays on, and the driver gets its own door.
 
 Firefox blocks window.open() that is not called while handling user input
 (dom.disable_open_during_load, default true). Playwright and geckodriver both
@@ -8,7 +8,7 @@ and nothing to wait for:
     const w = window.open('', '_blank');   // null on stock Firefox
     if (w) { w.close(); /* not a stock browser */ }
 
-Camoufox used to ship the blocker off for one reason: with it on,
+Camoucat used to ship the blocker off for one reason: with it on,
 page.evaluate(() => window.open(...)) returns null, which breaks ~35 tests of
 the upstream Playwright suite and every caller who scripts a popup.
 
@@ -53,7 +53,7 @@ index d13eb511df..5d17414ba2 100644
                     });
  }
  
-+// Camoufox: whether the code calling into the DOM right now is the driver's
++// Camoucat: whether the code calling into the DOM right now is the driver's
 +// own (see IsPopupAllowed below).
 +static bool IsDriverScriptedCaller() {
 +  JSContext* cx = nsContentUtils::GetCurrentJSContext();
@@ -66,7 +66,7 @@ index d13eb511df..5d17414ba2 100644
      if (context->CanShowPopup()) {
        return true;
      }
-+    // Camoufox: an explicit driver evaluate opens popups the way handling user
++    // Camoucat: an explicit driver evaluate opens popups the way handling user
 +    // input does, without granting the document a user-gesture activation.
 +    // See nsIDocShell::driverPopupsAllowed; the flag is only ever set around a
 +    // juggler Runtime.evaluate / Runtime.callFunction. It counts only when the
@@ -128,7 +128,7 @@ index bee50a595d..1358e40a2c 100644
  
    bool ShouldOverrideHasFocus() const;
  
-+  // Camoufox: see nsIDocShell::driverPopupsAllowed.
++  // Camoucat: see nsIDocShell::driverPopupsAllowed.
 +  bool DriverPopupsAllowed() const;
 +
    bool IsBypassCSPEnabled();
@@ -151,7 +151,7 @@ index 30062651e0..2675f303cb 100644
    attribute boolean disallowBFCache;
  
 +  /**
-+   * Camoufox: while true, window.open() from this docShell is not subject to
++   * Camoucat: while true, window.open() from this docShell is not subject to
 +   * the popup blocker, exactly as if it had been called while handling user
 +   * input -- and ONLY that: no user-gesture activation is granted, so
 +   * navigator.userActivation, the autoplay policy and everything else a page

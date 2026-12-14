@@ -16,7 +16,7 @@ if [ -z "$version" ] || [ -z "$release" ]; then
 fi
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-dist_bin="$repo_root/camoufox-$version-$release/obj-x86_64-pc-linux-gnu/dist/bin"
+dist_bin="$repo_root/camoucat-$version-$release/obj-x86_64-pc-linux-gnu/dist/bin"
 
 if [ ! -d "$dist_bin" ]; then
     exit 0  # nothing built yet

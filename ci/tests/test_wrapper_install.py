@@ -1,6 +1,6 @@
 """End to end: the release wrapper installed over a camoucore checkout.
 
-What a user gets from `pip install camoufox` / `npm i camoufox`, built from
+What a user gets from `pip install camoucat` / `npm i camoucat`, built from
 this checkout: the wrapper, stamped with a browser tag as release.yml stamps
 it, installed on top of camoucore the way .github/actions/driver installs a
 ci/driver-ref (camoucore's scripts/install-driver.sh, then the wrapper without
@@ -28,7 +28,7 @@ CAMOUCORE = os.environ.get("CAMOUCORE_DIR")
 pytestmark = pytest.mark.skipif(not CAMOUCORE, reason="set CAMOUCORE_DIR to a camoucore checkout")
 
 TAG = "v999.0.0-beta.1"
-WRAPPER_PATHS = ("pyproject.toml", "README.md", "camoufox", release.PIN_PACKAGE, release.NPM_DIR)
+WRAPPER_PATHS = ("README.md", "packages/camoucat")
 
 
 def _run(cmd, **kw):
@@ -45,7 +45,7 @@ def stamped(tmp_path_factory) -> Path:
     for rel in tracked:
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REPO_ROOT / rel, root / rel)
-    release.stamp_checkout(TAG, "0.0.0", "0.0.0", "daijro/camoufox", root)
+    release.stamp_checkout(TAG, "0.0.0", "0.0.0", "daijro/camoucat", root)
     return root
 
 
@@ -70,7 +70,7 @@ def npm_dir(tmp_path_factory) -> Path:
 def installed(stamped, venv, npm_dir, tmp_path_factory):
     """camoucore from CAMOUCORE_DIR (both registries' packages), then the wrapper."""
     script = Path(CAMOUCORE) / "scripts" / "install-driver.sh"
-    _run(["bash", script, "camoufox",
+    _run(["bash", script, "camoucat",
           venv, npm_dir, "geoip"])
     _run([venv / "bin" / "pip", "install", "-q", "--no-deps", "--force-reinstall", stamped])
     packs = tmp_path_factory.mktemp("packs")
@@ -81,7 +81,7 @@ def installed(stamped, venv, npm_dir, tmp_path_factory):
 
 
 def _check(venv, *args, cwd):
-    # Run outside the checkout: its camoufox/ would shadow the installed one.
+    # Run outside the checkout: its camoucat/ would shadow the installed one.
     env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
     return _run([venv / "bin" / "python", REPO_ROOT / "ci" / "check_wrapper.py",
                  "--exact-camoucore", "--pin-tag", TAG, *args], cwd=cwd, env=env)
@@ -91,7 +91,7 @@ def test_the_python_wrapper_is_camoucores_launcher(installed, tmp_path):
     venv, _ = installed
     print(_check(venv, cwd=tmp_path).stdout)
     probe = _run([venv / "bin" / "python", "-c",
-                  "import json, camoufox.sync_api as a, camoucore.camoucat.sync_api as b\n"
+                  "import json, camoucat.sync_api as a, camoucore.camoucat.sync_api as b\n"
                   "from camoucore.camoucat import browser_pin\n"
                   "print(json.dumps([a is b, str(browser_pin.pin_file()), browser_pin.load_pin().tag]))"],
                  cwd=tmp_path).stdout
@@ -99,11 +99,11 @@ def test_the_python_wrapper_is_camoucores_launcher(installed, tmp_path):
     assert same
     assert Path(pin_file).parent.name == release.PIN_PACKAGE and str(venv) in pin_file
     assert tag == TAG
-    for cmd in ([venv / "bin" / "camoufox", "--help"], [venv / "bin" / "python", "-m", "camoufox", "--help"]):
+    for cmd in ([venv / "bin" / "camoucat", "--help"], [venv / "bin" / "python", "-m", "camoucat", "--help"]):
         assert "fetch" in _run(cmd, cwd=tmp_path).stdout
 
 
 def test_the_npm_wrapper_is_camoucores_launcher(installed, tmp_path):
     venv, npm_dir = installed
     print(_check(venv, "--no-python", "--npm-dir", npm_dir, cwd=tmp_path).stdout)
-    assert "fetch" in _run(["npx", "--no-install", "camoufox", "--help"], cwd=npm_dir).stdout
+    assert "fetch" in _run(["npx", "--no-install", "camoucat", "--help"], cwd=npm_dir).stdout

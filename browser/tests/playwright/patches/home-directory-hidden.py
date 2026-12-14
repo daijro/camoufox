@@ -3,12 +3,12 @@ Verify that a launch keeps the browser's own directory in HOME hidden.
 
 Firefox on Linux looks for its legacy home, ~/.mozilla, and creates it. A
 build with its own profile name looks for that name instead, and upstream
-dots it for Thunderbird only, so every launch created an empty ~/camoufox
-beside the ~/.camoufox the profiles are kept in (#1172).
+dots it for Thunderbird only, so every launch created an empty ~/camoucat
+beside the ~/.camoucat the profiles are kept in (#1172).
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/home-directory-hidden.py
-(without the env var it uses the camoufox-managed browser download.)
+    CAMOUCAT_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/home-directory-hidden.py
+(without the env var it uses the in-tree build.)
 
 What PASS means, after a launch with an empty directory as HOME:
     * the directory the browser made for itself there is .camoucat;

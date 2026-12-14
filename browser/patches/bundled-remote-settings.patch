@@ -10,7 +10,7 @@ index 70f77c9fcb..6193e123e5 100644
 -      ? // eslint-disable-next-line mozilla/valid-lazy
 -        lazy.gServerURL
 -      : AppConstants.REMOTE_SETTINGS_SERVER_URLS[0];
-+    // Camoufox: camoufox.cfg empties this pref, and a release build would
++    // Camoucat: camoucat.cfg empties this pref, and a release build would
 +    // otherwise ignore that and keep the Mozilla server.
 +    return lazy.gServerURL;
    },
@@ -27,7 +27,7 @@ index 70f77c9fcb..6193e123e5 100644
 -      return true;
 -    }
 -    return Services.policies?.isAllowed("remoteSettings") === false;
-+    // Camoufox: the collections come only from the build's dumps
++    // Camoucat: the collections come only from the build's dumps
 +    // (browser/scripts/remote_settings.py).
 +    return true;
    },
@@ -42,7 +42,7 @@ index 70f77c9fcb..6193e123e5 100644
 -      AppConstants.REMOTE_SETTINGS_SERVER_URLS.includes(this.SERVER_URL) ||
 -      lazy.isRunningTests
 -    );
-+    // Camoufox: with no server, the build's dumps are the only source.
++    // Camoucat: with no server, the build's dumps are the only source.
 +    return true;
    },
  
@@ -55,7 +55,7 @@ index 88e740b90e..398cfe6556 100644
  
  # These search config icons only apply to desktop.
  if CONFIG["MOZ_BUILD_APP"] == "browser":
-+    # Camoufox: collections a stock profile downloads on first run. They come
++    # Camoucat: collections a stock profile downloads on first run. They come
 +    # from browser/scripts/remote_settings.py, so the browser never asks.
 +    FINAL_TARGET_FILES.defaults.settings.main += [
 +        "bounce-tracking-protection-exceptions.json",
@@ -81,7 +81,7 @@ index b180cfc850..9dfd178d9e 100644
     */
    remoteSettings.init = () => {
      lazy.console.info("Initialize Remote Settings");
-+    // Camoufox: nothing to poll, and subscribing would open the Push socket.
++    // Camoucat: nothing to poll, and subscribing would open the Push socket.
 +    if (lazy.Utils.shouldSkipRemoteActivity) {
 +      return;
 +    }
@@ -97,7 +97,7 @@ index d38a7141b5..fcf11500ed 100644
          // SafeBrowsing maintains its own files, so we can remove the downloaded
          // files after SafeBrowsing processes the data.
 -        let buffer = await rs.attachments.downloadAsBytes(entry);
-+        // Camoufox: get() reads the build's dump; nothing is downloaded.
++        // Camoucat: get() reads the build's dump; nothing is downloaded.
 +        let { buffer } = await rs.attachments.get(entry);
          let bytes = new Uint8Array(buffer);
          let strData = "";
