@@ -17,7 +17,7 @@ What PASS means:
     * about:preferences (the parent process) and about:privatebrowsing (the
       privileged about process) render each as Camoucat's file;
     * each kFirefoxArt image is Camoucat's logo in those two, and never in a web
-      page, where the ones a page may load still load;
+      page. PRIVATE_PACKAGES load in about:preferences alone, as in Firefox;
     * a page that follows a redirect to a logo gets an error, as in Firefox:
       redirects are opened by the parent process.
 """
@@ -39,7 +39,8 @@ LOGOS = ("about-logo.png", "about-logo@2x.png", "about-logo-private.png", "icon6
 BROWSER_PAGES = ("about:preferences", "about:privatebrowsing")
 ART_LOGO = "chrome://branding/content/about-logo.svg"
 PATCH = Path(__file__).resolve().parents[3] / "patches" / "branding-ui.patch"
-# The packages of kFirefoxArt that are not contentaccessible, so no page loads them.
+# The packages of kFirefoxArt that are not contentaccessible: only a page with
+# the system principal, which about:privatebrowsing does not have, loads them.
 PRIVATE_PACKAGES = ("devtools", "mozapps")
 
 SHOW = """src => new Promise(resolve => {
@@ -69,6 +70,10 @@ def shipped(directory: str) -> dict:
 def firefox_art() -> list:
     """The chrome:// URLs in the patch's kFirefoxArt."""
     return ["chrome://" + path for path in re.findall(r'^\+    "(.+)"_ns,$', PATCH.read_text(), re.M)]
+
+
+def is_private(url: str) -> bool:
+    return url.split("/")[2] in PRIVATE_PACKAGES
 
 
 class Site(http.server.BaseHTTPRequestHandler):
@@ -140,12 +145,13 @@ async def main() -> int:
             await check(page, url, "Camoucat")
             logo = await render(page, ART_LOGO)
             camoucat_art.append(logo)
-            failures += [f"{url} does not show Camoucat's logo for {src}"
-                         for src in art if await render(page, src) != logo]
+            for src in art:
+                expected_art = None if is_private(src) and url != "about:preferences" else logo
+                if await render(page, src) != expected_art:
+                    failures.append(f"{url} {'does not show' if expected_art else 'loads'} Camoucat's logo for {src}")
         for src in art:
             got = await render(web, src)
-            private = src.split("/")[2] in PRIVATE_PACKAGES
-            if got in camoucat_art or (got is None) != private:
+            if got in camoucat_art or (got is None) != is_private(src):
                 failures.append(f"web page: {src} is {'missing' if got is None else 'not what Firefox gives a page'}")
         print(f"{len(art)} mascot and logo images checked in the browser's pages and a web page")
         await check(web, "web page afterwards", "Firefox")
