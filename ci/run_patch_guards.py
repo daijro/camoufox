@@ -132,6 +132,8 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "firefox-version-pin",
         "getter-cost-parity",
         "gfx-probes-packaged",
+        "gnome-window-frame-headless",
+        "headless-gpu-webrender",
         "headless-software-webgl",
         "home-directory-hidden",
         "juggler-initial-blank-context",
@@ -155,6 +157,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "windows-crt-math",
         "windows-exe-manifest",
         "windows-keyboard",
+        "windows-window-frame-headless",
     ),
 }
 

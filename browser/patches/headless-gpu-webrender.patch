@@ -1,0 +1,445 @@
+diff --git a/gfx/gl/GLContextProviderEGL.cpp b/gfx/gl/GLContextProviderEGL.cpp
+index 728fa98..8ebf975 100644
+--- a/gfx/gl/GLContextProviderEGL.cpp
++++ b/gfx/gl/GLContextProviderEGL.cpp
+@@ -912,6 +912,16 @@ bool CreateConfig(EglDisplay& aEgl, EGLConfig* aConfig, int32_t aDepth,
+       return false;
+   }
+ 
++#ifdef MOZ_WIDGET_GTK
++  // Camoucat: a headless browser with no windowing system renders offscreen
++  // (RenderCompositorHeadlessGL) on an EGL device display, whose configs
++  // have pbuffer surfaces only; no window surface can exist there.
++  if (gfxPlatform::IsHeadless() && !gdk_display_get_default()) {
++    MOZ_ASSERT(attribs[0] == LOCAL_EGL_SURFACE_TYPE);
++    attribs[1] = LOCAL_EGL_PBUFFER_BIT;
++  }
++#endif
++
+   if (aUseGles) {
+     attribs.push_back(LOCAL_EGL_RENDERABLE_TYPE);
+     attribs.push_back(LOCAL_EGL_OPENGL_ES2_BIT);
+diff --git a/gfx/thebes/gfxPlatform.cpp b/gfx/thebes/gfxPlatform.cpp
+index 9385c82..617c69f 100644
+--- a/gfx/thebes/gfxPlatform.cpp
++++ b/gfx/thebes/gfxPlatform.cpp
+@@ -2385,7 +2385,26 @@ void gfxPlatform::InitCompositorAccelerationPrefs() {
+                          "Acceleration blocked by safe-mode",
+                          "FEATURE_FAILURE_COMP_SAFEMODE"_ns);
+   }
+-  if (IsHeadless()) {
++  // Camoucat: a headless browser composites on the GPU, as a desktop browser
++  // does: hardware WebRender into an offscreen framebuffer
++  // (RenderCompositorHeadlessGL), which accelerated canvas, WebGPU and video
++  // decoding need. macOS and Windows name the GPU themselves and the blocklist
++  // judges it as it does headed; on Linux it is the one the launcher gave a
++  // display-less browser (CAMOU_HEADLESS_RENDER_NODE, see
++  // widget/gtk/GfxInfo.cpp).
++  bool headlessGpu = false;
++#if defined(XP_MACOSX) || defined(XP_WIN)
++  headlessGpu = true;
++#elif defined(MOZ_WIDGET_GTK)
++  // Waits for the GPU probe, which drops the name of a GPU that did not open.
++  nsCOMPtr<nsIGfxInfo> gfxInfo = components::GfxInfo::Service();
++  nsCString probedNode;
++  (void)gfxInfo->GetDrmRenderDevice(probedNode);
++  const char* renderNode = PR_GetEnv("CAMOU_HEADLESS_RENDER_NODE");
++  headlessGpu = renderNode && *renderNode && !PR_GetEnv("DISPLAY") &&
++                !PR_GetEnv("WAYLAND_DISPLAY");
++#endif
++  if (IsHeadless() && !headlessGpu) {
+     feature.ForceDisable(FeatureStatus::Blocked,
+                          "Acceleration blocked by headless mode",
+                          "FEATURE_FAILURE_COMP_HEADLESSMODE"_ns);
+diff --git a/gfx/webrender_bindings/RenderCompositor.cpp b/gfx/webrender_bindings/RenderCompositor.cpp
+index ae078aa..2b40bde 100644
+--- a/gfx/webrender_bindings/RenderCompositor.cpp
++++ b/gfx/webrender_bindings/RenderCompositor.cpp
+@@ -26,6 +26,10 @@
+ #  include "mozilla/webrender/RenderCompositorEGL.h"
+ #endif
+ 
++#if defined(MOZ_WIDGET_GTK) || defined(XP_MACOSX) || defined(XP_WIN)
++#  include "RenderCompositorHeadlessGL.h"
++#endif
++
+ #ifdef MOZ_WAYLAND
+ #  include "mozilla/webrender/RenderCompositorNative.h"
+ #endif
+@@ -201,6 +205,13 @@ UniquePtr<RenderCompositor> RenderCompositor::Create(
+     const RefPtr<widget::CompositorWidget>& aWidget, nsACString& aError) {
+   if (aWidget->AsDelegate() &&
+       aWidget->AsDelegate()->AsHeadlessCompositorWidget()) {
++#if defined(MOZ_WIDGET_GTK) || defined(XP_MACOSX) || defined(XP_WIN)
++    // Camoucat: a headless browser with a GPU composites on it
++    // (gfxPlatform::InitCompositorAccelerationPrefs).
++    if (!aWidget->GetCompositorOptions().UseSoftwareWebRender()) {
++      return RenderCompositorHeadlessGL::Create(aWidget, aError);
++    }
++#endif
+     MOZ_ASSERT(aWidget->GetCompositorOptions().UseSoftwareWebRender());
+     return RenderCompositorSWGL::Create(aWidget, aError);
+   }
+diff --git a/gfx/webrender_bindings/RenderCompositorHeadlessGL.cpp b/gfx/webrender_bindings/RenderCompositorHeadlessGL.cpp
+new file mode 100644
+index 0000000..799b919
+--- /dev/null
++++ b/gfx/webrender_bindings/RenderCompositorHeadlessGL.cpp
+@@ -0,0 +1,223 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#include "RenderCompositorHeadlessGL.h"
++
++#include "GLContext.h"
++#include "GLReadTexImageHelper.h"
++#include "mozilla/gfx/2D.h"
++#include "mozilla/gfx/Logging.h"
++#include "mozilla/webrender/RenderThread.h"
++#include "mozilla/widget/CompositorWidget.h"
++#include "mozilla/widget/HeadlessCompositorWidget.h"
++
++#ifdef XP_WIN
++#  include <d3d11.h>
++
++#  include "GLContextEGL.h"
++#  include "mozilla/layers/SyncObject.h"
++#endif
++
++namespace mozilla::wr {
++
++/* static */
++UniquePtr<RenderCompositor> RenderCompositorHeadlessGL::Create(
++    const RefPtr<widget::CompositorWidget>& aWidget, nsACString& aError) {
++  RefPtr<gl::GLContext> gl = RenderThread::Get()->SingletonGL(aError);
++  if (!gl) {
++    if (aError.IsEmpty()) {
++      aError.Assign("RcHeadlessGL(no shared GL)"_ns);
++    } else {
++      aError.Append("(Create)"_ns);
++    }
++    return nullptr;
++  }
++  auto compositor =
++      MakeUnique<RenderCompositorHeadlessGL>(aWidget, std::move(gl));
++#ifdef XP_WIN
++  if (!compositor->InitializeSyncObject(aError)) {
++    return nullptr;
++  }
++#endif
++  return compositor;
++}
++
++bool RenderCompositorHeadlessGL::UseANGLE() const { return mGL->IsANGLE(); }
++
++#ifdef XP_WIN
++// As RenderCompositorANGLE::Initialize: with ANGLE in use, textures other
++// processes share (decoded video, canvas) may be synchronized through this.
++bool RenderCompositorHeadlessGL::InitializeSyncObject(nsACString& aError) {
++  if (!mGL->IsANGLE()) {
++    return true;
++  }
++  const auto& egl = gl::GLContextEGL::Cast(mGL)->mEgl;
++  ID3D11Device* device = nullptr;
++  if (egl &&
++      egl->mLib->IsExtensionSupported(gl::EGLLibExtension::EXT_device_query)) {
++    EGLDeviceEXT eglDevice = nullptr;
++    egl->fQueryDisplayAttribEXT(LOCAL_EGL_DEVICE_EXT, (EGLAttrib*)&eglDevice);
++    if (eglDevice) {
++      egl->mLib->fQueryDeviceAttribEXT(eglDevice, LOCAL_EGL_D3D11_DEVICE_ANGLE,
++                                       (EGLAttrib*)&device);
++    }
++  }
++  if (!device) {
++    aError.Assign("RcHeadlessGL(get D3D11Device from EGLDisplay failed)"_ns);
++    return false;
++  }
++  mSyncObject = layers::SyncObjectHost::CreateSyncObjectHost(device);
++  if (!mSyncObject->Init()) {
++    aError.Assign("RcHeadlessGL(create SyncObject failed)"_ns);
++    return false;
++  }
++  return true;
++}
++#endif
++
++RenderCompositorHeadlessGL::RenderCompositorHeadlessGL(
++    const RefPtr<widget::CompositorWidget>& aWidget,
++    RefPtr<gl::GLContext>&& aGL)
++    : RenderCompositor(aWidget), mGL(aGL) {
++  MOZ_ASSERT(mGL);
++}
++
++RenderCompositorHeadlessGL::~RenderCompositorHeadlessGL() {
++  if (mGL && mGL->MakeCurrent()) {
++    DeleteFramebuffer();
++  }
++}
++
++void RenderCompositorHeadlessGL::DeleteFramebuffer() {
++  if (mFB) {
++    mGL->fDeleteFramebuffers(1, &mFB);
++    mFB = 0;
++  }
++  if (mColorRB) {
++    mGL->fDeleteRenderbuffers(1, &mColorRB);
++    mColorRB = 0;
++  }
++  if (mDepthStencilRB) {
++    mGL->fDeleteRenderbuffers(1, &mDepthStencilRB);
++    mDepthStencilRB = 0;
++  }
++  mFBSize = gfx::IntSize();
++}
++
++bool RenderCompositorHeadlessGL::EnsureFramebuffer(const gfx::IntSize& aSize) {
++  if (mFB && mFBSize == aSize) {
++    return true;
++  }
++  DeleteFramebuffer();
++  mGL->fGenRenderbuffers(1, &mColorRB);
++  mGL->fBindRenderbuffer(LOCAL_GL_RENDERBUFFER, mColorRB);
++  mGL->fRenderbufferStorage(LOCAL_GL_RENDERBUFFER, LOCAL_GL_RGBA8, aSize.width,
++                            aSize.height);
++  mGL->fGenRenderbuffers(1, &mDepthStencilRB);
++  mGL->fBindRenderbuffer(LOCAL_GL_RENDERBUFFER, mDepthStencilRB);
++  mGL->fRenderbufferStorage(LOCAL_GL_RENDERBUFFER, LOCAL_GL_DEPTH24_STENCIL8,
++                            aSize.width, aSize.height);
++  mGL->fBindRenderbuffer(LOCAL_GL_RENDERBUFFER, 0);
++  mGL->fGenFramebuffers(1, &mFB);
++  mGL->fBindFramebuffer(LOCAL_GL_FRAMEBUFFER, mFB);
++  mGL->fFramebufferRenderbuffer(LOCAL_GL_FRAMEBUFFER, LOCAL_GL_COLOR_ATTACHMENT0,
++                                LOCAL_GL_RENDERBUFFER, mColorRB);
++  mGL->fFramebufferRenderbuffer(LOCAL_GL_FRAMEBUFFER, LOCAL_GL_DEPTH_ATTACHMENT,
++                                LOCAL_GL_RENDERBUFFER, mDepthStencilRB);
++  mGL->fFramebufferRenderbuffer(LOCAL_GL_FRAMEBUFFER,
++                                LOCAL_GL_STENCIL_ATTACHMENT,
++                                LOCAL_GL_RENDERBUFFER, mDepthStencilRB);
++  const GLenum status = mGL->fCheckFramebufferStatus(LOCAL_GL_FRAMEBUFFER);
++  if (status != LOCAL_GL_FRAMEBUFFER_COMPLETE) {
++    gfxCriticalNote << "RenderCompositorHeadlessGL: incomplete framebuffer "
++                    << gfx::hexa(status) << " at " << aSize;
++    DeleteFramebuffer();
++    return false;
++  }
++  mFBSize = aSize;
++  return true;
++}
++
++LayoutDeviceIntSize RenderCompositorHeadlessGL::GetBufferSize() {
++  return mWidget->GetClientSize();
++}
++
++bool RenderCompositorHeadlessGL::BeginFrame() {
++  if (!MakeCurrent()) {
++    gfxCriticalNote << "Failed to make render context current, can't draw.";
++    return false;
++  }
++#ifdef XP_WIN
++  if (RenderThread::Get()->SyncObjectNeeded() && mSyncObject &&
++      !mSyncObject->Synchronize(/* aFallible */ true)) {
++    RenderThread::Get()->HandleDeviceReset(
++        gfx::DeviceResetDetectPlace::WR_SYNC_OBJRCT,
++        gfx::DeviceResetReason::UNKNOWN);
++    return false;
++  }
++#endif
++  const gfx::IntSize size = GetBufferSize().ToUnknownSize();
++  if (size.IsEmpty() || !EnsureFramebuffer(size)) {
++    return false;
++  }
++  // WebRender draws into whatever framebuffer is bound when it begins a frame.
++  mGL->fBindFramebuffer(LOCAL_GL_FRAMEBUFFER, mFB);
++  return true;
++}
++
++void RenderCompositorHeadlessGL::CopyToWidget(const gfx::IntSize& aSize) {
++  auto* headless = mWidget->AsDelegate()
++                       ? mWidget->AsDelegate()->AsHeadlessCompositorWidget()
++                       : nullptr;
++  if (!headless || !headless->HasSnapshotListener()) {
++    return;
++  }
++  LayoutDeviceIntRegion region(LayoutDeviceIntRect(0, 0, aSize.width,
++                                                   aSize.height));
++  RefPtr<gfx::DrawTarget> dt = mWidget->StartRemoteDrawingInRegion(region);
++  if (!dt) {
++    return;
++  }
++  const gfx::IntSize dtSize = dt->GetSize();
++  const gfx::IntSize copySize(std::min(dtSize.width, aSize.width),
++                              std::min(dtSize.height, aSize.height));
++  RefPtr<gfx::DataSourceSurface> frame = gfx::Factory::CreateDataSourceSurface(
++      copySize, gfx::SurfaceFormat::B8G8R8A8);
++  if (frame) {
++    gfx::DataSourceSurface::ScopedMap map(frame,
++                                          gfx::DataSourceSurface::READ_WRITE);
++    if (map.IsMapped()) {
++      mGL->fBindFramebuffer(LOCAL_GL_READ_FRAMEBUFFER, mFB);
++      // GL rows run bottom to top; the draw target's top to bottom.
++      gl::ReadPixelsIntoBuffer(mGL, map.GetData(), map.GetStride(), copySize,
++                               gfx::SurfaceFormat::B8G8R8A8);
++      const int32_t stride = map.GetStride();
++      UniquePtr<uint8_t[]> row = MakeUnique<uint8_t[]>(stride);
++      for (int32_t y = 0; y < copySize.height / 2; y++) {
++        uint8_t* top = map.GetData() + y * stride;
++        uint8_t* bottom = map.GetData() + (copySize.height - 1 - y) * stride;
++        memcpy(row.get(), top, stride);
++        memcpy(top, bottom, stride);
++        memcpy(bottom, row.get(), stride);
++      }
++    }
++  }
++  if (frame) {
++    dt->CopySurface(frame, gfx::IntRect(gfx::IntPoint(), copySize),
++                    gfx::IntPoint());
++  }
++  mWidget->EndRemoteDrawingInRegion(dt, region);
++}
++
++RenderedFrameId RenderCompositorHeadlessGL::EndFrame(
++    const nsTArray<DeviceIntRect>& aDirtyRects) {
++  RenderedFrameId frameId = GetNextRenderFrameId();
++  CopyToWidget(mFBSize);
++  // No window to swap: the flush hands the frame's work to the GPU, as a swap
++  // would.
++  mGL->fFlush();
++  return frameId;
++}
++
++}  // namespace mozilla::wr
+diff --git a/gfx/webrender_bindings/RenderCompositorHeadlessGL.h b/gfx/webrender_bindings/RenderCompositorHeadlessGL.h
+new file mode 100644
+index 0000000..4958ae4
+--- /dev/null
++++ b/gfx/webrender_bindings/RenderCompositorHeadlessGL.h
+@@ -0,0 +1,62 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#ifndef MOZILLA_GFX_RENDERCOMPOSITOR_HEADLESS_GL_H
++#define MOZILLA_GFX_RENDERCOMPOSITOR_HEADLESS_GL_H
++
++#include "GLTypes.h"
++#include "mozilla/webrender/RenderCompositor.h"
++
++namespace mozilla {
++namespace wr {
++
++// Camoucat: hardware WebRender for a headless widget, which has no native
++// window. Frames render into an offscreen framebuffer of the render thread's
++// shared context (CGL on macOS, ANGLE on Windows, on Linux EGL on the render
++// node the launcher named), so a headless browser composites and accelerates
++// canvas on its GPU as a desktop one does. A frame
++// reaches the widget's draw target only while something watches it (the
++// screencast's snapshot listener).
++class RenderCompositorHeadlessGL : public RenderCompositor {
++ public:
++  static UniquePtr<RenderCompositor> Create(
++      const RefPtr<widget::CompositorWidget>& aWidget, nsACString& aError);
++
++  RenderCompositorHeadlessGL(const RefPtr<widget::CompositorWidget>& aWidget,
++                              RefPtr<gl::GLContext>&& aGL);
++  virtual ~RenderCompositorHeadlessGL();
++
++  bool BeginFrame() override;
++  RenderedFrameId EndFrame(const nsTArray<DeviceIntRect>& aDirtyRects) final;
++  void Pause() override {}
++  bool Resume() override { return true; }
++
++  gl::GLContext* gl() const override { return mGL; }
++
++  // What stock's compositor answers on Windows (RenderCompositorANGLE): media
++  // decodes in hardware, and MediaCapabilities calls a codec power efficient,
++  // only for a compositor that draws through ANGLE.
++  bool UseANGLE() const override;
++
++  LayoutDeviceIntSize GetBufferSize() override;
++
++ private:
++#ifdef XP_WIN
++  bool InitializeSyncObject(nsACString& aError);
++#endif
++  bool EnsureFramebuffer(const gfx::IntSize& aSize);
++  void DeleteFramebuffer();
++  void CopyToWidget(const gfx::IntSize& aSize);
++
++  RefPtr<gl::GLContext> mGL;
++  GLuint mFB = 0;
++  GLuint mColorRB = 0;
++  GLuint mDepthStencilRB = 0;
++  gfx::IntSize mFBSize;
++};
++
++}  // namespace wr
++}  // namespace mozilla
++
++#endif
+diff --git a/gfx/webrender_bindings/moz.build b/gfx/webrender_bindings/moz.build
+index 3310dc4..a457617 100644
+--- a/gfx/webrender_bindings/moz.build
++++ b/gfx/webrender_bindings/moz.build
+@@ -61,6 +61,11 @@ if CONFIG["MOZ_WIDGET_TOOLKIT"] in ("cocoa", "uikit"):
+         "RenderMacIOSurfaceTextureHost.cpp",
+     ]
+ 
++if CONFIG["MOZ_WIDGET_TOOLKIT"] in ("gtk", "cocoa", "windows"):
++    UNIFIED_SOURCES += [
++        "RenderCompositorHeadlessGL.cpp",
++    ]
++
+ if CONFIG["MOZ_WIDGET_TOOLKIT"] == "android":
+     EXPORTS.mozilla.webrender += [
+         "RenderAndroidHardwareBufferTextureHost.h",
+diff --git a/widget/headless/HeadlessCompositorWidget.cpp b/widget/headless/HeadlessCompositorWidget.cpp
+index 2804831..a8ed004 100644
+--- a/widget/headless/HeadlessCompositorWidget.cpp
++++ b/widget/headless/HeadlessCompositorWidget.cpp
+@@ -32,6 +32,11 @@ void HeadlessCompositorWidget::SetSnapshotListener(HeadlessWidget::SnapshotListe
+   ));
+ }
+ 
++bool HeadlessCompositorWidget::HasSnapshotListener() {
++  ReentrantMonitorAutoEnter lock(mMon);
++  return !!mSnapshotListener;
++}
++
+ already_AddRefed<gfx::DrawTarget> HeadlessCompositorWidget::StartRemoteDrawingInRegion(
+     const LayoutDeviceIntRegion& aInvalidRegion) {
+   if (!mDrawTarget)
+diff --git a/widget/headless/HeadlessCompositorWidget.h b/widget/headless/HeadlessCompositorWidget.h
+index 68e7eb1..de00a8f 100644
+--- a/widget/headless/HeadlessCompositorWidget.h
++++ b/widget/headless/HeadlessCompositorWidget.h
+@@ -23,6 +23,9 @@ class HeadlessCompositorWidget : public CompositorWidget,
+ 
+   void NotifyClientSizeChanged(const LayoutDeviceIntSize& aClientSize) override;
+   void SetSnapshotListener(HeadlessWidget::SnapshotListener&& listener);
++  // Whether anything watches the frames, so a hardware compositor need copy
++  // them into the draw target (RenderCompositorHeadlessGL).
++  bool HasSnapshotListener();
+ 
+   // CompositorWidget Overrides
+   already_AddRefed<gfx::DrawTarget> StartRemoteDrawingInRegion(
+diff --git a/widget/nsIWidget.cpp b/widget/nsIWidget.cpp
+index 3941130..794231c 100644
+--- a/widget/nsIWidget.cpp
++++ b/widget/nsIWidget.cpp
+@@ -1477,7 +1477,14 @@ already_AddRefed<WebRenderLayerManager> nsIWidget::CreateCompositorSession(
+     // software WebRender instead.
+     bool supportsAcceleration = WidgetTypeSupportsAcceleration();
+     bool enableSWWR = true;
+-    if (!IsHeadlessWidget() &&
++    // Camoucat: a headless widget composites as gfxVars say, on the GPU when
++    // the headless browser has one
++    // (gfxPlatform::InitCompositorAccelerationPrefs).
++    bool headlessMayAccelerate = false;
++#if defined(MOZ_WIDGET_GTK) || defined(XP_MACOSX) || defined(XP_WIN)
++    headlessMayAccelerate = true;
++#endif
++    if ((!IsHeadlessWidget() || headlessMayAccelerate) &&
+         (supportsAcceleration ||
+          StaticPrefs::gfx_webrender_unaccelerated_widget_force())) {
+       enableSWWR = gfx::gfxVars::UseSoftwareWebRender();
