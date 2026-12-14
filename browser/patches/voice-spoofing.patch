@@ -10,7 +10,7 @@ index bcec423..4387a22 100644
 +# DOM Mask
 +LOCAL_INCLUDES += ['/camoucfg']
 diff --git a/dom/media/webspeech/synth/nsSynthVoiceRegistry.cpp b/dom/media/webspeech/synth/nsSynthVoiceRegistry.cpp
-index e046255..0dc9e11 100644
+index e046255..646803f 100644
 --- a/dom/media/webspeech/synth/nsSynthVoiceRegistry.cpp
 +++ b/dom/media/webspeech/synth/nsSynthVoiceRegistry.cpp
 @@ -23,7 +23,15 @@
@@ -139,7 +139,7 @@ index e046255..0dc9e11 100644
    if (XRE_IsParentProcess()) {
      nsTArray<SpeechSynthesisParent*> ssplist;
      GetAllSpeechSynthActors(ssplist);
-@@ -766,6 +856,498 @@ void nsSynthVoiceRegistry::SetIsSpeaking(bool aIsSpeaking) {
+@@ -766,6 +856,503 @@ void nsSynthVoiceRegistry::SetIsSpeaking(bool aIsSpeaking) {
    }
  }
  
@@ -166,6 +166,12 @@ index e046255..0dc9e11 100644
 +double SapiJitter(double aSpan) {
 +  return aSpan * static_cast<double>(RandomUint64OrDie() >> 11) /
 +         9007199254740992.0;
++}
++
++// A delay in whole milliseconds, never 0: DelayedDispatch refuses that, and an
++// event already due on a busy machine would end the utterance there, unheard.
++uint32_t SpeechDelay(double aSeconds) {
++  return static_cast<uint32_t>(std::max(1.0, aSeconds * 1000));
 +}
 +
 +// The events of one silent utterance, told one after the other as their time
@@ -209,10 +215,9 @@ index e046255..0dc9e11 100644
 +    if (mNext == mEvents.Length()) {
 +      return;
 +    }
-+    const double wait = std::max(0.0, mEvents[mNext].mSeconds - Elapsed());
 +    NS_DelayedDispatchToCurrentThread(
 +        NewRunnableMethod("SilentSpeech::Tell", this, &SilentSpeech::Tell),
-+        static_cast<uint32_t>(wait * 1000));
++        SpeechDelay(mEvents[mNext].mSeconds - Elapsed()));
 +  }
 +
 +  void Tell() {
@@ -638,7 +643,7 @@ index e046255..0dc9e11 100644
  void nsSynthVoiceRegistry::SpeakImpl(VoiceData* aVoice, nsSpeechTask* aTask,
                                       const nsAString& aText,
                                       const float& aVolume, const float& aRate,
-@@ -776,6 +1358,35 @@ void nsSynthVoiceRegistry::SpeakImpl(VoiceData* aVoice, nsSpeechTask* aTask,
+@@ -776,6 +1363,35 @@ void nsSynthVoiceRegistry::SpeakImpl(VoiceData* aVoice, nsSpeechTask* aTask,
         NS_ConvertUTF16toUTF8(aText).get(),
         NS_ConvertUTF16toUTF8(aVoice->mUri).get(), aRate, aPitch));
  
@@ -667,7 +672,7 @@ index e046255..0dc9e11 100644
 +                               [task, elapsed, length]() {
 +                                 (void)task->DispatchEnd(elapsed, length);
 +                               }),
-+        static_cast<uint32_t>(elapsed * 1000));
++        SpeechDelay(elapsed));
 +    return;
 +  }
 +

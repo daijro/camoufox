@@ -144,6 +144,13 @@ async def main() -> int:
         print(f"  windows  {text!r}: {kinds}")
         if kinds != ["start", *boundaries, "end"]:
             failures.append(f"claiming windows, {text!r}: expected {['start', *boundaries, 'end']}, got {kinds}")
+    # Nothing to say: every event is due at once. A voice that schedules one 0 ms ahead loses it and all after it,
+    # which a busy machine also did to ordinary text.
+    for claimed, uri in (("windows", None), ("linux", None), ("macos", next(iter(MAC_VOICES)))):
+        kinds = [kind for kind, _ in (await speak(claimed, "", uri)).get("events", [])]
+        print(f"  {claimed:8} '': {kinds}")
+        if kinds != ["start", "end"]:
+            failures.append(f"claiming {claimed}, empty text: expected ['start', 'end'], got {kinds}")
     for text, (word, following, stock) in WINDOWS_PAUSES.items():
         at = dict((await speak("windows", text)).get("events", []))
         gap = (at.get(following, 0) - at.get(word, 0)) / 1000
