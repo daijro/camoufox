@@ -3,7 +3,7 @@ Verify WebRTC's UDP goes through a SOCKS5 proxy's UDP ASSOCIATE relay.
 
 A real machine at the proxy's exit address sends its STUN Binding requests from
 there, so a page running its own STUN server sees the request arrive and gets
-back the srflx it mapped. Behind a proxy, Camoufox used to send no internet UDP
+back the srflx it mapped. Behind a proxy, Camoucat used to send no internet UDP
 at all and fabricate the srflx from the identity's `webrtc:ipv4`: the page's
 server never heard from it. webrtc-socks5-udp.patch sends every datagram that
 would leave this host through a UDP ASSOCIATE relay (RFC 1928 §7) on the

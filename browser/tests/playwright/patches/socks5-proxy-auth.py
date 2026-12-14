@@ -20,7 +20,7 @@ What PASS means:
     * per-context SOCKS5 proxies load a page with the right credentials, each
       context's own, and a context with the wrong password loads nothing;
     * a launch with the wrong password loads nothing;
-    * the password is on no Camoufox process's command line and in no file of
+    * the password is on no Camoucat process's command line and in no file of
       the profile.
 
     python browser/tests/playwright/patches/socks5-proxy-auth.py
@@ -117,7 +117,7 @@ async def load(context) -> str:
         await page.close()
 
 
-def camoufox_processes(binary: Path):
+def camoucat_processes(binary: Path):
     for pid in os.listdir("/proc"):
         if not pid.isdigit():
             continue
@@ -132,7 +132,7 @@ def camoufox_processes(binary: Path):
 def leaks(binary: Path) -> list:
     """Where the password shows up: command lines, then profile files."""
     found, profiles = [], set()
-    for cmdline in camoufox_processes(binary):
+    for cmdline in camoucat_processes(binary):
         if any(PASSWORD.encode() in arg for arg in cmdline):
             found.append("command line")
         for flag, value in zip(cmdline, cmdline[1:]):

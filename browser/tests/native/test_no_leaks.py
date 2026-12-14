@@ -10,7 +10,7 @@ the process runs out of something.
 Scope, stated plainly: these tests measure resources held by *this* process and
 its children -- file descriptors, sockets, child processes, X11 artefacts, and
 our own RSS. They do not inspect the browser's heap, and a test passing here is
-not a claim that Gecko is leak-free internally. It is a claim that when Camoufox
+not a claim that Gecko is leak-free internally. It is a claim that when Camoucat
 says a browser is closed, the operating system agrees.
 """
 
@@ -79,7 +79,7 @@ async def test_many_contexts_in_one_browser_clean_up(binary, leak_check):
 async def test_an_early_launch_failure_leaves_nothing(leak_check):
     """A launch that dies before Playwright starts.
 
-    Camoufox resolves properties.json next to the binary, so a bad
+    Camoucat resolves properties.json next to the binary, so a bad
     executable_path fails here -- before any session exists. Nothing to leak,
     but worth pinning: this is the path a typo takes, and it must not leave a
     half-built object behind either.
@@ -100,7 +100,7 @@ async def test_a_late_launch_failure_tears_down_the_session(binary, leak_check):
     """The actual rule from issue #82, on the path that actually has a session.
 
     The first version of this test used a bad executable path and proved
-    nothing: Camoufox rejects that while looking for properties.json, before
+    nothing: Camoucat rejects that while looking for properties.json, before
     Playwright is ever started, so there was no driver to leak. A one
     millisecond launch timeout fails *after* the session is up, which is the
     case #82 was filed about -- and the case that happens in production, when

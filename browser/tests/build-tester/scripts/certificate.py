@@ -196,7 +196,7 @@ def generate_certificate(full_result: dict, secret: str) -> dict:
             break
 
     fx_match = re.search(r"Firefox/(\d+\.\d+)", ua)
-    camoufox_version = f"Firefox {fx_match.group(1)}" if fx_match else ua[:60]
+    camoucat_version = f"Firefox {fx_match.group(1)}" if fx_match else ua[:60]
 
     return {
         "id": str(uuid.uuid4()),
@@ -204,7 +204,7 @@ def generate_certificate(full_result: dict, secret: str) -> dict:
         "resultsHash": results_hash,
         "timestamp": full_result["timestamp"],
         "platform": "Multi-OS",
-        "camoufoxVersion": camoufox_version,
+        "camoucatVersion": camoucat_version,
         "passCount": full_result["totalPassed"],
         "totalTests": full_result["totalChecks"],
         "overallPass": full_result["totalPassed"] == full_result["totalChecks"],
@@ -225,7 +225,7 @@ def build_certificate_text(cert: dict, cross_profile: dict, overall_grade: str) 
     lines.append("")
     lines.append(f"╔{'═' * w}╗")
 
-    title = "CAMOUFOX BUILD VERIFICATION CERTIFICATE"
+    title = "CAMOUCAT BUILD VERIFICATION CERTIFICATE"
     lines.append(f"║{title:^{w}}║")
     lines.append(f"╠{'═' * w}╣")
 
@@ -278,7 +278,7 @@ def build_certificate_text(cert: dict, cross_profile: dict, overall_grade: str) 
 
 
 def print_certificate(cert: dict, cross_profile: dict, overall_grade: str,
-                      title: str = "CAMOUFOX BUILD VERIFICATION CERTIFICATE") -> None:
+                      title: str = "CAMOUCAT BUILD VERIFICATION CERTIFICATE") -> None:
     gc = grade_color(overall_grade)
     w = BOX_W
 

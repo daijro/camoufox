@@ -91,6 +91,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "main-world-init-script",
         "mouse-boundary-sweep",
         "near-edge-mouse-deadlock",
+        "new-page-context-close",
         "noop-mousemove-deadlock",
         "occluded-window-active",
         "pointer-lock-offscreen",
@@ -106,6 +107,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
     ),
     "parity": (
         "bare-launch-host-fonts",
+        "browser-ui-branding",
         "certificate-revocations",
         "contentaccessible-parity",
         "context-proxy-browser-traffic",
@@ -208,7 +210,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     env = {
         # The guards drive the browser through the installed camoucat driver,
         # which resolves the binary from this variable rather than a packaged install.
-        "CAMOUFOX_EXECUTABLE_PATH": str(binary),
+        "CAMOUCAT_EXECUTABLE_PATH": str(binary),
     }
 
     selected = [

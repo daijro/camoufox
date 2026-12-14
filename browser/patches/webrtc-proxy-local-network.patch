@@ -24,7 +24,7 @@ index 824c40de63..c8bcce464c 100644
    int r, _status;
    uint16_t port = 0;
    std::optional<std::pair<uint16_t, uint16_t>> ports;
-+  // Camoufox: behind a proxy, stock Firefox refuses UDP outright, which leaves
++  // Camoucat: behind a proxy, stock Firefox refuses UDP outright, which leaves
 +  // a page with no host candidate and no connection even to a peer on this
 +  // machine. Make the socket, but let it send only to the local network: the
 +  // internet still sees nothing that went around the proxy.
@@ -39,7 +39,7 @@ index 824c40de63..c8bcce464c 100644
 -    ABORT(R_REJECTED);
 -  }
 -
-   // Camoufox: a UDP socket's port reaches the page in its ICE candidates. When
+   // Camoucat: a UDP socket's port reaches the page in its ICE candidates. When
    // the identity's OS gives out ephemeral ports from another range than this
    // host does, pick one from the identity's range, at random as its kernel
 @@ -1651,6 +1653,7 @@ int NrSocketBase::CreateSocket(
@@ -69,7 +69,7 @@ index 929c68ce81..bfd5a26286 100644
    void fire_callback(int how);
  
   protected:
-+  // Camoufox: a UDP socket made behind a proxy sends only to the local network.
++  // Camoucat: a UDP socket made behind a proxy sends only to the local network.
 +  bool RefusesDestination(const nr_transport_addr* to) const;
 +
    bool connect_invoked_;
@@ -89,7 +89,7 @@ index b1ed4d1144..dc21b541d5 100644
 -      /* No UDP support if we must use a proxy */
 -      return 0;
 -    }
-+    /* Camoufox: behind a proxy, UDP host sockets still exist -- stock Firefox
++    /* Camoucat: behind a proxy, UDP host sockets still exist -- stock Firefox
 +       always shows host candidates, and peers on this network connect through
 +       them -- but they reach only the local network (NrSocketBase refuses the
 +       rest), so no server on the internet learns the address the proxy hides.
@@ -131,7 +131,7 @@ index b1ed4d1144..dc21b541d5 100644
 -    if ((component->stream->flags & NR_ICE_CTX_FLAGS_RELAY_ONLY) ||
 -        (component->stream->flags & NR_ICE_CTX_FLAGS_ONLY_PROXY)) {
 -      r_log(LOG_ICE,LOG_WARNING,"ICE-STREAM(%s): relay/proxy only option results in ICE TCP being disabled",component->stream->label);
-+    /* Camoufox: behind a proxy, TCP host candidates stay, as in stock Firefox;
++    /* Camoucat: behind a proxy, TCP host candidates stay, as in stock Firefox;
 +       their connections go through the proxy like every other TCP socket. */
 +    if (component->stream->flags & NR_ICE_CTX_FLAGS_RELAY_ONLY) {
 +      r_log(LOG_ICE,LOG_WARNING,"ICE-STREAM(%s): relay only option results in ICE TCP being disabled",component->stream->label);
@@ -142,7 +142,7 @@ index b1ed4d1144..dc21b541d5 100644
        if(!nr_ice_component_can_candidate_tcptype_pair(lcand->tcp_type, pcand->tcp_type))
          continue;
  
-+      /* Camoufox: behind a proxy, a UDP host candidate reaches only the local
++      /* Camoucat: behind a proxy, a UDP host candidate reaches only the local
 +         network, and a TCP one goes through the proxy, which cannot reach it. */
 +      if(lcand->type == HOST && (pctx->ctx->flags & NR_ICE_CTX_FLAGS_ONLY_PROXY)) {
 +        int local = nr_transport_addr_is_local_network(&pcand->addr);
@@ -161,7 +161,7 @@ index 71045242b1..dbacfac6c3 100644
      return(0);
    }
  
-+/* Camoufox: loopback, link-local, RFC1918 and IPv6 unique-local addresses.
++/* Camoucat: loopback, link-local, RFC1918 and IPv6 unique-local addresses.
 +   Carrier-grade NAT space (100.64/10) is not: it is the ISP's network. */
 +int nr_transport_addr_is_local_network(const nr_transport_addr *addr)
 +  {
@@ -193,7 +193,7 @@ index ac65a2206e..1e7f03887d 100644
  int nr_transport_addr_is_wildcard(const nr_transport_addr *addr);
  int nr_transport_addr_is_loopback(const nr_transport_addr *addr);
  int nr_transport_addr_get_private_addr_range(const nr_transport_addr *addr);
-+/* Camoufox: whether packets to |addr| stay on the host's own network. */
++/* Camoucat: whether packets to |addr| stay on the host's own network. */
 +int nr_transport_addr_is_local_network(const nr_transport_addr *addr);
  int nr_transport_addr_is_link_local(const nr_transport_addr *addr);
  int nr_transport_addr_is_mac_based(const nr_transport_addr *addr);

@@ -6,7 +6,7 @@ index 9fa4c8e8cc..066e0c03e8 100644
     *        Window reference
     */
    maybeDontRestoreTabs(aWindow) {
-+    // Camoufox: a window.open() popup created with window features opens as a
++    // Camoucat: a window.open() popup created with window features opens as a
 +    // separate chrome window that SessionStore may never have registered (the
 +    // popup-window path can skip onLoad tracking, and our session-restore is
 +    // disabled). globalOverlay.js calls this unconditionally on window close, so

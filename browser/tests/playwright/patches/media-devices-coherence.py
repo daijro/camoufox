@@ -6,7 +6,7 @@ Stock Firefox exposes, before any getUserMedia grant, at most one device per
 input kind with empty labels/ids and no audiooutput; after a capture it lists
 the OS's own device names with distinct deviceIds and grouped groupIds, and
 the captured track carries the very label/deviceId/groupId of one listed
-device. Camoufox used to (a) crash the content process on the first
+device. Camoucat used to (a) crash the content process on the first
 enumerateDevices() when the identity had a camera and no microphone
 (InsertElementAt(1) on an empty array), (b) expose every configured device
 pre-grant, (c) label everything "Default Audio Device"/"Default Video
@@ -18,7 +18,7 @@ auto-granted with media.navigator.permission.disabled -- which is also how a
 stock browser comes to expose labels (an active capture).
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python3 browser/tests/playwright/patches/media-devices-coherence.py
+    CAMOUCAT_EXECUTABLE_PATH=/path/to/camoucat-bin python3 browser/tests/playwright/patches/media-devices-coherence.py
 
 What PASS means, for each spoofed OS and for the camera-only identity:
     * pre-grant: <=1 audioinput, <=1 videoinput, 0 audiooutput, no labels;

@@ -46,22 +46,22 @@ mk_add_options MOZ_AUTOMATION_INSTALLER=0
 # Optimized as stock builds every desktop release (ci/tribal-rules.yml:
 # builds-are-optimized-like-stock): Mozilla's PGO profile for the same Firefox
 # (scripts/pgo.py), and full LTO where stock's configure picks it.
-case "$CAMOUFOX_TARGET" in
+case "$CAMOUCAT_TARGET" in
   x86_64-pc-linux-gnu|x86_64-pc-windows-msvc) ac_add_options --enable-lto=cross,full ;;
   *) ac_add_options --enable-lto=cross ;;
 esac
 ac_add_options --enable-profile-use=cross
-ac_add_options --with-pgo-profile-path="$CAMOUFOX_PGO_PROFILE/merged.profdata"
-ac_add_options --with-pgo-jarlog="$CAMOUFOX_PGO_PROFILE/en-US.log"
+ac_add_options --with-pgo-profile-path="$CAMOUCAT_PGO_PROFILE/merged.profdata"
+ac_add_options --with-pgo-jarlog="$CAMOUCAT_PGO_PROFILE/en-US.log"
 ac_add_options --enable-rust-simd
 
 # Stock Linux Firefox is built against the old libstdc++ ABI (Mozilla's
 # build/unix/mozconfig.unix -> mozconfig.stdcxx: MOZ_STDCXX_COMPAT=1, so
 # -D_GLIBCXX_USE_CXX11_ABI=0). Its std::string has no small-string buffer, so
 # every string a getter builds (WebGL VENDOR/VERSION, and many more) allocates;
-# without the flag Camoufox answered those at half stock's cost
+# without the flag Camoucat answered those at half stock's cost
 # (getter-cost-parity.py), and
 # Mozilla's PGO profile was trained on the old-ABI code.
-case "$CAMOUFOX_TARGET" in
+case "$CAMOUCAT_TARGET" in
   *-linux-gnu) ac_add_options --enable-stdcxx-compat ;;
 esac

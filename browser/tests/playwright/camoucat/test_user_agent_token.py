@@ -1,7 +1,7 @@
 # What the bare binary advertises as its User-Agent.
 #
 # Upstream's tests/async/test_network.py::test_request_headers_should_work only
-# asserts `"Firefox" in user-agent`. A UA of "... Firefox/156.0 Camoufox/156.0"
+# asserts `"Firefox" in user-agent`. A UA of "... Firefox/156.0 Camoucat/156.0"
 # passes that and still names the browser to every site, so this asserts the
 # whole shape stock Firefox sends: the app token is Firefox/<major>.0, matching
 # rv:, nothing follows it, and the header agrees with navigator.userAgent.

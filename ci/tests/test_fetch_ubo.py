@@ -59,7 +59,7 @@ def test_stage_without_a_release_pin_uses_the_committed_one(tmp_path, monkeypatc
     data = xpi(version="1.75.4")
     pin = {"version": "1.75.4", "sha256": hashlib.sha256(data).hexdigest(),
            "url": "https://addons.mozilla.org/firefox/downloads/file/1/ublock_origin-1.75.4.xpi"}
-    monkeypatch.delenv("CAMOUFOX_UBO", raising=False)
+    monkeypatch.delenv("CAMOUCAT_UBO", raising=False)
     monkeypatch.setattr(fetch_ubo, "resolve", lambda: pin)
     monkeypatch.setattr(fetch_ubo, "newest", lambda: pytest.fail("a build must not take AMO's newest"))
     monkeypatch.setattr(fetch_ubo, "get", lambda url, timeout: data if url == pin["url"] else pytest.fail(url))
@@ -90,7 +90,7 @@ def test_another_addon_or_a_weaker_hash_is_refused(record):
 def test_stage_extracts_the_pinned_release_beside_the_binary(tmp_path, monkeypatch):
     data = xpi()
     pin = fetch_ubo.pin_from_amo(amo(data))
-    monkeypatch.setenv("CAMOUFOX_UBO", json.dumps(pin))
+    monkeypatch.setenv("CAMOUCAT_UBO", json.dumps(pin))
     monkeypatch.setattr(fetch_ubo, "resolve", lambda: pytest.fail("a release's pin must not be re-resolved"))
     monkeypatch.setattr(fetch_ubo, "get", lambda url, timeout: data if url == pin["url"] else pytest.fail(url))
     (tmp_path / "addons" / "UBO").mkdir(parents=True)
@@ -132,7 +132,7 @@ def test_a_release_bundles_the_ubo_its_tests_ran_with():
     assert any("fetch-ubo.py resolve" in s.get("run", "") for s in jobs["ubo"]["steps"])
     assert jobs["tests"]["with"]["ubo"] == pin
     assert "ubo" in jobs["build-browser"]["needs"]
-    assert jobs["build-browser"]["env"]["CAMOUFOX_UBO"] == pin
+    assert jobs["build-browser"]["env"]["CAMOUCAT_UBO"] == pin
     publish = next(s for s in jobs["publish-browser"]["steps"] if "ci.release manifest" in s.get("run", ""))
     assert publish["env"]["UBO"] == pin and '--ubo "$UBO"' in publish["run"]
 
@@ -142,11 +142,11 @@ def test_a_release_bundles_the_ubo_its_tests_ran_with():
     resolve = tests["jobs"]["resolve"]
     assert resolve["outputs"]["ubo"] == "${{ steps.ubo.outputs.pin }}"
     step = next(s for s in resolve["steps"] if s.get("id") == "ubo")
-    assert step["env"]["CAMOUFOX_UBO"] == "${{ inputs.ubo }}"
+    assert step["env"]["CAMOUCAT_UBO"] == "${{ inputs.ubo }}"
     build = tests["jobs"]["build"]["steps"]
     staged = [s for s in build if "fetch-ubo.py stage" in s.get("run", "")]
     assert len(staged) == 2, "both the built and the restored browser bundle this run's uBO"
-    assert all(s["env"]["CAMOUFOX_UBO"] == "${{ needs.resolve.outputs.ubo }}" for s in staged)
+    assert all(s["env"]["CAMOUCAT_UBO"] == "${{ needs.resolve.outputs.ubo }}" for s in staged)
 
 
 def test_the_manifest_names_the_bundled_ubo():

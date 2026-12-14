@@ -1,7 +1,7 @@
 """
 Verify that the per-context fingerprint setters are gone before page script runs.
 
-Camoufox applies a per-context fingerprint through a set of chrome-ish helpers
+Camoucat applies a per-context fingerprint through a set of chrome-ish helpers
 on window -- setNavigatorPlatform(), setTimezone(), setWebGLRenderer() and a
 dozen more. They are configuration API for the automation side: an init script
 calls them at document-start, and each one used to remove itself from window on
@@ -30,7 +30,7 @@ reports through document.title; page.evaluate() runs in the isolated world and
 is exactly the probe that cannot see this.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/fingerprint-setter-seal.py
+    CAMOUCAT_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/fingerprint-setter-seal.py
 
 What PASS means:
     * none of the setters is visible to page script, in the default

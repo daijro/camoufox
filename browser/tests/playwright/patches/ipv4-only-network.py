@@ -39,7 +39,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import resolve_binary  # noqa: E402
 
-INSIDE = "CAMOUFOX_IPV4_ONLY_GUARD_NETNS"
+INSIDE = "CAMOUCAT_IPV4_ONLY_GUARD_NETNS"
 V4, V6 = "10.77.0.1", "fd77::1"
 FILES = {
     "hosts": f"127.0.0.1 localhost\n::1 localhost\n{V4} dual.test\n{V6} dual.test\n{V6} v6only.test\n",

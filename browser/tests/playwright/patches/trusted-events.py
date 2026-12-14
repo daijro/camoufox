@@ -14,8 +14,8 @@ ArrowDown, which goes through HTMLSelectElement::UserFinishedInteracting. The
 events select_option produces must be byte-identical to it.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/trusted-events.py
-(without the env var it uses the camoufox-managed browser download.)
+    CAMOUCAT_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/trusted-events.py
+(without the env var it uses the in-tree build.)
 Against an unpackaged objdir build, run `make -C browser stage-fonts` first: these launch
 through AsyncCamoucat, which sets FONTCONFIG_FILE, and a build with no bundled
 fonts fails startup in a way that surfaces as a confusing TargetClosedError.
@@ -163,7 +163,7 @@ async def main() -> int:
                [True, True])
 
         with tempfile.NamedTemporaryFile(suffix=".txt", delete=False) as handle:
-            handle.write(b"camoufox")
+            handle.write(b"camoucat")
             upload = handle.name
         try:
             await page.set_input_files("#file", upload)
@@ -284,7 +284,7 @@ async def main() -> int:
         # The file control is in-page too; only the picker it opens is not, and
         # Juggler answers that instead of the OS.
         with tempfile.NamedTemporaryFile(suffix=".txt", delete=False) as handle:
-            handle.write(b"camoufox")
+            handle.write(b"camoucat")
             upload = handle.name
         try:
             async with page.expect_file_chooser() as chooser:

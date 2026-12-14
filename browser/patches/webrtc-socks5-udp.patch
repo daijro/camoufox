@@ -24,7 +24,7 @@ index bade2f403c..39ace626b3 100644
 +          [promise, window = mWindow, shouldSanitizeStats, ipv4Opt, ipv6Opt,
 +           proxiedAddresses](
                UniquePtr<dom::RTCStatsReportInternal>&& aReport) {
-             // Camoufox: Sanitize IP addresses in stats before exposing to JS
+             // Camoucat: Sanitize IP addresses in stats before exposing to JS
              if (shouldSanitizeStats && aReport) {
 @@ -1833,9 +1837,11 @@ already_AddRefed<dom::Promise> PeerConnectionImpl::GetStats(
                    addr.Assign(NS_ConvertUTF16toUTF8(candStat.mAddress.Value()));
@@ -167,7 +167,7 @@ index bade2f403c..39ace626b3 100644
  
 -    if (mCanRegisterMDNSHostnamesDirectly) {
 +    if (mForceProxy) {
-+      // Camoufox: kept in this process, never given to the mDNS service
++      // Camoucat: kept in this process, never given to the mDNS service
 +      // (ProxiedMDNSHostnames).
 +      ProxiedMDNSHostnames()[aCandidateInfo.mMDNSAddress] =
 +          aCandidateInfo.mActualAddress;
@@ -180,7 +180,7 @@ index bade2f403c..39ace626b3 100644
        Preferences::GetBool("media.peerconnection.ice.default_address_only",
                             false) ||
        ShouldSpoofCandidateIP();
-+  // Camoufox: capture permission widens what a page sees of this machine's
++  // Camoucat: capture permission widens what a page sees of this machine's
 +  // network, which behind a proxy is not the identity's network.
    default_address_only |=
 +      mForceProxy ||
@@ -191,7 +191,7 @@ index bade2f403c..39ace626b3 100644
  bool PeerConnectionImpl::GetPrefObfuscateHostAddresses() const {
    MOZ_ASSERT(NS_IsMainThread());
  
-+  // Camoufox: behind a proxy no page sees this machine's address, whether it
++  // Camoucat: behind a proxy no page sees this machine's address, whether it
 +  // has capture permission or is on the blocklist.
 +  if (mForceProxy) {
 +    return true;
@@ -205,7 +205,7 @@ index bade2f403c..39ace626b3 100644
        if (nPeriods == 1 &&
            addr.rfind(".local") + dotLocalLength == addr.length()) {
 +        if (mForceProxy) {
-+          // Camoufox: behind a proxy, no multicast query leaves this host
++          // Camoucat: behind a proxy, no multicast query leaves this host
 +          // (ProxiedMDNSHostnames): a name another peer connection here
 +          // gathered resolves at once, any other is dropped, as an
 +          // unanswered query's candidate is.
@@ -236,10 +236,10 @@ index fdeb8675c3..dc95864053 100644
    bool ShouldSpoofCandidateIP() const;
    nsresult SanitizeSDPForIPLeak(std::string& sdp);
    std::string SpoofCandidateIP(const std::string& candidate);
-+  // Camoufox: remembers a srflx or relay candidate's address that came through
++  // Camoucat: remembers a srflx or relay candidate's address that came through
 +  // the proxy, which the spoofing above leaves as it is.
 +  void NoteProxiedAddress(const std::string& aCandidate);
-+  // Camoufox: the mDNS names of host candidates gathered behind a proxy in
++  // Camoucat: the mDNS names of host candidates gathered behind a proxy in
 +  // this process, with their addresses (main thread). Stock gives each to the
 +  // mDNS service, which answers queries for it on the local network, and
 +  // resolves a peer's name with a multicast query there: UDP that leaves this
@@ -247,14 +247,14 @@ index fdeb8675c3..dc95864053 100644
 +  // peer connections in this process (a page's loopback test) still resolve
 +  // each other's, and nothing else learns or asks for them.
 +  static std::map<std::string, std::string>& ProxiedMDNSHostnames();
-   // Camoufox: when spoofing is on and no host candidate reached the page,
+   // Camoucat: when spoofing is on and no host candidate reached the page,
    // surface the pair a real gather reports. Never a srflx, which only a STUN
    // answer can produce.
 @@ -730,6 +742,11 @@ class PeerConnectionImpl final
    // with the UDP host's port, so a gather never brings a second host set.
    bool mSurfacedHostCandidate = false;
    uint16_t mSurfacedHostUdpPort = 0;
-+  // Camoufox: srflx and relay addresses outside the local network gathered
++  // Camoucat: srflx and relay addresses outside the local network gathered
 +  // behind a proxy. Nothing reaches the internet around the proxy, so each is
 +  // the proxy's relay as a page's own STUN server saw it, or a TURN server's
 +  // allocation: never this host's, and never the identity's address.
@@ -632,7 +632,7 @@ index 0000000000..7fe6a544a9
 +
 +namespace net {
 +
-+// Camoufox: what a UDP ASSOCIATE tells the ICE socket it serves, on the socket
++// Camoucat: what a UDP ASSOCIATE tells the ICE socket it serves, on the socket
 +// thread. OnRelayFailed() ends it: a proxy that is not SOCKS5, one that
 +// refuses the association, or a control connection that closed.
 +class WebrtcUdpAssociationOwner {
@@ -644,7 +644,7 @@ index 0000000000..7fe6a544a9
 +  virtual ~WebrtcUdpAssociationOwner() = default;
 +};
 +
-+// Camoufox: a SOCKS5 UDP ASSOCIATE (RFC 1928 §7) on the proxy of the tab an
++// Camoucat: a SOCKS5 UDP ASSOCIATE (RFC 1928 §7) on the proxy of the tab an
 +// ICE socket belongs to, for the life of that socket. The parent resolves the
 +// proxy with the tab's load info, as for the tab's own loads, so a context's
 +// proxy filter and its credentials apply. The control connection then runs
@@ -713,7 +713,7 @@ index 28458be..06b2e75 100644
      return rv;
    }
  
-+  // Camoufox: resolve with the tab's load info, as OpenWithHttpProxy does, so
++  // Camoucat: resolve with the tab's load info, as OpenWithHttpProxy does, so
 +  // a proxy filter picks the proxy of the tab's own context; the system
 +  // principal's channel got the browser-wide one.
 +  nsCOMPtr<nsILoadInfo> loadInfo;
@@ -736,7 +736,7 @@ index 28458be..06b2e75 100644
      return;
    }
  
-+  // Camoufox: a resolution to "direct" also arrives with proxy info; it would
++  // Camoucat: a resolution to "direct" also arrives with proxy info; it would
 +  // connect from this machine.
    if (NS_WARN_IF(mProxyConfig.isSome() && mProxyConfig->forceProxy() &&
 -                 !aSocksProxyInfo)) {
@@ -750,7 +750,7 @@ index 28458be..06b2e75 100644
  
 -  mSocketIn->AsyncWait(this, 0, 0, nullptr);
 -
-+  // Camoufox: first, because AsyncWait reports an already closed stream at
++  // Camoucat: first, because AsyncWait reports an already closed stream at
 +  // once, and the close clears the callbacks OnConnected would then call.
    InvokeOnConnected();
 +
@@ -988,7 +988,7 @@ index c8bcce464c..84893a8e5b 100644
  nsresult NrUdpSocketIpcProxy::Init(const RefPtr<NrUdpSocketIpc>& socket) {
 @@ -1602,9 +1819,10 @@ int NrSocketBase::CreateSocket(
    std::optional<std::pair<uint16_t, uint16_t>> ports;
-   // Camoufox: behind a proxy, stock Firefox refuses UDP outright, which leaves
+   // Camoucat: behind a proxy, stock Firefox refuses UDP outright, which leaves
    // a page with no host candidate and no connection even to a peer on this
 -  // machine. Make the socket, but let it send only to the local network: the
 -  // internet still sees nothing that went around the proxy.
@@ -1064,12 +1064,12 @@ index bfd5a26286..c1a6abda03 100644
    void fire_callback(int how);
  
   protected:
--  // Camoufox: a UDP socket made behind a proxy sends only to the local network.
-+  // Camoufox: whether a datagram to |to| stays on this host: one to loopback,
+-  // Camoucat: a UDP socket made behind a proxy sends only to the local network.
++  // Camoucat: whether a datagram to |to| stays on this host: one to loopback,
 +  // or to the address this socket is bound to (another socket of this
 +  // browser's, e.g. the other end of a page's loopback connection).
 +  bool StaysOnHost(const nr_transport_addr* to) const;
-+  // Camoufox: a UDP socket made behind a proxy sends nothing off this host
++  // Camoucat: a UDP socket made behind a proxy sends nothing off this host
 +  // around the proxy: only what StaysOnHost().
    bool RefusesDestination(const nr_transport_addr* to) const;
  
@@ -1084,7 +1084,7 @@ index bfd5a26286..c1a6abda03 100644
  };
  
 +#if defined(MOZILLA_INTERNAL_API)
-+// Camoufox: an ICE UDP socket behind a proxy, in the socket process. Every
++// Camoucat: an ICE UDP socket behind a proxy, in the socket process. Every
 +// datagram that would leave this host goes through a UDP ASSOCIATE relay on
 +// the context's SOCKS5 proxy, or nowhere: the local network is no exception,
 +// as a machine at the proxy's exit has none of this one's. Until the relay is
@@ -1144,7 +1144,7 @@ index 5f250a5158..d2b347e93d 100644
          }
  
 -        if(nr_ice_candidate_use_nr_resolver(&cand->stun_server->addr)) {
-+        /* Camoufox: behind a proxy, the name of a server reached over UDP is
++        /* Camoucat: behind a proxy, the name of a server reached over UDP is
 +           not resolved on this machine: the socket hands it to the proxy's
 +           relay, which resolves it, or fails when there is none. */
 +        if (cand->base.protocol == IPPROTO_UDP &&
@@ -1167,7 +1167,7 @@ index dc21b541d5..7c29cbbfcd 100644
 @@ -211,11 +211,11 @@ static int nr_ice_component_initialize_udp(struct nr_ice_ctx_ *ctx,nr_ice_compon
      int r,_status;
  
-     /* Camoufox: behind a proxy, UDP host sockets still exist -- stock Firefox
+     /* Camoucat: behind a proxy, UDP host sockets still exist -- stock Firefox
 -       always shows host candidates, and peers on this network connect through
 -       them -- but they reach only the local network (NrSocketBase refuses the
 -       rest), so no server on the internet learns the address the proxy hides.
@@ -1211,14 +1211,14 @@ index dc21b541d5..7c29cbbfcd 100644
        if(!nr_ice_component_can_candidate_tcptype_pair(lcand->tcp_type, pcand->tcp_type))
          continue;
  
--      /* Camoufox: behind a proxy, a UDP host candidate reaches only the local
+-      /* Camoucat: behind a proxy, a UDP host candidate reaches only the local
 -         network, and a TCP one goes through the proxy, which cannot reach it. */
 -      if(lcand->type == HOST && (pctx->ctx->flags & NR_ICE_CTX_FLAGS_ONLY_PROXY)) {
 -        int local = nr_transport_addr_is_local_network(&pcand->addr);
 -        if(lcand->addr.protocol == IPPROTO_UDP ? !local : local)
 -          continue;
 -      }
-+      /* Camoufox: behind a proxy, a TCP host candidate goes through the
++      /* Camoucat: behind a proxy, a TCP host candidate goes through the
 +         proxy, which cannot reach the local network. */
 +      if(lcand->type == HOST && lcand->addr.protocol == IPPROTO_TCP &&
 +         (pctx->ctx->flags & NR_ICE_CTX_FLAGS_ONLY_PROXY) &&
@@ -1236,7 +1236,7 @@ index 04c91642dc..6a9d04e1bf 100644
          if ((r=nr_str_port_to_transport_addr("0.0.0.0", nullptr, 0, IPPROTO_UDP, &addr)))
            ABORT(r);
 -        if (!remote_addr || nr_transport_addr_is_loopback(remote_addr)) {
-+        // Camoufox: behind a SOCKS proxy that resolves names, the page's
++        // Camoucat: behind a SOCKS proxy that resolves names, the page's
 +        // channel reports its peer as the unspecified address, and a connect()
 +        // to it finds loopback, which is no route to the internet.
 +        if (!remote_addr || nr_transport_addr_is_loopback(remote_addr) ||
@@ -1269,7 +1269,7 @@ index 5fca22f5e5..c589fa6e50 100644
 +            {
 +              nr_transport_addr *server =
 +                  &sc1->u.turn_client.turn_client->turn_server_addr;
-+              /* Camoufox: until a server named for the proxy to resolve has
++              /* Camoucat: until a server named for the proxy to resolve has
 +                 answered, its address is not known (turn_client_ctx.cpp). */
 +              int named = server->fqdn[0] && nr_transport_addr_is_wildcard(server);
 +              if (!named &&
@@ -1288,7 +1288,7 @@ index f2c1926947..68d0aaf483 100644
      if (ctx->peer_addr.protocol == IPPROTO_TCP) {
        flags &= ~NR_STUN_TRANSPORT_ADDR_CHECK_WILDCARD;
      }
-+    /* Camoufox: a server left for the proxy to resolve (ice_candidate.cpp)
++    /* Camoucat: a server left for the proxy to resolve (ice_candidate.cpp)
 +       has a placeholder address next to its name. */
 +    if (ctx->peer_addr.fqdn[0]) {
 +      flags &= ~NR_STUN_TRANSPORT_ADDR_CHECK_WILDCARD;
@@ -1304,7 +1304,7 @@ index 8b3880cbcf..c86133db6e 100644
    if (!sc1)
      ABORT(R_REJECTED);
  
-+  /* Camoufox: a server left for the proxy to resolve (ice_candidate.cpp) is
++  /* Camoucat: a server left for the proxy to resolve (ice_candidate.cpp) is
 +     known from then on by the address its first authenticated answer came
 +     from. */
 +  if (!r && ctx->turn_server_addr.fqdn[0] &&
@@ -1324,7 +1324,7 @@ index 8168d164d7..041daa34d3 100644
                              nsCString aExtraStringData);
    async InitSocketBackground(Endpoint<PSocketProcessBackgroundParent> aEndpoint);
    async PAltService();
-+  // Camoufox: with aLoadInfo, the lookup resolves as that load would, so a
++  // Camoucat: with aLoadInfo, the lookup resolves as that load would, so a
 +  // proxy filter sees the tab it is for. WebRTC asks for its context's proxy.
    async PProxyConfigLookup(nullable nsIURI aUri, uint32_t aFlags,
 -                           bool aIsTRRServiceChannel);
@@ -1421,7 +1421,7 @@ index b09731c707..708e0dd0ba 100644
 +  if (!uri && loadInfo->GetLoadingPrincipal()) {
 +    uri = loadInfo->GetLoadingPrincipal()->GetURI();
 +  }
-+  // Camoufox: a page off the network (about:blank, data:, file:) has no URI a
++  // Camoucat: a page off the network (about:blank, data:, file:) has no URI a
 +  // channel can resolve a proxy for, and its context's proxy still applies.
 +  if (!uri || !(uri->SchemeIs("http") || uri->SchemeIs("https"))) {
 +    rv = NS_NewURI(getter_AddRefs(uri), "https://proxy-lookup.invalid/");
@@ -1450,7 +1450,7 @@ index 5dff98ad64..6b8e890fd2 100644
  
    // aIsTRRServiceChannel marks the channel this lookup resolves against as a
    // TRR service channel, so that proxy filters can tell DoH traffic apart.
-+  // Camoufox: with aLoadInfo the channel is that load's, so a proxy filter
++  // Camoucat: with aLoadInfo the channel is that load's, so a proxy filter
 +  // picks the proxy of the tab it belongs to; without aURI it is for the
 +  // loading document's own URI.
    static nsresult Create(

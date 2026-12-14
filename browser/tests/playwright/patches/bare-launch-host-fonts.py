@@ -12,7 +12,7 @@ Windows, and sans-serif measured 99 px high where stock measures 98.
 
 The reference is the same binary on a profile with gfx.bundled-fonts.activate=0,
 which registers nothing from fonts/. Each family the bundle can render
-(the camoufox package's fonts.json, every OS) is measured against the generic
+(the camoucat package's fonts.json, every OS) is measured against the generic
 fallbacks, and the generics are measured as a 72 px span. Both launches must
 agree, except for Twemoji Mozilla, which only the default launch has.
 
@@ -32,7 +32,7 @@ from helpers import resolve_binary  # noqa: E402
 
 
 STOCK_BUNDLED = "Twemoji Mozilla"
-ORIGIN = "https://camoufox.test/"
+ORIGIN = "https://camoucat.test/"
 PAGE = r"""<!doctype html><meta charset=utf-8><body><script>
 const families = %FAMILIES%;
 const ctx = document.createElement('canvas').getContext('2d');

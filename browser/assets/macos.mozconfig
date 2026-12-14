@@ -12,7 +12,7 @@ ac_add_options --disable-update-agent
 #
 # Upstream's default is `target.os == "WINNT" or target.kernel == "Linux"`
 # (toolkit/moz.configure), so Linux and Windows get this for free and macOS
-# does not. settings/camoufox.cfg already sets
+# does not. settings/camoucat.cfg already sets
 # `defaultPref("gfx.bundled-fonts.activate", 1)`, i.e. the pref side is on --
 # only the build flag was missing.
 ac_add_options --enable-bundled-fonts

@@ -1,7 +1,7 @@
 """
-Verify a mouse event on the viewport's top edge does not deadlock (daijro/camoufox#751, #752).
+Verify a mouse event on the viewport's top edge does not deadlock (daijro/camoucat#751, #752).
 
-Camoufox dispatches synthesized mouse events inside `activateAndRun()`
+Camoucat dispatches synthesized mouse events inside `activateAndRun()`
 (additions/juggler/TargetRegistry.js), which serializes every dispatch on a
 *process-global* promise chain. Each dispatch awaits a `hit-renderer` ack from
 the content process. If an ack never arrives, the callback never returns, the
@@ -20,7 +20,7 @@ the coordinate to a whole device row before hit-testing it. When
 `round(top) < top` the rounded row still belongs to chrome, the event fires as
 an exit event rather than eMouseMove, no ack is produced, and the chain wedges.
 
-That makes it a deterministic property of the chrome height, which Camoufox
+That makes it a deterministic property of the chrome height, which Camoucat
 varies with the spoofed OS. Measured on this build by logging `boundingBox` at
 the dispatch site, and pairing each offset with the outcome of a single move:
 
@@ -49,7 +49,7 @@ too, by riding the y==0 row from its (0, 0) start; a driver that plans curves
 sends each point as its own move, so this covers it.)
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python3 browser/tests/playwright/patches/near-edge-mouse-deadlock.py
+    CAMOUCAT_EXECUTABLE_PATH=/path/to/camoucat-bin python3 browser/tests/playwright/patches/near-edge-mouse-deadlock.py
 
 What PASS means:
     * a move onto the top edge completes on every spoofed OS, and the page

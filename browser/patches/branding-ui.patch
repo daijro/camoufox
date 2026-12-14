@@ -1,0 +1,45 @@
+diff --git a/chrome/nsChromeRegistry.cpp b/chrome/nsChromeRegistry.cpp
+index fe6aa49..df05ab3 100644
+--- a/chrome/nsChromeRegistry.cpp
++++ b/chrome/nsChromeRegistry.cpp
+@@ -16,6 +16,7 @@
+ #include "nsIURIMutator.h"
+ #include "nsIURL.h"
+ 
++#include "mozilla/dom/ContentChild.h"
+ #include "mozilla/dom/URL.h"
+ #include "nsIConsoleService.h"
+ #include "mozilla/dom/Document.h"
+@@ -235,6 +236,18 @@ nsresult nsChromeRegistry::Canonify(nsCOMPtr<nsIURI>& aChromeURL) {
+   return NS_OK;
+ }
+ 
++// Camoucat: whether this process runs only browser UI, never a web page: the
++// parent, and the process of about:home, about:newtab and about:privatebrowsing.
++static bool IsBrowserUIProcess() {
++  if (XRE_IsParentProcess()) {
++    return true;
++  }
++  return XRE_IsContentProcess() &&
++         mozilla::dom::ContentChild::GetSingleton()
++             ->GetRemoteType()
++             .IsPrivilegedAbout();
++}
++
+ NS_IMETHODIMP
+ nsChromeRegistry::ConvertChromeURL(nsIURI* aChromeURI, nsIURI** aResult) {
+   nsresult rv;
+@@ -266,6 +279,13 @@ nsChromeRegistry::ConvertChromeURL(nsIURI* aChromeURI, nsIURI** aResult) {
+     return NS_ERROR_FILE_NOT_FOUND;
+   }
+ 
++  // Camoucat: a page can load chrome://branding/content/, so that is Firefox's.
++  // The browser's own UI reads the same names from Camoucat's directory.
++  if (package.EqualsLiteral("branding") && provider.EqualsLiteral("content") &&
++      IsBrowserUIProcess()) {
++    path.InsertLiteral("../branding-ui/", 0);
++  }
++
+   return NS_NewURI(aResult, path, nullptr, baseURI);
+ }
+ 

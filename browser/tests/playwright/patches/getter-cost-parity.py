@@ -6,7 +6,7 @@ lookups were slow the difference was visible to a page with no reference
 machine: against stock Firefox 152.0.4 on the same host, screen.width took
 820-940 ns vs 130 ns, navigator.hardwareConcurrency 380-680 ns vs 45 ns, and
 screen.width's cost relative to screen.orientation.type (untouched by
-Camoufox) was ~10x where stock's is ~2x.
+Camoucat) was ~10x where stock's is ~2x.
 
 The first read in a page is checked too: it used to make a synchronous
 round trip to the parent process for every unset key, so a page's first
@@ -14,7 +14,7 @@ navigator.hardwareConcurrency took 16-54 ms against stock's under 1 ms.
 
 This guard times the same page in stock Firefox of the version in
 browser/upstream.sh (--stock <firefox binary>, else downloaded and verified as
-stock-gpu-parity does) and in Camoufox with a launch-level and a per-context
+stock-gpu-parity does) and in Camoucat with a launch-level and a per-context
 identity, on the same machine, and fails when a getter costs more than
 SLOWER_FACTOR times stock and at least MIN_GAP_NS more. It also fails when a
 getter is at least FASTER_MIN_GAP_NS cheaper than stock's and, measured against an
@@ -81,22 +81,22 @@ WEBGL = [
 ]
 # getSupportedExtensions() is not timed: each call allocates ~30 fresh strings,
 # and on CI runners that cost halves or doubles between sessions and between a
-# page and its worker, in stock and Camoufox alike (2026-11-07 and -09: stock
-# 4375 ns in the page and 10781 in its worker, then 7500 and 4062; Camoufox
+# page and its worker, in stock and Camoucat alike (2026-11-07 and -09: stock
+# 4375 ns in the page and 10781 in its worker, then 7500 and 4062; Camoucat
 # 7812, then 4844). The spoof's per-call work is IsSupported(), which
 # getExtension() times above.
 GL_SETUP = "G.getExtension('WEBGL_debug_renderer_info');"
 # The renderer strings are stock's round trip to the GPU process, and its cost
-# changes between browser sessions, in stock and Camoufox alike. In a worker it
+# changes between browser sessions, in stock and Camoucat alike. In a worker it
 # took ~23 us in one session and ~60 us in another (2026-10-26: stock 62.5 us in
-# every launch of one guard run and 22.5-24.4 us in three others, Camoufox
+# every launch of one guard run and 22.5-24.4 us in three others, Camoucat
 # 22.5-26.3 us and then 51.9 us), so the worker does not time them. In the page
-# it took stock 15.0 and 20.6 us for the two strings and Camoufox 31.3 and 35.0
-# (2026-11-13), and in the next run stock 33.8 us and Camoufox 15.6: the
+# it took stock 15.0 and 20.6 us for the two strings and Camoucat 31.3 and 35.0
+# (2026-11-13), and in the next run stock 33.8 us and Camoucat 15.6: the
 # fastest round of a session is as noisy as the session. Ten alternating
-# launches of each on one runner (2026-11-15, stock 159.0.1 against Camoufox 159.0.1-beta.35, five
+# launches of each on one runner (2026-11-15, stock 159.0.1 against Camoucat 159.0.1-beta.35, five
 # rounds each): the rounds of one session ranged 15-57 us in both browsers,
-# the sessions' medians 25.0-40.0 us for stock and 30.0-43.1 us for Camoufox
+# the sessions' medians 25.0-40.0 us for stock and 30.0-43.1 us for Camoucat
 # (RENDERER; UNMASKED 25.0-43.1 against 23.1-45.6), a ratio of 1.04 and 0.96.
 # Resampled with no difference between the browsers, two to five sessions
 # each gave ratios of 0.58-1.97 in 20,000 draws. ROUND_TRIP_FACTOR sits outside
@@ -107,12 +107,12 @@ ROUND_TRIP = ("G.getParameter(G.RENDERER)", "G.getParameter(37446)")
 ROUND_TRIP_FACTOR = 2.5
 WORKER_WEBGL = [e for e in WEBGL if e not in ROUND_TRIP]
 
-# Spoofed getters, and controls Camoufox does not touch (a sanity check that
+# Spoofed getters, and controls Camoucat does not touch (a sanity check that
 # the two browsers are comparable on this machine). innerWidth, innerHeight and
 # outerWidth are not listed: fingerprint-injection.patch forwards them to stock's
 # code (#963), so timing them compares the same code built twice and says
 # nothing about a spoof. Stock's own outerWidth swung to 4.06x the control on
-# one runner (stock elsewhere: ~2.3x), failing the FASTER bound with Camoufox
+# one runner (stock elsewhere: ~2.3x), failing the FASTER bound with Camoucat
 # at its usual 2.00x.
 WINDOW = [
     "screen.width", "screen.height", "screen.availWidth", "screen.availHeight",
@@ -210,7 +210,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
 def judge(expr, s, c, stock_base, camou_base):
-    """(slower, faster) for Camoufox's c ns against stock's s ns, the two
+    """(slower, faster) for Camoucat's c ns against stock's s ns, the two
     browsers' control getters costing camou_base and stock_base."""
     if expr in ROUND_TRIP:
         return c > ROUND_TRIP_FACTOR * s, ROUND_TRIP_FACTOR * c < s
@@ -219,7 +219,7 @@ def judge(expr, s, c, stock_base, camou_base):
 
 
 def stock_firefox():
-    """Stock Firefox of the version Camoufox is built from: --stock, else the
+    """Stock Firefox of the version Camoucat is built from: --stock, else the
     release stock-gpu-parity downloads and checks against Mozilla's signed
     SHA256SUMS."""
     spec = importlib.util.spec_from_file_location("stock_gpu_parity", HERE / "stock-gpu-parity.py")
@@ -269,7 +269,7 @@ def stop_stock(profile, proc):
     shutil.rmtree(profile, ignore_errors=True)
 
 
-def run_camoufox(binary, url, identity):
+def run_camoucat(binary, url, identity):
     """identity: "launch" (a plain page: every per-context lookup misses) or
     "context" (a per-context fingerprint: every lookup hits)."""
     from camoucat.sync_api import Camoucat
@@ -288,7 +288,7 @@ def run_camoufox(binary, url, identity):
         page.wait_for_function("document.body.dataset.result", timeout=PAGE_TIMEOUT_S * 1000)
         result = json.loads(page.evaluate("document.body.dataset.result"))
         if "error" in result:
-            raise SystemExit(f"FAIL: Camoufox's page failed ({identity} identity): {result['error']}")
+            raise SystemExit(f"FAIL: Camoucat's page failed ({identity} identity): {result['error']}")
         return result
 
 
@@ -317,7 +317,7 @@ def main() -> int:
 
 
 def measure() -> int:
-    camoufox_bin = resolve_binary()
+    camoucat_bin = resolve_binary()
     stock_bin = stock_firefox()
 
     server = Server(("127.0.0.1", 0), Handler)
@@ -345,7 +345,7 @@ def measure() -> int:
                 return 1
             stock_runs.append(server.results[0])
             for identity, runs in camou_runs.items():
-                runs.append(run_camoufox(camoufox_bin, url, identity))
+                runs.append(run_camoucat(camoucat_bin, url, identity))
     finally:
         server.shutdown()
 
@@ -353,8 +353,8 @@ def measure() -> int:
     failures = []
     for identity, runs in camou_runs.items():
         camou = fastest(runs)
-        print(f"\n== Camoufox, {identity} identity")
-        print(f"{'':6s} {'expression':44s} {'stock':>8s} {'camoufox':>9s}  ns/op")
+        print(f"\n== Camoucat, {identity} identity")
+        print(f"{'':6s} {'expression':44s} {'stock':>8s} {'camoucat':>9s}  ns/op")
         for where in ("window", "worker"):
             # The first control a scope has; the lower bound is a ratio to it,
             # so a runner that is slower or faster for one browser cancels out.
@@ -383,7 +383,7 @@ def measure() -> int:
                     failures.append(f"{identity}: control {where} {expr} differs ({c:.0f} vs {s:.0f} ns): "
                                     f"the two browsers are not comparable here -- check is vacuous")
 
-        print(f"{'first read (cold)':51s} {'stock':>8s} {'camoufox':>9s}  ms")
+        print(f"{'first read (cold)':51s} {'stock':>8s} {'camoucat':>9s}  ms")
         for expr, s in stock["first"].items():
             c = camou["first"][expr]
             slow = c - s > FIRST_READ_GAP_MS

@@ -1,9 +1,9 @@
-# Camoufox-specific: a response body must be readable when its encoding header says "identity".
+# Camoucat-specific: a response body must be readable when its encoding header says "identity".
 #
 # Juggler decodes a stored body by running each listed encoding through a stream converter.
 # "identity" means no encoding, and Firefox skips it when it applies content conversions, so
 # no converter is registered for it and response.text() failed with NS_ERROR_FAILURE while the
-# page itself rendered (daijro/camoufox#867). microsoft/playwright fixed its Juggler and added a
+# page itself rendered (daijro/camoucat#867). microsoft/playwright fixed its Juggler and added a
 # test in 1.63 (#42501, #42537); playwright-python, whose suite runs here, has no such test.
 
 import pytest

@@ -10,7 +10,7 @@ seconds otherwise. Every launch is a fresh profile, so that was about 2.7 MB
 through the user's proxy per launch, and blocking that depended on the day.
 
 The browser runs through a local proxy that records each CONNECT and refuses
-it, so the guard needs no network. Camoufox installs uBO after the first window
+it, so the guard needs no network. Camoucat installs uBO after the first window
 has loaded, so the guard reloads a local page with an ad script until uBO
 blocks it. The proxy records a CONNECT before refusing it, and the page's load
 event waits for the refused script, so each load's verdict is settled when it

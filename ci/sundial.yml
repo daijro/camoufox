@@ -46,7 +46,7 @@ enabled: true
 
 url: https://sundial.daijro.dev
 
-# Only gate on categories Camoufox actually claims to implement. A vector
+# Only gate on categories Camoucat actually claims to implement. A vector
 # outside this list is still measured and counted, but cannot fail a build --
 # failing one would mean gating on a promise nobody made.
 gated_categories:
@@ -58,7 +58,7 @@ gated_categories:
   - Network
 
 # Measured and counted, never gated. Cross-OS rendering parity lives here:
-# Camoufox does not claim byte-identical emulation of another platform's
+# Camoucat does not claim byte-identical emulation of another platform's
 # rasterizer, its audio stack, or its CPU timing signature.
 ungated_categories:
   - Graphics

@@ -56,7 +56,7 @@ index 6e7f17e7c3..87f7f93823 100644
  }
  
  uint32_t AudioContext::MaxChannelCount() const {
-+  // Camoufox: the identity's count is the output device's. An offline context
++  // Camoucat: the identity's count is the output device's. An offline context
 +  // has no device: its destination takes the channel count it was made with.
 +  if (auto value = MaskConfig::GetUint32("AudioContext:maxChannelCount");
 +      value && !mIsOffline)

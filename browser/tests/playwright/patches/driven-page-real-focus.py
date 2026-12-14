@@ -1,9 +1,9 @@
-"""A driven page stays focused and visible, as Camoufox intends.
+"""A driven page stays focused and visible, as Camoucat intends.
 
 This is deliberately not stock. Upstream Playwright's Juggler set
 docShell.overrideHasFocus and docShell.forceActiveState on every top-level
 document, so every page of a driven browser reads as focused and visible,
-whatever is in front of it. Camoufox keeps that behaviour for the product:
+whatever is in front of it. Camoucat keeps that behaviour for the product:
 a caller's pages must keep running as if a person is looking at each one.
 The deviation is page-visible (see
 ci/tribal-rules.yml, driven-pages-stay-focused).
@@ -118,12 +118,12 @@ def main() -> int:
     # front, and keyboard input reaches it without raising its window first.
     for name, state in (("behind another window", window), ("behind a foreground tab", tab)):
         if not state["hasFocus"]:
-            failures.append(f"{name}: document.hasFocus() is false (Camoufox keeps it true)")
+            failures.append(f"{name}: document.hasFocus() is false (Camoucat keeps it true)")
         if state["visibility"] != "visible":
-            failures.append(f"{name}: visibilityState {state['visibility']} (Camoufox keeps it visible)")
+            failures.append(f"{name}: visibilityState {state['visibility']} (Camoucat keeps it visible)")
     if window["keys"] != "FFF":
         failures.append(f"behind another window: keydowns saw hasFocus() {window['keys']!r} "
-                        "(F true, U false; Camoufox delivers them as a focused page)")
+                        "(F true, U false; Camoucat delivers them as a focused page)")
 
     for f in failures:
         print("  " + f)

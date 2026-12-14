@@ -1,7 +1,7 @@
 """
 Verify page.evaluate() runs in an isolated world, not the page's own global.
 
-This is Camoufox's core automation-stealth property: Playwright routes
+This is Camoucat's core automation-stealth property: Playwright routes
 page.evaluate() to the execution context juggler names '' (ffPage.js maps that
 name to its "main" world), and FrameTree.js gives that name a Cu.Sandbox with
 its own compartment instead of the page window. Everything the automation
@@ -14,8 +14,8 @@ in a diff full of module-format churn, and no test noticed -- page.evaluate()
 keeps working either way, it just stops being hidden.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/isolated-evaluate.py
-(without the env var it uses the camoufox-managed browser download.)
+    CAMOUCAT_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/isolated-evaluate.py
+(without the env var it uses the in-tree build.)
 Against an unpackaged objdir build, run `make -C browser stage-fonts` first: these launch
 through AsyncCamoucat, which sets FONTCONFIG_FILE, and a build with no bundled
 fonts fails startup in a way that surfaces as a confusing TargetClosedError.

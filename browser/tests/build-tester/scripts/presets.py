@@ -53,7 +53,7 @@ def generate_presets(ff_version: str) -> dict:
         from camoucat.fingerprints import generate_context_fingerprint
     except ImportError:
         print(
-            "ERROR: camoufox Python package not installed.\n"
+            "ERROR: camoucat Python package not installed.\n"
             "  Use the wrapper: ./run_tests.sh <binary_path>\n"
             "  Or install manually: pip install camoucat",
             file=sys.stderr,
