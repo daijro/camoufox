@@ -39,7 +39,7 @@
  * sized by the typical case though: the ack is delivered FROM the content main
  * thread, so it inherits any block on it, and block length is page-controlled
  * and unbounded. Pages that block for seconds are the normal case on the
- * targets Camoufox exists to handle. Sizing this near the p99 would silently
+ * targets Camoucat exists to handle. Sizing this near the p99 would silently
  * drop real input on merely-slow pages -- a correctness bug wearing the exact
  * costume of the deadlock it replaces. Waiting too long costs a few seconds
  * once and then recovers; waiting too little costs input loss that nobody can
@@ -164,7 +164,7 @@ export class MouseDispatch {
       0.0 /* pressure */,
       // MOZ_SOURCE_MOUSE: a real mouse reports PointerEvent.pointerType "mouse";
       // MOZ_SOURCE_UNKNOWN (0) surfaces as an empty pointerType, which no OS
-      // input path ever produces (daijro/camoufox#776, microsoft/playwright#38376).
+      // input path ever produces (daijro/camoucat#776, microsoft/playwright#38376).
       this._win.MouseEvent.MOZ_SOURCE_MOUSE /* inputSource */,
       true /* isDOMEventSynthesized */,
       false /* isWidgetEventSynthesized */,

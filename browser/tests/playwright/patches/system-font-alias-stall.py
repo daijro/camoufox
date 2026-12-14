@@ -11,7 +11,7 @@ cover, and each name of the system face costs a load and scan of that ~1 MB
 face (42__SFNS.ttf), which covers no emoji. The sonoma base named it 30 times,
 against once in tahoe26 and macos27, so the reflow that follows the background
 cmap load on an emoji page held the content process for about 20 s instead of
-under one (daijro/camoufox#832). The stall is also a tell in itself: no stock
+under one (daijro/camoucat#832). The stall is also a tell in itself: no stock
 Firefox freezes on an emoji page, and a script can time it.
 
 The page lays out a line of emoji and a sentinel in a script that only a claimed
@@ -37,9 +37,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import launch_kwargs  # noqa: E402
 
-CAMOUFOX = files("camoucore.camoucat")
+CAMOUCAT = files("camoucore.camoucat")
 
-ORIGIN = "https://camoufox.test/"
+ORIGIN = "https://camoucat.test/"
 # The ratio counts the names fallback pays for the system face under. Measured
 # 0.9-1.6 for every healthy base and 27-30 for sonoma before #832, idle or
 # with every core busy, so the threshold sits about 4x from each.
@@ -78,8 +78,8 @@ def lists():
     families: enough families that fallback waits for their cmaps, as it does
     for a base, and none that names the system face again.
     """
-    bases = json.loads((CAMOUFOX / "font-bases.json").read_text())["mac"]
-    essential = json.loads((CAMOUFOX / "essential-fonts.json").read_text())["mac"]
+    bases = json.loads((CAMOUCAT / "font-bases.json").read_text())["mac"]
+    essential = json.loads((CAMOUCAT / "essential-fonts.json").read_text())["mac"]
     control = ["System Font"] + [f for f in essential if f.startswith("Noto ")]
     return [("control", control)] + [(b["id"], sorted(set(b["fonts"]) | set(essential))) for b in bases]
 

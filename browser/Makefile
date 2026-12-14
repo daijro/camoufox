@@ -1,7 +1,7 @@
 include upstream.sh
 export
 
-cf_source_dir := camoufox-$(version)-$(release)
+cf_source_dir := camoucat-$(version)-$(release)
 ff_source_tarball := firefox-$(version).source.tar.xz
 
 .PHONY: help fetch setup-minimal setup ff-dbg revert fetch-fonts fonts-extract fonts-check \
@@ -36,7 +36,7 @@ help:
 	@echo "  package-windows     - Package Camoucat for Windows"
 	@echo "  run                 - Run Camoucat"
 	@echo "  path                - Print the path of the built camoucat-bin"
-	@echo "  edit-cfg            - Edit camoufox.cfg"
+	@echo "  edit-cfg            - Edit camoucat.cfg"
 	@echo "  ff-dbg              - Setup vanilla Firefox with minimal patches"
 	@echo "  patch               - Apply a patch"
 	@echo "  unpatch             - Remove a patch"
@@ -79,7 +79,7 @@ setup: setup-minimal
 ff-dbg: setup
 	# Only apply patches to help debug vanilla Firefox
 	make patch ./patches/chromeutil.patch
-	make patch ./patches/camoufox-window-module.patch
+	make patch ./patches/camoucat-window-module.patch
 	echo "LOCAL_INCLUDES += ['/camoucfg']" >> $(cf_source_dir)/dom/base/moz.build
 	touch $(cf_source_dir)/_READY
 	make checkpoint
@@ -209,11 +209,11 @@ run:
 	&& ./mach run $(args)
 
 edit-cfg:
-	@if [ ! -f $(cf_source_dir)/obj-x86_64-pc-linux-gnu/dist/bin/camoufox.cfg ]; then \
-		echo "Error: camoufox.cfg not found. Apply config.patch first."; \
+	@if [ ! -f $(cf_source_dir)/obj-x86_64-pc-linux-gnu/dist/bin/camoucat.cfg ]; then \
+		echo "Error: camoucat.cfg not found. Apply config.patch first."; \
 		exit 1; \
 	fi
-	$(EDITOR) $(cf_source_dir)/obj-x86_64-pc-linux-gnu/dist/bin/camoufox.cfg
+	$(EDITOR) $(cf_source_dir)/obj-x86_64-pc-linux-gnu/dist/bin/camoucat.cfg
 
 check-arg:
 	@if [ -z "$(_ARGS)" ]; then \
@@ -244,7 +244,7 @@ workspace:
 	make patch $(_ARGS)
 
 # The Playwright suite: upstream playwright-python at the tag ci/versions.py
-# resolves for this browser, fetched fresh, plus tests/playwright/camoufox/. The
+# resolves for this browser, fetched fresh, plus tests/playwright/camoucat/. The
 # ci package runs from the repo root. The first run builds a virtualenv under
 # .ci-work/ and is slow; later runs reuse it.
 tests:

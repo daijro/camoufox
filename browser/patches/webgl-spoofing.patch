@@ -4,7 +4,7 @@ index 0000000000..1183efa077
 --- /dev/null
 +++ b/dom/base/WebGLParamsManager.cpp
 @@ -0,0 +1,46 @@
-+/* Camoufox: Per-context WebGL parameter manager */
++/* Camoucat: Per-context WebGL parameter manager */
 +#include "WebGLParamsManager.h"
 +
 +namespace mozilla {
@@ -56,7 +56,7 @@ index 0000000000..06de6922f3
 --- /dev/null
 +++ b/dom/base/WebGLParamsManager.h
 @@ -0,0 +1,27 @@
-+/* Camoufox: Per-context WebGL parameter manager */
++/* Camoucat: Per-context WebGL parameter manager */
 +#ifndef mozilla_dom_WebGLParamsManager_h
 +#define mozilla_dom_WebGLParamsManager_h
 +
@@ -198,7 +198,7 @@ index 097d202297..7c5f00b1e5 100644
  
    const auto& options = notLost->info.options;
  
-+  // Camoufox: context attributes are what the page requested (resolved by the
++  // Camoucat: context attributes are what the page requested (resolved by the
 +  // real context), never a spoofed table -- a page compares them with what it
 +  // asked for, and stock Firefox always agrees with itself.
    result.mAlpha.Construct(options.alpha);
@@ -208,7 +208,7 @@ index 097d202297..7c5f00b1e5 100644
    const auto& state = State();
  
    // -
-+  // Camoufox: only the device's fixed LIMITS come from the spoofed table, and
++  // Camoucat: only the device's fixed LIMITS come from the spoofed table, and
 +  // only where stock Firefox answers the pname at all: WebGL 2 limits on a
 +  // WebGL 2 context, extension limits once the page has enabled the extension.
 +  // Everything else is answered by the real context: live state (bindings,
@@ -293,7 +293,7 @@ index 097d202297..7c5f00b1e5 100644
 +        cached.kind = SpoofedParamKind::Other;
 +      }
 +    }
-+    // Camoufox: these limits stock does not keep client-side; it asks the
++    // Camoucat: these limits stock does not keep client-side; it asks the
 +    // host with a synchronous Msg_GetNumber on every call. A spoofed answer
 +    // still makes that round trip and discards it, so the page's stopwatch
 +    // reads stock's cost, not a table lookup's (getParameter vs isEnabled:
@@ -374,7 +374,7 @@ index 097d202297..7c5f00b1e5 100644
 +      retval.set(StringValue(cx, std::get<std::string>(value), rv));
 +      return;
 +    }
-+    // Camoufox: a null table entry is "not captured for this device", so the
++    // Camoucat: a null table entry is "not captured for this device", so the
 +    // real context answers (an extension constant the page can query after
 +    // getExtension() succeeded must never come back null).
 +  }
@@ -422,7 +422,7 @@ index 097d202297..7c5f00b1e5 100644
    // -
  
    if (!debug) {
-+    // Camoufox: the identity's GPU, when it has one. It stands in for the real
++    // Camoucat: the identity's GPU, when it has one. It stands in for the real
 +    // context's strings only, after stock's fingerprinting-protection checks,
 +    // so RENDERER and the UNMASKED_* strings always name the same GPU.
 +    const auto GetSpoofedRenderer = [&]() -> Maybe<std::string> {
@@ -560,7 +560,7 @@ index 6996d25296..006631d0a9 100644
 +  // Per-context WebGL parameter support
 +  uint32_t GetUserContextId() const;
 +
-+  // Camoufox: the spoofed config read once per context, so a call costs what
++  // Camoucat: the spoofed config read once per context, so a call costs what
 +  // stock's does (a page times getExtension() against its neighbours).
 +  // Nothing() in mSpoofedExtensions: no spoofed list, the real one applies.
 +  mutable bool mSpoofedExtensionsRead = false;

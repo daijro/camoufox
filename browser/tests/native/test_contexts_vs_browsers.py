@@ -1,6 +1,6 @@
 """What a context is, versus what a browser launch is.
 
-Camoufox offers two ways to get an identity, and conflating them is easy:
+Camoucat offers two ways to get an identity, and conflating them is easy:
 
   a **browser** launch carries one fingerprint for its whole process, resolved
   before launch and passed through CAMOU_CONFIG;
@@ -22,7 +22,7 @@ Both halves are contracts worth pinning, and they pull in opposite directions:
 
 The first draft of this file asserted that two *plain* contexts get different
 fingerprints. They do not, by design, and the test failed against a real binary
-the first time it ran. Pinning the contract Camoufox actually offers, rather
+the first time it ran. Pinning the contract Camoucat actually offers, rather
 than the one that sounded right, is the whole point.
 
 These assert isolation and consistency, never specific values: presets are drawn
@@ -38,7 +38,7 @@ import pytest
 
 pytestmark = pytest.mark.asyncio
 
-# Read-only probes. `page.evaluate` in Camoufox reads values; it does not run
+# Read-only probes. `page.evaluate` in Camoucat reads values; it does not run
 # script in the page's world, which is the whole point of the fork.
 PROBES = {
     "userAgent": "navigator.userAgent",
@@ -177,7 +177,7 @@ async def test_a_context_is_internally_coherent(binary):
     assert int(values.get("screenHeight") or 0) > 1, (
         f"screen height is {values.get('screenHeight')!r}. A 1x1 virtual display root "
         "must never clamp the generated screen -- see the `not virtual_display` guards "
-        "in the camoufox package's utils.py."
+        "in the camoucat package's utils.py."
     )
 
 
@@ -200,7 +200,7 @@ async def test_closing_one_context_does_not_disturb_another(binary):
 
 
 # The whole fingerprint a site computes, run by the page itself: Playwright's
-# evaluate runs in Camoufox's isolated world, which may not read audio sample
+# evaluate runs in Camoucat's isolated world, which may not read audio sample
 # data, so the page writes its result into the DOM for the test to read.
 FONT_CANDIDATES = [
     "Arial", "Arial Black", "Calibri", "Cambria", "Candara", "Consolas", "Constantia",
@@ -298,9 +298,9 @@ async def full_fingerprint(page) -> dict:
     APIs exist only in a secure context, which about:blank content is not.
     """
     html = FINGERPRINT_PAGE.replace("FONTS", json.dumps(FONT_CANDIDATES))
-    await page.route("https://fingerprint.camoufox.test/",
+    await page.route("https://fingerprint.camoucat.test/",
                      lambda route: route.fulfill(content_type="text/html", body=html))
-    await page.goto("https://fingerprint.camoufox.test/")
+    await page.goto("https://fingerprint.camoucat.test/")
     for _ in range(60):
         result = await page.evaluate("document.documentElement.dataset.fingerprint || null")
         if result:

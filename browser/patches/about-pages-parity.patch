@@ -7,7 +7,7 @@ index cea04ed..f817d0d 100644
       nsIAboutModule::ALLOW_SCRIPT | nsIAboutModule::HIDE_FROM_ABOUTABOUT |
           nsIAboutModule::IS_SECURE_CHROME_UI},
 -#ifdef MOZ_NORMANDY
-+    // Camoufox: registered as in stock although Normandy is built out (its
++    // Camoucat: registered as in stock although Normandy is built out (its
 +    // content still ships as resource://normandy-content). Without it a page's
 +    // Worker, XHR or stylesheet to about:studies throws synchronously where
 +    // stock fails asynchronously.
@@ -30,7 +30,7 @@ index f76be11..ffe1363 100644
  
 -if buildconfig.substs.get('MOZ_NORMANDY'):
 -    pages += ['studies']
-+# Camoufox: as in stock; see AboutRedirector.cpp.
++# Camoucat: as in stock; see AboutRedirector.cpp.
 +pages += ['studies']
  
  if buildconfig.substs.get('MOZ_SELECTABLE_PROFILES'):
@@ -44,7 +44,7 @@ index 1ec396c..5e5af7f 100644
           nsIAboutModule::HIDE_FROM_ABOUTABOUT},
  #endif
 -#ifdef MOZ_CRASHREPORTER
-+    // Camoufox: registered as in stock although the crash reporter is built out.
++    // Camoucat: registered as in stock although the crash reporter is built out.
 +    // Without it a page's Worker, XHR or stylesheet to about:crashes throws a
 +    // synchronous SecurityError where stock fails asynchronously. The page
 +    // itself ships either way (toolkit/crashreporter/jar.mn).
@@ -64,7 +64,7 @@ index 1f86eca..5bcb9e2 100644
      about_pages.append('addons')
 -if defined('MOZ_CRASHREPORTER'):
 -    about_pages.append('crashes')
-+# Camoufox: as in stock; see nsAboutRedirector.cpp.
++# Camoucat: as in stock; see nsAboutRedirector.cpp.
 +about_pages.append('crashes')
  if buildconfig.substs['MOZ_WIDGET_TOOLKIT'] != 'android':
      about_pages.append('profiles')

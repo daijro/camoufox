@@ -13,7 +13,7 @@ them too, for the claimed platform:
     hardwareConcurrency        left as spoofed: not a baseline target
 
 The launchers add privacy.resistFingerprinting's three canvas targets to the
-baseline overrides for an identity on another OS (the camoufox
+baseline overrides for an identity on another OS (the camoucat
 package's host_rendering.py). Readback must then be random, as in LibreWolf; without
 them it must be what the machine renders, every time.
 
@@ -26,7 +26,7 @@ Run from any venv that has playwright:
     python browser/tests/playwright/patches/baseline-protections.py --binary /path/to/camoucat-bin
 
 Which binary is tested, in order of precedence:
-    --binary <path> | $CAMOUFOX_EXECUTABLE_PATH | $CAMOUFOX_BINARY | the in-tree build
+    --binary <path> | $CAMOUCAT_EXECUTABLE_PATH | $CAMOUCAT_BINARY | the in-tree build
 """
 
 import asyncio
@@ -46,7 +46,7 @@ SCREEN = {"screen.width": 1920, "screen.height": 1080}
 # A configured available rect that no platform's baseline protection reports.
 AVAIL = {"screen.availLeft": 0, "screen.availTop": 0, "screen.availWidth": 1900, "screen.availHeight": 1000}
 
-ORIGIN = "https://camoufox.test/"
+ORIGIN = "https://camoucat.test/"
 # The probe runs as the page's own script: an isolated-world evaluate cannot
 # read getImageData's pixels through the Xray.
 PAGE = r"""<!doctype html><script>
@@ -57,7 +57,7 @@ PAGE = r"""<!doctype html><script>
   const gradient = ctx.createLinearGradient(0, 0, 200, 0);
   gradient.addColorStop(0, '#c33'); gradient.addColorStop(1, '#33c');
   ctx.fillStyle = gradient; ctx.fillRect(0, 0, 200, 60);
-  ctx.fillStyle = '#fff'; ctx.font = '20px sans-serif'; ctx.fillText('Camoufox 1.2.3', 10, 38);
+  ctx.fillStyle = '#fff'; ctx.font = '20px sans-serif'; ctx.fillText('Camoucat 1.2.3', 10, 38);
   const hash = async () => Array.from(new Uint8Array(await crypto.subtle.digest(
       'SHA-256', ctx.getImageData(0, 0, 200, 60).data))).map(b => b.toString(16).padStart(2, '0')).join('');
   const worker = new Worker(URL.createObjectURL(new Blob(

@@ -15,7 +15,7 @@ index b6696c70c4..57ce1586db 100644
    // We activate bundled fonts if the pref is > 0 (on) or < 0 (auto), only an
    // explicit value of 0 (off) will disable them.
 -  if (StaticPrefs::gfx_bundled_fonts_activate_AtStartup() != 0) {
-+  // Camoufox: a native macOS identity uses the real system fonts only; the
++  // Camoucat: a native macOS identity uses the real system fonts only; the
 +  // bundle is for identities of other OSes (see font-hijacker.patch).
 +  const bool camouNativeIdentity =
 +      MaskConfig::GetSpoofedOS() == MaskConfig::SpoofedOS::MacOS;
@@ -28,10 +28,10 @@ index b6696c70c4..57ce1586db 100644
    AddFamily(nameUtf8, GetVisibilityForFamily(nameUtf8));
  }
  
-+// Camoufox: a face whose PostScript name starts with "." is a hidden macOS
++// Camoucat: a face whose PostScript name starts with "." is a hidden macOS
 +// system font. WebRender loads those by name in the GPU process and gets the
 +// host's copy, while the parent shaped the text with the bundled one, so every
-+// glyph id points at a different glyph (daijro/camoufox#918). Pages never see
++// glyph id points at a different glyph (daijro/camoucat#918). Pages never see
 +// hidden faces and the host always has its own. Fonts register per file, so a
 +// collection holding one is skipped whole; all of those are macOS fonts.
 +static bool HasHiddenSystemFace(CFArrayRef aDescriptors) {
@@ -76,7 +76,7 @@ index b6696c70c4..57ce1586db 100644
    // Reset our string length to match the actual C string we got, which will
    // usually be much shorter than the maximal buffer we allocated.
    key.Truncate(strlen(key.get()));
-+  // Camoufox: keep the family name for the caller. A CTFontEntry built here
++  // Camoucat: keep the family name for the caller. A CTFontEntry built here
 +  // carries none, and gfxUserFontSet holds a local() source to the spoofed font
 +  // list by the RESOLVED family: with an empty name every local() face failed
 +  // with NetworkError on macOS, installed and allowed or not.
@@ -115,7 +115,7 @@ index a804e7154b..469f89861f 100644
    // We activate bundled fonts if the pref is > 0 (on) or < 0 (auto), only an
    // explicit value of 0 (off) will disable them.
    TimeStamp start1 = TimeStamp::Now();
-+  // Camoufox: a native Windows identity keeps only the fonts stock Firefox
++  // Camoucat: a native Windows identity keeps only the fonts stock Firefox
 +  // bundles (BundledFontFileEnumerator filters the directory).
    if (StaticPrefs::gfx_bundled_fonts_activate_AtStartup() != 0) {
      RefPtr<IDWriteFactory> factory = Factory::EnsureDWriteFactory();
@@ -124,18 +124,18 @@ index a804e7154b..469f89861f 100644
    nsCOMPtr<nsIFile> mFontDir;
    nsCOMPtr<nsIDirectoryEnumerator> mEntries;
    nsCOMPtr<nsISupports> mCurrent;
-+  // Camoufox: see the constructor.
++  // Camoucat: see the constructor.
 +  bool mStockFilesOnly = false;
  };
  
-+// Camoufox: the fonts/ directory holds Firefox's own bundled font AND the font
-+// sets camoufox ships for identities of other OSes. A native Windows identity,
++// Camoucat: the fonts/ directory holds Firefox's own bundled font AND the font
++// sets camoucat ships for identities of other OSes. A native Windows identity,
 +// and a launch that claims no OS and so presents this host's (#1045),
 +// must use the real system fonts, so those sets stay inactive -- but skipping
 +// the whole directory (as this patch once did) also dropped Twemoji Mozilla,
 +// the emoji font stock Firefox bundles and names first in font.name-list.emoji:
 +// emoji rendered through Segoe UI Emoji and flag sequences drew nothing (stock
-+// Win11: colour flag, 54 colours; camoufox: ink 0). Keep exactly what a stock
++// Win11: colour flag, 54 colours; camoucat: ink 0). Keep exactly what a stock
 +// Windows build ships in fonts/.
 +static bool IsStockBundledFontFile(nsISupports* aEntry) {
 +  nsCOMPtr<nsIFile> file = do_QueryInterface(aEntry);
@@ -203,8 +203,8 @@ index 4b4d7b7382..cf4fa5077f 100644
 +  if (mBundledFontsPath.IsEmpty()) {
 +    return;
 +  }
-+  // Camoufox: fonts/ holds Firefox's own bundled font (Twemoji Mozilla) and,
-+  // in subdirectories, the font sets camoufox ships for each OS. The launcher's
++  // Camoucat: fonts/ holds Firefox's own bundled font (Twemoji Mozilla) and,
++  // in subdirectories, the font sets camoucat ships for each OS. The launcher's
 +  // fonts.conf scans exactly the subdirectories the identity's OS reads, but
 +  // FcConfigAppFontAddDir is recursive, so it added every OS's set to every
 +  // launch: a Windows identity's "Arial" family held macOS's regular Arial
@@ -274,7 +274,7 @@ index 849b3af462..164c33448d 100644
      uint32_t aNextCh, Script aRunScript, FontPresentation aPresentation,
      const gfxFontStyle* aMatchStyle, uint32_t& aCmapCount,
      FontFamily& aMatchedFamily) {
-+  // Camoufox: the spoofed font list must NOT force the cmap path. Forcing it
++  // Camoucat: the spoofed font list must NOT force the cmap path. Forcing it
 +  // skips every family whose charmap is not loaded yet (in a content process
 +  // the async branch below only schedules a load and continues), so a character
 +  // that Gecko's script-based CommonFontFallback table does not cover gets no
@@ -293,7 +293,7 @@ index 849b3af462..164c33448d 100644
      gfxFontEntry* fe = PlatformGlobalFontFallback(
          aFontVisibilityProvider, aCh, aRunScript, aMatchStyle, aMatchedFamily);
 -    if (fe) {
-+    // Camoufox: the platform picked this family for us, so it has to pass the
++    // Camoucat: the platform picked this family for us, so it has to pass the
 +    // same mask the cmap loops below apply. If it does not, fall through to
 +    // those loops rather than rendering a hidden family.
 +    bool fallbackBlocked = false;
@@ -342,7 +342,7 @@ index 849b3af462..164c33448d 100644
        aFontVisibilityProvider ? aFontVisibilityProvider->GetFontVisibility()
                                : FontVisibility::User;
  
-+  // Camoufox: content only ever resolves families from the spoofed font list.
++  // Camoucat: content only ever resolves families from the spoofed font list.
 +  if (MaskedFontListBlocks(aFontVisibilityProvider, key)) {
 +    return false;
 +  }
@@ -358,10 +358,10 @@ index 4719c99e05..7c4948214f 100644
      return mFontFamilyWhitelistActive;
    };
  
-+  // Camoufox: the spoofed "fonts" allowlist is applied when a family is looked
++  // Camoucat: the spoofed "fonts" allowlist is applied when a family is looked
 +  // up rather than by pruning the process-wide (and cross-process shared) font
 +  // list, so that the browser's own chrome UI keeps the host's real UI fonts.
-+  // See daijro/camoufox#695.
++  // See daijro/camoucat#695.
 +  //
 +  // MaskedFontListAppliesTo: is aFontVisibilityProvider subject to the mask?
 +  // MaskedFontListBlocks: ...and is aLowercaseFamily absent from it?
@@ -382,7 +382,7 @@ index 54433dc950..ef04e92585 100644
          fe = gfxPlatform::GetPlatform()->LookupLocalFont(
              fontSet->GetFontVisibilityProvider(), currSrc.mLocalName, Weight(),
              Width(), SlantStyle());
-+        // Camoufox: a local() source that resolves to a family outside the
++        // Camoucat: a local() source that resolves to a family outside the
 +        // spoofed font list must behave exactly like a font that is not
 +        // installed -- the next src is tried and the face ends up in error
 +        // with the same NetworkError a real miss produces. Filtering by the

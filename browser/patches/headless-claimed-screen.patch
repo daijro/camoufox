@@ -17,7 +17,7 @@ index 02bd76ba38..ee9f8fc12c 100644
    AutoTArray<RefPtr<Screen>, 1> screenList;
    LayoutDeviceIntRect rect = GetScreenRect();
 +  LayoutDeviceIntRect availRect = rect;
-+  // Camoufox: the screen is the one the identity claims, not the fixed
++  // Camoucat: the screen is the one the identity claims, not the fixed
 +  // 1366x768 above. Firefox keeps popups (a date picker next to its input),
 +  // window.open and fullscreen inside this screen, and the window itself is
 +  // placed at the identity's window.screenX/screenY, so a window placed past

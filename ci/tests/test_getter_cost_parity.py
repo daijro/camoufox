@@ -10,8 +10,8 @@ RENDERER = "G.getParameter(37446)"
 CONTROL_NS = 31.0
 
 
-def judge(expr, stock_ns, camoufox_ns):
-    return guard.judge(expr, stock_ns, camoufox_ns, CONTROL_NS, CONTROL_NS)
+def judge(expr, stock_ns, camoucat_ns):
+    return guard.judge(expr, stock_ns, camoucat_ns, CONTROL_NS, CONTROL_NS)
 
 
 def test_the_renderer_round_trip_swinging_either_way_passes():

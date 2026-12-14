@@ -1,10 +1,10 @@
 """
 Verify humanized input in the browser: myuri's smart actions, run by the
-launcher (the camoufox package's _humanize_playwright.py), reach the page as
+launcher (the camoucat package's _humanize_playwright.py), reach the page as
 trusted events, and a part the caller replaces runs in myuri's place.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/humanize.py
+    CAMOUCAT_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/humanize.py
 Against an unpackaged objdir build, run `make stage-fonts` first.
 
 What PASS means:
@@ -29,7 +29,7 @@ import sys
 from camoucat.async_api import AsyncCamoucat
 from camoucat.humanize import myuri
 
-EXECUTABLE_PATH = os.environ.get("CAMOUFOX_EXECUTABLE_PATH")
+EXECUTABLE_PATH = os.environ.get("CAMOUCAT_EXECUTABLE_PATH")
 
 BODY = """<body style="margin:0;height:5000px">
   <input id="name" style="position:absolute;left:40px;top:120px;width:200px">

@@ -3,7 +3,7 @@ A window whose iframe was removed answers what stock's does, not the identity's.
 
 A removed iframe's window has no pres context and no widget. Stock Firefox then
 answers devicePixelRatio 1 and navigator.maxTouchPoints 0, whatever the screen
-(measured on Windows at 250 % and on Linux). Camoufox answered the identity's
+(measured on Windows at 250 % and on Linux). Camoucat answered the identity's
 devicePixelRatio and touch points there (fingerprint-injection.patch,
 zz-stock-cost-parity.patch), so a page that kept a removed frame's window read
 a value no stock browser gives.

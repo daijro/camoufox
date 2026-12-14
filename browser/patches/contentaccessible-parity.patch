@@ -1,7 +1,7 @@
-Camoufox: the content-reachable file set must match a stock Firefox release.
+Camoucat: the content-reachable file set must match a stock Firefox release.
 
 Twelve chrome/resource packages are flagged contentaccessible=yes, so any page
-can load their files as subresources and a file Camoufox adds or drops there is
+can load their files as subresources and a file Camoucat adds or drops there is
 a one-line build tell.
 
 chrome://global/content/crashes.{html,js,css} were absent, because
@@ -10,7 +10,7 @@ JAR_MANIFESTS entry is outside that moz.build guard, so shipping the three
 content files does not build or enable the crash reporter.
 
 The other tell this patch used to cover, browser-development-helpers.js, is
-gone at the source: Camoufox builds with MOZILLA_OFFICIAL (assets/base.mozconfig),
+gone at the source: Camoucat builds with MOZILLA_OFFICIAL (assets/base.mozconfig),
 which drops it exactly as stock does.
 
 Guard: browser/tests/playwright/patches/contentaccessible-parity.py.

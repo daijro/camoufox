@@ -48,7 +48,7 @@ index f2b647c364..c74c8161de 100644
    // Ok, we're supposed to be proxy_only, but only if a proxy is configured.
    // Let's just see if the document was loaded via a proxy.
  
-+  // Camoufox: Juggler's proxies, per context and for the browser, are not in
++  // Camoucat: Juggler's proxies, per context and for the browser, are not in
 +  // network.proxy.*. Without one the document chain and the prefs decide, so
 +  // a direct launch stays direct.
 +  if (mWindow && WebRTCIPManager::IsProxied(
@@ -56,6 +56,6 @@ index f2b647c364..c74c8161de 100644
 +    return true;
 +  }
 +
-   // Camoufox: about:blank, srcdoc, blob: and data: documents have no HTTP
+   // Camoucat: about:blank, srcdoc, blob: and data: documents have no HTTP
    // channel, so stock gathers in them as if no proxy were set, and STUN
    // leaves around the proxy from the real address. They run for the document

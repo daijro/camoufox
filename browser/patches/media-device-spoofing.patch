@@ -28,7 +28,7 @@ index 07725888a4..043d67c750 100644
                  aAudioInputType == dom::MediaSourceEnum::Other);
    const bool forceFakes = aFlags.contains(EnumerationFlag::ForceFakes);
 -  const bool fakeByPref = Preferences::GetBool("media.navigator.streams.fake");
-+  // Camoufox: a spoofed device list is served by the fake engine so that
++  // Camoucat: a spoofed device list is served by the fake engine so that
 +  // enumerateDevices(), getUserMedia() tracks and their settings all agree.
 +  const bool fakeByPref =
 +      Preferences::GetBool("media.navigator.streams.fake") ||
@@ -41,7 +41,7 @@ index 07725888a4..043d67c750 100644
    RefPtr<MediaEngine> fakeBackend, realBackend;
    if (aParams.HasFakeCams() || aParams.HasFakeMics()) {
 -    fakeBackend = new MediaEngineFake();
-+    // Camoufox: a page's own getUserMedia({fake: true}) gets stock's generic
++    // Camoucat: a page's own getUserMedia({fake: true}) gets stock's generic
 +    // fake devices, never the identity's.
 +    fakeBackend = new MediaEngineFake(
 +        !aParams.mFlags.contains(EnumerationFlag::ForceFakes));
@@ -55,7 +55,7 @@ index 07725888a4..043d67c750 100644
 -    MOZ_ASSERT(realBackend);
 -    realBackend->EnumerateDevices(MediaSourceEnum::Other,
 -                                  MediaSinkEnum::Speaker, &outputs);
-+    // Camoufox: the identity's speakers come from the fake engine too.
++    // Camoucat: the identity's speakers come from the fake engine too.
 +    RefPtr<MediaEngine> speakerBackend = realBackend;
 +    if (MaskConfig::GetBool("mediaDevices:enabled")) {
 +      if (!fakeBackend) {
@@ -104,7 +104,7 @@ index 3dac2943b3..8f6b3f363d 100644
    }
    dom::MediaDeviceKind Kind() const { return mRawDevice->mKind; }
    bool IsFake() const { return mRawDevice->mIsFake; }
-+  // Camoufox: a fake device that stands in for the identity's real hardware.
++  // Camoucat: a fake device that stands in for the identity's real hardware.
 +  bool IsIdentityDevice() const;
    const nsString& RawID() { return mRawDevice->mRawID; }
    const dom::MediaTrackConstraints& Constraints() const;
@@ -141,7 +141,7 @@ index b87d8c5659..a1a73bfa62 100644
    using IsScary = MediaDevice::IsScary;
    using OsPromptable = MediaDevice::OsPromptable;
  
-+  // Camoufox: the identity's devices. Counts from mediaDevices:{micros,
++  // Camoucat: the identity's devices. Counts from mediaDevices:{micros,
 +  // webcams,speakers}; labels and groups from the aligned *Labels / *Groups
 +  // lists (a sound card's microphone and speakers share a group, a webcam
 +  // and its microphone share one, as their groupId does on a real machine).
@@ -217,12 +217,12 @@ index cd9c407af5..0bcfe65c0c 100644
  class MediaEngineFake : public MediaEngine {
   public:
 -  MediaEngineFake();
-+  // Camoufox: aIdentityDevices -- enumerate the identity's devices
++  // Camoucat: aIdentityDevices -- enumerate the identity's devices
 +  // (mediaDevices:*) when they are enabled. False for a page's own
 +  // getUserMedia({fake: true}), which gets stock's generic fake devices.
 +  explicit MediaEngineFake(bool aIdentityDevices = true);
 +
-+  // Camoufox: whether this engine serves the identity's devices, which stand in
++  // Camoucat: whether this engine serves the identity's devices, which stand in
 +  // for real hardware (they prompt, count as capturing and expose labels).
 +  bool ServesIdentityDevices() const;
  
