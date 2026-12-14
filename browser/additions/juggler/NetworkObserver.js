@@ -27,6 +27,9 @@ const StorageStream = CC('@mozilla.org/storagestream;1', 'nsIStorageStream', 'in
 // Cap response storage with 100Mb per tracked tab.
 const MAX_RESPONSE_STORAGE_SIZE = 100 * 1024 * 1024;
 
+// Firefox keeps far fewer pages than this in the bfcache.
+const MAX_DOCUMENT_EXCHANGES = 50;
+
 const pageNetworkSymbol = Symbol('PageNetwork');
 
 export class PageNetwork {
@@ -53,6 +56,47 @@ export class PageNetwork {
     // This is requestId => NetworkRequest map, only contains requests that are
     // awaiting interception action (abort, resume, fulfill) over the protocol.
     this._interceptedRequests = new Map();
+    // requestId => the events told of a request for the page's own document.
+    this._documentExchanges = new Map();
+    helper.on(this, PageNetwork.Events.Request, request => {
+      if (request.cause !== 'TYPE_DOCUMENT')
+        return;
+      this._documentExchanges.set(request.requestId, { request });
+      if (this._documentExchanges.size > MAX_DOCUMENT_EXCHANGES)
+        this._documentExchanges.delete(this._documentExchanges.keys().next().value);
+    });
+    helper.on(this, PageNetwork.Events.Response, response => {
+      const exchange = this._documentExchanges.get(response.requestId);
+      if (exchange)
+        exchange.response = response;
+    });
+    helper.on(this, PageNetwork.Events.RequestFinished, finished => {
+      const exchange = this._documentExchanges.get(finished.requestId);
+      if (exchange)
+        exchange.finished = finished;
+    });
+  }
+
+  // A page that returns from the bfcache asks the network for nothing, and the
+  // driver takes a navigation's response from its request: go_back() had none.
+  // Tells the document's request again, for the navigation that brought it back.
+  replayDocument(navigationId, restoredNavigationId) {
+    const exchange = [...this._documentExchanges.values()].findLast(({ request }) => request.navigationId === navigationId);
+    if (!exchange?.response || !exchange.finished)
+      return;
+    const { requestId: oldId, frameId } = exchange.request;
+    const requestId = `${oldId}-${restoredNavigationId}`;
+    this._documentExchanges.delete(oldId);
+    this._responseStorage.shareResponse(oldId, requestId);
+    this.emit(PageNetwork.Events.Request, {
+      ...exchange.request,
+      requestId,
+      navigationId: restoredNavigationId,
+      isIntercepted: false,
+      redirectedFrom: undefined,
+    }, frameId);
+    this.emit(PageNetwork.Events.Response, { ...exchange.response, requestId, fromCache: true }, frameId);
+    this.emit(PageNetwork.Events.RequestFinished, { ...exchange.finished, requestId }, frameId);
   }
 
   setExtraHTTPHeaders(headers) {
@@ -1052,6 +1096,12 @@ class ResponseStorage {
           break;
       }
     }
+  }
+
+  shareResponse(requestId, otherRequestId) {
+    const response = this._responses.get(requestId);
+    if (response)
+      this._responses.set(otherRequestId, response);
   }
 
   getBase64EncodedResponse(requestId) {

@@ -34,7 +34,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import own_address, resolve_binary  # noqa: E402
 
-PAGE = b"<!doctype html><title>page</title>"
+# No favicon: the direct page's could arrive late enough to count as the proxied page's.
+PAGE = b"<!doctype html><title>page</title><link rel=icon href=data:,>"
 # Long enough for a preconnect behind a finished load to reach the listener.
 SETTLE_SECONDS = 1
 

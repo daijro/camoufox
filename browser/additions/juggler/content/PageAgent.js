@@ -50,7 +50,7 @@ class WorkerData {
 }
 
 export class PageAgent {
-  constructor(browserChannel, frameTree) {
+  constructor(browserChannel, frameTree, {restored = false} = {}) {
     this._browserChannel = browserChannel;
     this._browserPage = browserChannel.connect('page');
     this._frameTree = frameTree;
@@ -64,18 +64,25 @@ export class PageAgent {
     // Dispatch frameAttached events for all initial frames
     for (const frame of this._frameTree.frames()) {
       this._onFrameAttached(frame);
+      // The process its document is in reports the rest.
+      if (!frame.docShell())
+        continue;
+      if (restored)
+        frame.restoredFromBFCache();
       if (frame.url())
         this._onNavigationCommitted(frame);
       if (frame.pendingNavigationId())
         this._onNavigationStarted(frame);
     }
 
+    // Contexts and workers of the agents before these.
+    this._browserPage.emit('runtimeExecutionContextsCleared', {});
+
     // Report created workers.
     for (const worker of this._frameTree.workers())
       this._onWorkerCreated(worker);
 
     // Report execution contexts.
-    this._browserPage.emit('runtimeExecutionContextsCleared', {});
     for (const context of this._runtime.executionContexts())
       this._onExecutionContextCreated(context);
 
@@ -91,6 +98,13 @@ export class PageAgent {
       if (mainFrame.url() === 'about:blank' && readyState === 'complete')
         this._emitAllEvents(this._frameTree.mainFrame());
     }
+    if (restored) {
+      // Innermost first, as they loaded.
+      for (const frame of this._frameTree.frames().reverse()) {
+        if (frame.domWindow()?.document.readyState === 'complete')
+          this._emitAllEvents(frame);
+      }
+    }
 
     this._eventListeners = [
       helper.addObserver(this._linkClicked.bind(this, false), 'juggler-link-click'),
@@ -98,6 +112,10 @@ export class PageAgent {
       helper.addObserver(this._onWindowOpenInNewContext.bind(this), 'juggler-window-open-in-new-context'),
       helper.addObserver(this._filePickerShown.bind(this), 'juggler-file-picker-shown'),
       helper.addObserver(this._onDocumentOpenLoad.bind(this), 'juggler-document-open-loaded'),
+      ...['content', 'chrome'].flatMap(kind => [  // 'chrome': about:config and Firefox's other privileged pages
+        helper.addObserver(this._onDocumentEvent.bind(this, 'DOMContentLoaded'), kind + '-document-interactive'),
+        helper.addObserver(this._onDocumentEvent.bind(this, 'load'), kind + '-document-loaded'),
+      ]),
       helper.on(this._frameTree, 'frameattached', this._onFrameAttached.bind(this)),
       helper.on(this._frameTree, 'framedetached', this._onFrameDetached.bind(this)),
       helper.on(this._frameTree, 'navigationstarted', this._onNavigationStarted.bind(this)),
@@ -150,6 +168,10 @@ export class PageAgent {
         dispatchTouchEvent: this._dispatchTouchEvent.bind(this),
         dispatchTapEvent: this._dispatchTapEvent.bind(this),
         getContentQuads: this._getContentQuads.bind(this),
+        mapQuadsFromFrame: this._mapQuadsFromFrame.bind(this),
+        scrollFrameRectIntoView: this._scrollFrameRectIntoView.bind(this),
+        remoteFrameAtPoint: this._remoteFrameAtPoint.bind(this),
+        focusedRemoteFrame: this._focusedRemoteFrame.bind(this),
         getFullAXTree: this._getFullAXTree.bind(this),
         insertText: this._insertText.bind(this),
         scrollIntoViewIfNeeded: this._scrollIntoViewIfNeeded.bind(this),
@@ -218,6 +240,9 @@ export class PageAgent {
   }
 
   _linkClicked(sync, anchorElement) {
+    // A page's links, not its frames'.
+    if (this._frameTree.isSubtree())
+      return;
     // Firefox 152 renamed `ownerGlobal` to `documentGlobal` on nodes.
     if ((anchorElement.documentGlobal || anchorElement.ownerGlobal).docShell !== this._docShell)
       return;
@@ -244,26 +269,34 @@ export class PageAgent {
 
   _findFrameForNode(node) {
     return this._frameTree.frames().find(frame => {
-      const doc = frame.domWindow().document;
-      return node === doc || node.ownerDocument === doc;
+      const doc = frame.domWindow()?.document;
+      return doc && (node === doc || node.ownerDocument === doc);
     });
   }
 
-  onWindowEvent(event) {
-    if (event.type !== 'DOMContentLoaded' && event.type !== 'load')
-      return;
+  // The notifications Firefox sends just before it fires DOMContentLoaded and
+  // load, not the events: an event handed to Juggler gets its reflector in the
+  // page's window, which defines `Event` there (components/Juggler.js).
+  _onDocumentEvent(name, document) {
     // Firefox 152: `ownerGlobal` may be null here; fall back to `defaultView`.
-    const win = event.target.ownerGlobal || event.target.defaultView;
-    if (!win)
-      return;
-    const docShell = win.docShell;
-    const frame = this._frameTree.frameForDocShell(docShell);
+    const win = document.ownerGlobal || document.defaultView;
+    const frame = win && this._frameTree.frameForDocShell(win.docShell);
     if (!frame)
       return;
     this._browserPage.emit('pageEventFired', {
       frameId: frame.id(),
-      name: event.type,
+      name,
     });
+    // The page Firefox shows for an empty 4xx or 5xx response is opened while
+    // that response's own load ends, and the load of the page never does: its
+    // readyState stays 'interactive' (stock Firefox too). It is all there by
+    // now, and a navigation to it would wait for load until it times out.
+    if (name === 'DOMContentLoaded' && /^about:neterror\?e=(httpErrorPage|serverError)&/.test(document.documentURI)) {
+      this._browserPage.emit('pageEventFired', {
+        frameId: frame.id(),
+        name: 'load',
+      });
+    }
   }
 
   _onRuntimeError({ executionContext, message, stack, location }) {
@@ -294,6 +327,7 @@ export class PageAgent {
     this._browserPage.emit('pageNavigationStarted', {
       frameId: frame.id(),
       navigationId: frame.pendingNavigationId(),
+      name: frame.name(),
     });
   }
 
@@ -303,7 +337,7 @@ export class PageAgent {
       navigationId,
       errorText,
     });
-    if (!frame._initialNavigationDone && frame !== this._frameTree.mainFrame())
+    if (!frame._initialNavigationDone && (frame !== this._frameTree.mainFrame() || this._frameTree.isSubtree()))
       this._emitAllEvents(frame);
     frame._initialNavigationDone = true;
   }
@@ -319,6 +353,7 @@ export class PageAgent {
     this._browserPage.emit('pageNavigationCommitted', {
       frameId: frame.id(),
       navigationId: frame.lastCommittedNavigationId() || undefined,
+      restoredFrom: frame.restoredFromNavigationId() || undefined,
       url: frame.url(),
       name: frame.name(),
     });
@@ -329,6 +364,7 @@ export class PageAgent {
     this._browserPage.emit('pageFrameAttached', {
       frameId: frame.id(),
       parentFrameId: frame.parentFrame() ? frame.parentFrame().id() : undefined,
+      name: frame.name(),
     });
   }
 
@@ -359,7 +395,7 @@ export class PageAgent {
       throw new Error('Failed to find frame with id = ' + frameId);
     let unsafeObject;
     if (!objectId) {
-      unsafeObject = frame.domWindow().frameElement;
+      unsafeObject = frame._browsingContext.embedderElement;
     } else {
       unsafeObject = frame.unsafeObject(objectId);
     }
@@ -421,17 +457,16 @@ export class PageAgent {
     const unsafeObject = frame.unsafeObject(objectId);
     const browsingContextGroup = frame.docShell().browsingContext.group;
     const frames = this._frameTree.allFramesInBrowsingContextGroup(browsingContextGroup);
-    let contentFrame;
+    // The frame in a frame element, whichever process its document is in.
+    const contentFrameId = unsafeObject.contentWindow ? helper.browsingContextToFrameId(unsafeObject.browsingContext) : undefined;
     let ownerFrame;
     for (const frame of frames) {
-      if (unsafeObject.contentWindow && frame.docShell() === unsafeObject.contentWindow.docShell)
-        contentFrame = frame;
       const document = frame.domWindow().document;
       if (unsafeObject === document || unsafeObject.ownerDocument === document)
         ownerFrame = frame;
     }
     return {
-      contentFrameId: contentFrame ? contentFrame.id() : undefined,
+      contentFrameId,
       ownerFrameId: ownerFrame ? ownerFrame.id() : undefined,
     };
   }
@@ -449,6 +484,67 @@ export class PageAgent {
       unsafeObject.scrollRectIntoViewIfNeeded(rect.x, rect.y, rect.width, rect.height);
     else
       throw new Error('Node does not have a layout object');
+  }
+
+  // The four below place a frame that lives in another process (PageHandler.js).
+
+  _embedder(frameId) {
+    const element = this._frameTree.frame(frameId)?._browsingContext.embedderElement;
+    if (!element)
+      throw new Error('Failed to find frame with id = ' + frameId);
+    return element;
+  }
+
+  // Quads in the frame's viewport, in this process's root viewport.
+  _mapQuadsFromFrame({frameId, quads}) {
+    const embedder = this._embedder(frameId);
+    const box = frameBox(embedder, this._frameTree.mainFrame().domWindow().document);
+    if (!box)
+      return {quads: []};
+    const map = ({x, y}) => box.toOuter(x, y);
+    return {quads: quads.map(({p1, p2, p3, p4}) => ({p1: map(p1), p2: map(p2), p3: map(p3), p4: map(p4)}))};
+  }
+
+  // A rect in the frame's viewport; without one, all of the frame.
+  _scrollFrameRectIntoView({frameId, rect}) {
+    const embedder = this._embedder(frameId);
+    const origin = rect && embedder.getBoxQuads({box: 'content', relativeTo: embedder})[0]?.p1;
+    if (origin)
+      embedder.scrollRectIntoViewIfNeeded(rect.x + origin.x, rect.y + origin.y, rect.width, rect.height);
+    else
+      embedder.scrollRectIntoViewIfNeeded(-1, -1, -1, -1);
+  }
+
+  // The frame in another process at a point of this process's root viewport,
+  // and the point in it. Null when what is there is in this process.
+  _remoteFrameAtPoint({x, y}) {
+    let win = this._frameTree.mainFrame().domWindow();
+    while (true) {
+      let element = win.windowUtils.elementFromPoint(x, y, false /* aIgnoreRootScrollFrame */, true /* aFlushLayout */);
+      for (let root; (root = element?.openOrClosedShadowRoot);) {
+        const inner = root.elementFromPoint(x, y);
+        if (!inner || inner === element)
+          break;
+        element = inner;
+      }
+      const frame = element?.browsingContext;
+      if (!frame)
+        return null;
+      const box = frameBox(element, win.document);
+      if (!box)
+        return null;
+      ({x, y} = box.toInner(x, y));
+      if (!frame.docShell?.domWindow)
+        return {frameId: helper.browsingContextToFrameId(frame), x, y};
+      win = frame.docShell.domWindow;
+    }
+  }
+
+  // The frame in another process that has this root's focus, or null.
+  _focusedRemoteFrame() {
+    const element = Services.focus.getFocusedElementForWindow(this._frameTree.mainFrame().domWindow(), true, {});
+    const frame = element?.browsingContext;
+    return frame && !frame.docShell ? helper.browsingContextToFrameId(frame) : null;
   }
 
   _getNodeBoundingBox(unsafeObject) {
@@ -614,8 +710,11 @@ export class PageAgent {
       : undefined;
   }
 
+  // Whether there is a drag here to take the event.
   async _dispatchDragEvent({type, x, y, modifiers}) {
     const session = this._getCurrentDragSession();
+    if (!session)
+      return false;
     const dropEffect = session.dataTransfer.dropEffect;
 
     if (type === 'drag') {
@@ -623,7 +722,7 @@ export class PageAgent {
       win.windowUtils.jugglerSendMouseEvent(
         'drag', x, y, 0, 0, modifiers, false, 0.0, win.MouseEvent.MOZ_SOURCE_MOUSE,
         true, false, 0, win.windowUtils.DEFAULT_MOUSE_POINTER_ID, false);
-      return;
+      return true;
     }
     if ((type === 'drop' && dropEffect !== 'none') || type ===  'dragover') {
       const win = this._frameTree.mainFrame().domWindow();
@@ -643,14 +742,14 @@ export class PageAgent {
         win.windowUtils.DEFAULT_MOUSE_POINTER_ID /* pointerIdentifier */,
         false /*disablePointerEvent*/,
       );
-      return;
+      return true;
     }
     if (type === 'dragend') {
       const session = this._getCurrentDragSession();
       session?.endDragSession(true);
       await this._afterFrame();
-      return;
     }
+    return true;
   }
 
   // A frame after the drag session ends, by when the page has its pointer back:
@@ -894,6 +993,42 @@ const keyInterval = () => normalDelay(238.66, 111.6, 80);
 // 35-90 ms and 20-65 ms draws they replaced, with those floors.
 const modifierLead = () => normalDelay(62.5, 16, 35);
 const modifierTrail = () => normalDelay(42.5, 13, 20);
+
+// Maps between a frame's viewport and that of `document`, through whatever
+// transforms its element has. Null for a frame with no box.
+function frameBox(element, document) {
+  const quad = element.getBoxQuads({box: 'content', relativeTo: document})[0];
+  if (!quad)
+    return null;
+  // The viewport fills the content box; its size is the box's before transforms.
+  const own = element.getBoxQuads({box: 'content', relativeTo: element})[0].getBounds();
+  if (!own.width || !own.height)
+    return null;
+  // The projective map from the unit square to the quad (Heckbert, "Fundamentals
+  // of Texture Mapping", 1989): under perspective() the quad is no parallelogram.
+  const {p1, p2, p3, p4} = quad;
+  const dx1 = p2.x - p3.x, dy1 = p2.y - p3.y;
+  const dx2 = p4.x - p3.x, dy2 = p4.y - p3.y;
+  const sx = p1.x - p2.x + p3.x - p4.x, sy = p1.y - p2.y + p3.y - p4.y;
+  const area = dx1 * dy2 - dx2 * dy1;
+  if (!area)
+    return null;
+  const g = (sx * dy2 - dx2 * sy) / area, h = (dx1 * sy - sx * dy1) / area;
+  const a = p2.x - p1.x + g * p2.x, b = p4.x - p1.x + h * p4.x, c = p1.x;
+  const d = p2.y - p1.y + g * p2.y, e = p4.y - p1.y + h * p4.y, f = p1.y;
+  return {
+    toOuter: (x, y) => {
+      const u = x / own.width, v = y / own.height, w = g * u + h * v + 1;
+      return {x: (a * u + b * v + c) / w, y: (d * u + e * v + f) / w};
+    },
+    toInner: (x, y) => {
+      const u = (e - f * h) * x + (c * h - b) * y + (b * f - c * e);
+      const v = (f * g - d) * x + (a - c * g) * y + (c * d - a * f);
+      const w = (d * h - e * g) * x + (b * g - a * h) * y + (a * e - b * d);
+      return {x: u / w * own.width, y: v / w * own.height};
+    },
+  };
+}
 
 // What has focus in this page, frames included. Services.focus.focusedElement
 // is the active window's: in a process shared with another page, that page's.

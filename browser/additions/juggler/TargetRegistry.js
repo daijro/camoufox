@@ -629,14 +629,17 @@ export class TargetRegistry {
     return this._browserIdToTarget.get(browserId);
   }
 
-  // Called from JugglerFrameParent.actorCreated for every main-frame
-  // WindowGlobalParent. Records the actor and binds it to its PageTarget if the
-  // target already exists; if not, PageTarget's constructor will bind it later.
+  // Called from JugglerFrameParent.actorCreated for every WindowGlobalParent,
+  // and when a page comes back from the bfcache. Records a main frame's actor
+  // and binds it to its PageTarget if the target already exists; if not,
+  // PageTarget's constructor will bind it later. A page has its target before
+  // it can have a frame in another process.
   onActorCreated(actor) {
-    // Only interested in main frames for now.
-    if (actor.browsingContext.parent)
-      return;
     const browserId = actor.browsingContext.browserId;
+    if (actor.browsingContext.parent) {
+      this._browserIdToTarget.get(browserId)?.setFrameActor(actor);
+      return;
+    }
     this._browserIdToActor.set(browserId, actor);
     const target = this._browserIdToTarget.get(browserId);
     target?.setActor(actor);
@@ -653,12 +656,91 @@ export class TargetRegistry {
           this._browserIdToActor.delete(id);
         }
       }
+      for (const target of this._browserIdToTarget.values())
+        target.removeActor(actor);
       return;
     }
     const target = this._browserIdToTarget.get(browserId);
     target?.removeActor(actor);
     if (this._browserIdToActor.get(browserId) === actor)
       this._browserIdToActor.delete(browserId);
+  }
+}
+
+// A cross-site iframe's end of the page: the channel to the agents in the
+// iframe's process. It outlives the process, as the page's own channel does.
+class FrameHost {
+  constructor(target, frameId) {
+    this._frameId = frameId;
+    this._channel = new SimpleChannel(`browser::page[${target.id()}]::${frameId}`, `target-${target.id()}-${helper.generateId()}`);
+    this._actor = null;
+    this._reported = false;
+    this._gone = new Promise((_, reject) => this._reject = reject);
+    this._gone.catch(() => {});
+    this._actorLost = Promise.withResolvers();
+  }
+
+  frameId() {
+    return this._frameId;
+  }
+
+  channel() {
+    return this._channel;
+  }
+
+  isReported() {
+    return this._reported;
+  }
+
+  windowGlobal() {
+    return this._actor?.manager;
+  }
+
+  // The parent's process reports the frame; only then can what is in it be
+  // told. The other end holds its messages until this one is bound.
+  setReported() {
+    if (this._reported)
+      return;
+    this._reported = true;
+    if (this._actor)
+      this._channel.bindToActor(this._actor);
+  }
+
+  setActor(actor) {
+    this._actor = actor;
+    this._actorLost = Promise.withResolvers();
+    if (this._reported)
+      this._channel.bindToActor(actor);
+  }
+
+  // Is the frame's document still in this process?
+  isCurrent() {
+    return !!this._actor?.manager?.isCurrentGlobal;
+  }
+
+  removeActor(actor) {
+    if (this._actor !== actor)
+      return false;
+    this._actor = null;
+    this._actorLost.resolve();
+    this._channel.resetTransport();
+    return true;
+  }
+
+  // Resolves once the frame's process no longer has it. Another may take it,
+  // or none, after a crash.
+  actorLost() {
+    return this._actorLost.promise;
+  }
+
+  // The promise, or a rejection once the frame is gone from this process.
+  settled(promise) {
+    return Promise.race([promise, this._gone]);
+  }
+
+  dispose() {
+    this._reject(new Error(`Frame ${this._frameId} is gone`));
+    this._channel.dispose();
   }
 }
 
@@ -681,6 +763,9 @@ export class PageTarget {
     this._actor = undefined;
     this._actorSequenceNumber = 0;
     this._channel = new SimpleChannel(`browser::page[${this._targetId}]`, 'target-' + this._targetId);
+    // Frames whose document lives in another process than their parent's, by
+    // frame id (FrameHost).
+    this._frameHosts = new Map();
     this._videoRecordingInfo = undefined;
     this._screencastRecordingInfo = undefined;
     this._dialogs = new Map();
@@ -702,6 +787,13 @@ export class PageTarget {
       helper.addProgressListener(tab.linkedBrowser, navigationListener, Ci.nsIWebProgress.NOTIFY_LOCATION),
       helper.addEventListener(this._linkedBrowser, 'DOMModalDialogClosed', event => this._updateModalDialogs()),
       helper.addEventListener(this._linkedBrowser, 'WillChangeBrowserRemoteness', event => this._willChangeBrowserRemoteness()),
+      // A page that changes process, or comes back from the bfcache, has another
+      // BrowsingContext. CanonicalBrowsingContext::ReplacedBy carries over some
+      // of the overrides, and a cached page's are as old as the page.
+      helper.addEventListener(this._linkedBrowser, 'XULFrameLoaderCreated', event => {
+        if (event.target === this._linkedBrowser)
+          this.updateOverridesForBrowsingContext();
+      }),
     ];
 
     this._disposed = false;
@@ -789,7 +881,65 @@ export class PageTarget {
     this._channel.bindToActor(actor);
   }
 
+  // A frame's document: in its parent's process, whose agents follow it, or
+  // the root of a process of its own, which gets a channel of its own.
+  setFrameActor(actor) {
+    const frameId = helper.browsingContextToFrameId(actor.browsingContext);
+    if (!actor.manager.isProcessRoot) {
+      this.removeFrameHost(frameId);
+      return;
+    }
+    let host = this._frameHosts.get(frameId);
+    if (!host) {
+      host = new FrameHost(this, frameId);
+      this._frameHosts.set(frameId, host);
+      this.emit(PageTarget.Events.FrameHostCreated, host);
+    }
+    actor.actorName = `browser::page[${this.id()}]::${frameId}/${this.nextActorSequenceNumber()}`;
+    host.setActor(actor);
+  }
+
+  frameHosts() {
+    return [...this._frameHosts.values()];
+  }
+
+  frameHost(frameId) {
+    return this._frameHosts.get(frameId);
+  }
+
+  removeFrameHost(frameId) {
+    const host = this._frameHosts.get(frameId);
+    if (!host)
+      return;
+    this._frameHosts.delete(frameId);
+    this.emit(PageTarget.Events.FrameHostDestroyed, host);
+    host.dispose();
+  }
+
+  // Calls the page's agents in every process that has a part of it.
+  _broadcast(method, ...args) {
+    const ignore = e => void e;
+    return Promise.all([
+      this._channel.connect('').send(method, ...args).catch(ignore),
+      // A frame's process may go before it answers: the next one starts from
+      // what this call has set. One that is not heard yet gets the call with
+      // the rest.
+      ...this.frameHosts().map(host => {
+        const answer = host.settled(host.channel().connect('').send(method, ...args)).catch(ignore);
+        return host.isReported() ? Promise.race([answer, host.actorLost()]) : undefined;
+      }),
+    ]);
+  }
+
   removeActor(actor) {
+    for (const host of this._frameHosts.values()) {
+      if (host.removeActor(actor)) {
+        // Nobody was told of it.
+        if (!host.isReported())
+          this.removeFrameHost(host.frameId());
+        return;
+      }
+    }
     // Note: the order between setActor and removeActor is non-deterministic.
     // Therefore we check that we are still bound to the actor that is being removed.
     if (this._actor !== actor)
@@ -1020,7 +1170,7 @@ export class PageTarget {
   async setInterceptFileChooserDialog(enabled) {
     this.crossProcessCookie.interceptFileChooserDialog = enabled;
     this._updateCrossProcessCookie();
-    await this._channel.connect('').send('setInterceptFileChooserDialog', enabled).catch(e => {});
+    await this._broadcast('setInterceptFileChooserDialog', enabled);
   }
 
   async setViewportSize(viewportSize) {
@@ -1087,7 +1237,7 @@ export class PageTarget {
   }
 
   async ensurePermissions() {
-    await this._channel.connect('').send('ensurePermissions', {}).catch(e => void e);
+    await this._broadcast('ensurePermissions', {});
   }
 
   async setInitScripts(scripts) {
@@ -1098,17 +1248,17 @@ export class PageTarget {
   }
 
   async pushInitScripts() {
-    await this._channel.connect('').send('setInitScripts', [...this._browserContext.crossProcessCookie.initScripts, ...this.crossProcessCookie.initScripts]).catch(e => void e);
+    await this._broadcast('setInitScripts', [...this._browserContext.crossProcessCookie.initScripts, ...this.crossProcessCookie.initScripts]);
   }
 
   async addBinding(worldName, name, script) {
     this.crossProcessCookie.bindings.push({ worldName, name, script });
     this._updateCrossProcessCookie();
-    await this._channel.connect('').send('addBinding', { worldName, name, script }).catch(e => void e);
+    await this._broadcast('addBinding', { worldName, name, script });
   }
 
   async applyContextSetting(name, value) {
-    await this._channel.connect('').send('applyContextSetting', { name, value }).catch(e => void e);
+    await this._broadcast('applyContextSetting', { name, value });
   }
 
   async hasFailedToOverrideTimezone() {
@@ -1383,6 +1533,8 @@ export class PageTarget {
 }
 
 PageTarget.Events = {
+  FrameHostCreated: Symbol('PageTarget.FrameHostCreated'),
+  FrameHostDestroyed: Symbol('PageTarget.FrameHostDestroyed'),
   ScreencastStarted: Symbol('PageTarget.ScreencastStarted'),
   ScreencastFrame: Symbol('PageTarget.ScreencastFrame'),
   Crashed: Symbol('PageTarget.Crashed'),

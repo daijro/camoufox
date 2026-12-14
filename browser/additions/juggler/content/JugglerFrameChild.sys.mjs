@@ -1,24 +1,71 @@
 "use strict";
 
-const { Helper } = ChromeUtils.importESModule('resource://gre/modules/juggler/Helper.js');
 const { initialize } = ChromeUtils.importESModule('resource://gre/modules/juggler/content/main.js');
 
 const Ci = Components.interfaces;
-const helper = new Helper();
 
 let sameProcessInstanceNumber = 0;
 
-const topBrowingContextToAgents = new Map();
+// One set of agents per local root: the topmost frame of each part of a page
+// that lives in this process. A page's top frame is one; so is every cross-site
+// iframe, which Firefox gives a process of its own. Its frames in this process
+// are followed by the same agents, up to the next frame that is elsewhere.
+const localRootToAgents = new Map();
+
+function localRoot(browsingContext) {
+  while (browsingContext.parent && browsingContext.parentWindowContext?.isInProcess)
+    browsingContext = browsingContext.parent;
+  return browsingContext;
+}
+
+// A page entering the bfcache keeps its window, so its actors stay: it is the
+// agents that let go of the driver, and take it back up when the page returns.
+// Observer topics, not pagehide and pageshow, for the reason in
+// components/Juggler.js.
+function agentsForDocument(document) {
+  const browsingContext = document.defaultView?.browsingContext;
+  return browsingContext && localRootToAgents.get(browsingContext);
+}
+
+Services.obs.addObserver(document => {
+  const agents = agentsForDocument(document);
+  if (!agents)
+    return;
+  agents.hiddenDocument = document;
+  // BrowsingContext::DeactivateDocuments marks the page as cached only after
+  // it has hidden every document.
+  Services.tm.dispatchToMainThread(() => {
+    if (agents.hiddenDocument === document && agentsForDocument(document) === agents &&
+        document.defaultView.browsingContext.isInBFCache && !agents.frozen)
+      agents.freeze();
+  });
+}, 'content-page-hidden');
+
+// A document that is shown again after it was hidden comes from the bfcache;
+// every other one is new.
+Services.obs.addObserver(document => {
+  const agents = agentsForDocument(document);
+  if (!agents)
+    return;
+  const returns = agents.hiddenDocument === document;
+  agents.hiddenDocument = null;
+  if (!returns)
+    return;
+  if (!agents.frozen)
+    agents.freeze();
+  agents.thaw();
+  agents.channel.bindToActor(agents.actor);
+  // The browser side bound another page's actor meanwhile.
+  agents.actor.sendAsyncMessage('juggler:thawed');
+}, 'content-page-shown');
 
 export class JugglerFrameChild extends JSWindowActorChild {
   constructor() {
     super();
-
-    this._eventListeners = [];
   }
 
   handleEvent(aEvent) {
-    const agents = this._agents();
+    const agents = localRootToAgents.get(localRoot(this.browsingContext));
     if (!agents)
       return;
     if (aEvent.type === 'DOMWillOpenModalDialog') {
@@ -29,50 +76,39 @@ export class JugglerFrameChild extends JSWindowActorChild {
       agents.channel.resumeSoon();
       return;
     }
-    if (aEvent.target === this.document) {
-      agents.pageAgent.onWindowEvent(aEvent);
-    }
-  }
-
-  _agents() {
-    return topBrowingContextToAgents.get(this.browsingContext.top);
   }
 
   actorCreated() {
     this.actorName = `content::${this.browsingContext.browserId}/${this.browsingContext.id}/${++sameProcessInstanceNumber}`;
 
-    this._eventListeners.push(helper.addEventListener(this.contentWindow, 'load', event => {
-      this._agents()?.pageAgent.onWindowEvent(event);
-    }));
-
     if (this.document.documentURI.startsWith('moz-extension://'))
       return;
 
-    // Child frame events will be forwarded to related top-level agents.
-    if (this.browsingContext.parent)
+    // The agents of the local root follow the frames below it.
+    if (!this.manager.isProcessRoot)
       return;
 
-    let agents = topBrowingContextToAgents.get(this.browsingContext);
+    let agents = localRootToAgents.get(this.browsingContext);
     if (!agents) {
       agents = initialize(this.browsingContext, this.docShell);
-      topBrowingContextToAgents.set(this.browsingContext, agents);
+      localRootToAgents.set(this.browsingContext, agents);
     }
     agents.channel.bindToActor(this);
     agents.actor = this;
   }
 
   didDestroy() {
-    helper.removeListeners(this._eventListeners);
-
-    if (this.browsingContext.parent)
+    const agents = localRootToAgents.get(this.browsingContext);
+    if (!agents) {
+      // A frame whose next document belongs to another process leaves this one.
+      localRootToAgents.get(localRoot(this.browsingContext))?.frameTree.onFrameWindowDestroyed(this.browsingContext);
       return;
-
-    const agents = topBrowingContextToAgents.get(this.browsingContext);
+    }
     // The agents are already re-bound to a new actor.
-    if (agents?.actor !== this)
+    if (agents.actor !== this)
       return;
 
-    topBrowingContextToAgents.delete(this.browsingContext);
+    localRootToAgents.delete(this.browsingContext);
 
     agents.channel.resetTransport();
     agents.pageAgent.dispose();

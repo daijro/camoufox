@@ -1,0 +1,19 @@
+diff --git a/dom/workers/ScriptLoader.cpp b/dom/workers/ScriptLoader.cpp
+index aac9ed6bf6..16105536c6 100644
+--- a/dom/workers/ScriptLoader.cpp
++++ b/dom/workers/ScriptLoader.cpp
+@@ -1035,6 +1035,14 @@ nsresult WorkerScriptLoader::LoadScript(
+     }
+   }
+ 
++  // Camoucat: a debugger's script is not one of the page's requests. In the
++  // page's load group it kept a page with a worker out of the bfcache, and held
++  // back its load event, for as long as Juggler's own scripts took to load.
++  if (IsDebuggerScript()) {
++    rv = channel->SetLoadGroup(nullptr);
++    NS_ENSURE_SUCCESS(rv, rv);
++  }
++
+   // Associate any originating stack with the channel.
+   if (!mOriginStackJSON.IsEmpty()) {
+     NotifyNetworkMonitorAlternateStack(channel, mOriginStackJSON);
