@@ -82,6 +82,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "driver-stack-frames",
         "fonts-ready-driver",
         "force-scope-access",
+        "force-scope-access-locators",
         "humanize",
         "input-ack-backstop",
         "isolated-evaluate",
