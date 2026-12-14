@@ -48,7 +48,7 @@ check();
 def main() -> int:
     binary = resolve_binary()
     port = free_port()
-    with tempfile.TemporaryDirectory(prefix="camoufox-onecrl-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="camoucat-onecrl-") as tmp:
         profile = Path(tmp)
         # All external connections hit a closed local port, so nothing can
         # reach certificate storage except the bundled list.

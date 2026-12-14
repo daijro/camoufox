@@ -3,7 +3,7 @@ A window a page opens gets the size and position its window.open() features
 ask for, and every window reports its own content size; the window automation
 opens reports the identity's position.
 
-CamoufoxWindow.sys.mjs resizes a new browser window to the identity's outer
+CamoucatWindow.sys.mjs resizes a new browser window to the identity's outer
 size and holds that size through startup. It did that to every window,
 including one a page opened, so
 

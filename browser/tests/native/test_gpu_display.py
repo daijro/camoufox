@@ -1,10 +1,10 @@
 """headless='virtual-gpu' on a real GPU.
 
-Needs the card named by CAMOUFOX_GPU, Xorg with the card's driver and, without
+Needs the card named by CAMOUCAT_GPU, Xorg with the card's driver and, without
 root, the machine set up for it (`python -m camoucat gpu-setup <gpu> | sudo sh`).
 CI has no GPU runner, so this is a subset of its own, run on a machine with one:
 
-    CAMOUFOX_GPU=01:00.0 python3 -m ci.run_native --subset gpu --binary path/to/camoucat-bin
+    CAMOUCAT_GPU=01:00.0 python3 -m ci.run_native --subset gpu --binary path/to/camoucat-bin
 
 The GPU-free half is the driver's tests/test_gpudisplay.py, in CamouBrowser/camoucore.
 """
@@ -33,12 +33,12 @@ READ_GPU = """() => {
 }"""
 
 
-# Opt-in, like the camoufox TypeScript driver's gpu-display test: without a card named, a
+# Opt-in, like the camoucat TypeScript driver's gpu-display test: without a card named, a
 # plain `pytest browser/tests/native` skips this file. `ci.run_native --subset
 # gpu` refuses to run without one, so a requested GPU run never passes empty.
 pytestmark = pytest.mark.skipif(
-    not os.environ.get("CAMOUFOX_GPU", "").strip(),
-    reason="needs a GPU: set CAMOUFOX_GPU to the card under test, e.g. CAMOUFOX_GPU=01:00.0",
+    not os.environ.get("CAMOUCAT_GPU", "").strip(),
+    reason="needs a GPU: set CAMOUCAT_GPU to the card under test, e.g. CAMOUCAT_GPU=01:00.0",
 )
 
 
@@ -101,7 +101,7 @@ def test_the_browser_renders_on_the_named_card(binary: Path, gpu):
     assert not wait_until_gone({server}), "Xorg outlived the browser"
 
 
-def test_camoufox_on_the_gpu_leaves_no_server_behind(binary: Path, gpu):
+def test_camoucat_on_the_gpu_leaves_no_server_behind(binary: Path, gpu):
     before = xorg_servers()
     with Camoucat(headless="virtual-gpu", os="linux", executable_path=str(binary)) as browser:
         started = xorg_servers() - before

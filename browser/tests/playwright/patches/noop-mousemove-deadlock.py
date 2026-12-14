@@ -1,12 +1,12 @@
 """
 Verify a zero-displacement (no-op) mousemove does not deadlock the input chain.
 
-Camoufox dispatches synthesized mouse events inside `activateAndRun()`
+Camoucat dispatches synthesized mouse events inside `activateAndRun()`
 (additions/juggler/TargetRegistry.js), which serializes every dispatch on a
 *process-global* promise chain. Each dispatch awaits a `hit-renderer` ack from
 the content process. If an ack never arrives, the callback never returns, the
 global chain never advances, and every later input event in the process hangs
-behind it forever. (Same activation-chain machinery as daijro/camoufox#225, but
+behind it forever. (Same activation-chain machinery as daijro/camoucat#225, but
 a distinct trigger.)
 
 The trigger here is a mousemove whose destination rounds to the pixel the
@@ -31,7 +31,7 @@ without dispatching — a no-op move has nothing to send.
 HOW THIS TEST WORKS
 - Sync API. The bug only manifests through Playwright's *sync* client: the async
   client dedupes a move to the current position and never sends it, so the
-  redundant dispatch never reaches juggler. camoufox's sync_api is a headline
+  redundant dispatch never reaches juggler. camoucat's sync_api is a headline
   interface, so this path is worth guarding.
 - Child process. A hung sync call cannot be timed out in-process, and a wedged
   browser also hangs `close()`, so the work runs in a child the parent bounds
@@ -44,7 +44,7 @@ HOW THIS TEST WORKS
   fix, every page completes quickly and the run passes.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python3 browser/tests/playwright/patches/noop-mousemove-deadlock.py
+    CAMOUCAT_EXECUTABLE_PATH=/path/to/camoucat-bin python3 browser/tests/playwright/patches/noop-mousemove-deadlock.py
 
 Before the fix the child hangs on whichever page first reproduces and is killed.
 After it, every page completes and a genuine move still fires a mousemove.

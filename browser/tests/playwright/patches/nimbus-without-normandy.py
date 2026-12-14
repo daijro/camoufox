@@ -2,11 +2,11 @@ r"""
 Verify Nimbus is disabled in a build without Normandy, so the new tab's
 Activity Stream starts (nimbus-without-normandy.patch).
 
-Stock starts Nimbus from Normandy. Camoufox builds Normandy out, so Nimbus
+Stock starts Nimbus from Normandy. Camoucat builds Normandy out, so Nimbus
 counted as enabled but never started; Activity Stream waits for it, never ran,
 and every preloaded new tab's messages queued in AboutNewTabParent holding its
 closed window (~7 MB a browser context). With nimbus.rollouts.enabled off
-(camoufox.cfg) and Firefox Labs tied to MOZ_NORMANDY, ExperimentAPI.enabled is
+(camoucat.cfg) and Firefox Labs tied to MOZ_NORMANDY, ExperimentAPI.enabled is
 false, which is what lets Nimbus report ready at once. No policy file is
 involved (enterprise-policies.py).
 
@@ -60,7 +60,7 @@ def main() -> int:
         print(f"  {key:9}: {state[key]}")
     failures = []
     if state["normandy"]:
-        print("FAIL: this build has Normandy, which Camoufox leaves out (MOZ_NORMANDY)")
+        print("FAIL: this build has Normandy, which Camoucat leaves out (MOZ_NORMANDY)")
         return 1
     for key in ("enabled", "labs", "rollouts", "studies"):
         if state[key]:

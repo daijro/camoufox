@@ -1,15 +1,15 @@
-"""Fixtures for Camoufox's own suite.
+"""Fixtures for Camoucat's own suite.
 
 Separate from the Playwright suite (`browser/tests/playwright/`) and its patch
 guards (`browser/tests/playwright/patches/`, one standalone script per shipped
 behaviour). This suite is
-for the things only Camoufox can be asked about: that it cleans up after itself,
+for the things only Camoucat can be asked about: that it cleans up after itself,
 that a context and a browser mean what we say they mean, and that decisions the
 project has already made are still in force.
 
 Run:
     python3 -m ci.run_native --binary path/to/camoucat-bin
-    CAMOUFOX_EXECUTABLE_PATH=... python3 -m pytest browser/tests/native -q
+    CAMOUCAT_EXECUTABLE_PATH=... python3 -m pytest browser/tests/native -q
 """
 
 from __future__ import annotations
@@ -36,12 +36,12 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 
 @pytest.fixture(scope="session")
 def binary() -> Path:
-    path = os.environ.get("CAMOUFOX_EXECUTABLE_PATH") or os.environ.get("CAMOUFOX_BINARY")
+    path = os.environ.get("CAMOUCAT_EXECUTABLE_PATH") or os.environ.get("CAMOUCAT_BINARY")
     if not path:
-        pytest.fail("no CAMOUFOX_EXECUTABLE_PATH; these tests need a built browser")
+        pytest.fail("no CAMOUCAT_EXECUTABLE_PATH; these tests need a built browser")
     resolved = Path(path).resolve()
     if not resolved.is_file():
-        pytest.fail(f"CAMOUFOX_EXECUTABLE_PATH points at nothing: {resolved}")
+        pytest.fail(f"CAMOUCAT_EXECUTABLE_PATH points at nothing: {resolved}")
     return resolved
 
 
@@ -167,7 +167,7 @@ class DescendantSampler:
     """Record every process this test starts, so orphans can be named later.
 
     An earlier version of this scanned the whole process table for anything
-    called camoufox or Xvfb. That is wrong on any machine that is also being
+    called camoucat or Xvfb. That is wrong on any machine that is also being
     used for something else -- it flagged the developer's own browsers -- and it
     is the kind of false positive that gets a suite switched off. Sampling our
     own descendants while the test runs is precise: a PID recorded here and
