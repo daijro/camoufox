@@ -15,7 +15,7 @@ Write a test here when, and only when, one of these is true:
 
 - **Camoucat has a behaviour upstream has no test for.** `test_route_request_fingerprint.py`
   is the example: enabling request interception must not change what a request
-  looks like on the wire (daijro/camoufox#428, #271). Stock Playwright does not
+  looks like on the wire (daijro/camoucat#428, #271). Stock Playwright does not
   care, so upstream has nothing to say about it.
 
 - **Upstream asserts the stock-Firefox behaviour and Camoucat is right not to

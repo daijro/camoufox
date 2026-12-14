@@ -1,5 +1,5 @@
 r"""
-Verify Camoufox runs with no enterprise policies, as stock Firefox does.
+Verify Camoucat runs with no enterprise policies, as stock Firefox does.
 
 settings/distribution/policies.json used to ship about twenty policies. Any
 policy file, whatever it holds, puts Firefox in enterprise mode, and that
@@ -7,14 +7,14 @@ mode is visible from outside:
 
 - DNS over HTTPS stands down. Its rollout heuristics trip on "enterprise
   policy present" (DoHHeuristics.sys.mjs enterprisePolicy()), so where stock
-  Firefox in the US resolves through mozilla.cloudflare-dns.com, Camoufox sent
+  Firefox in the US resolves through mozilla.cloudflare-dns.com, Camoucat sent
   plain DNS.
 - "HardwareAcceleration": false locked layers.acceleration.disabled, so every
   window ran software WebRender with no hardware video decoding:
   MediaCapabilities.decodingInfo(...).powerEfficient was false where stock's
   is true.
 
-What the policies did that Camoufox keeps is now a pref in camoufox.cfg
+What the policies did that Camoucat keeps is now a pref in camoucat.cfg
 (updates, studies, the first-run page) or uBO's own default
 (scripts/fetch-ubo.py freeze_lists). This guard checks that the install has
 no policy file, then launches the binary headed on a private Xvfb display

@@ -26,7 +26,7 @@ run() {
 # Apply most recent `settings` repository files
 run 'mkdir -p lw'
 pushd lw > /dev/null
-run 'cp -v ../../settings/camoufox.cfg .'
+run 'cp -v ../../settings/camoucat.cfg .'
 run 'cp -v ../../settings/defaults/pref/local-settings.js .'
 run 'cp -v ../../settings/properties.json .'
 run 'touch moz.build'

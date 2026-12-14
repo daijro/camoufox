@@ -1,5 +1,5 @@
 r"""
-Headless Camoufox has the WebGL a headed browser on Xvfb has: Mesa's llvmpipe.
+Headless Camoucat has the WebGL a headed browser on Xvfb has: Mesa's llvmpipe.
 
 Firefox's GPU probe (`gfxtest glx`) talks to the X server unless Wayland is in
 use. A headless launch with no display therefore gets an empty gfxInfo, the
@@ -11,7 +11,7 @@ driver blocklist refuses every GL feature, and the page sees
     * Exhausted GL driver options. (FEATURE_FAILURE_WEBGL_EXHAUSTED_DRIVERS)
 
 and WebGL 2 "AllowWebgl2:false". Stock Firefox 158 headless does the same, but
-Camoufox headless claims a desktop browser, and a desktop Firefox without WebGL
+Camoucat headless claims a desktop browser, and a desktop Firefox without WebGL
 is rare. The same empty gfxInfo also drops H264 from WebRTC's codec list.
 headless-software-webgl.patch probes through EGL with Mesa's software GL when
 headless and there is no display, and keeps that WebGL on Mesa's software EGL

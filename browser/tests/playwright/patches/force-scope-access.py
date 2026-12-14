@@ -1,5 +1,5 @@
 """
-Verify `forceScopeAccess` reaches closed shadow roots (daijro/camoufox#628).
+Verify `forceScopeAccess` reaches closed shadow roots (daijro/camoucat#628).
 
 patches/shadow-root-bypass.patch adds `Element.shadowRootUnl` to the WebIDL,
 gated on Func="Document::IsCallerChromeOrAddon". That gate tests the *caller*,
@@ -21,8 +21,8 @@ sandbox, never on the page's own Element.prototype, so a detection script cannot
 find `shadowRootUnl` and cannot tell the flag is set.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/force-scope-access.py
-(without the env var it uses the camoufox-managed browser download.)
+    CAMOUCAT_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/force-scope-access.py
+(without the env var it uses the in-tree build.)
 Against an unpackaged objdir build, run `make -C browser stage-fonts` first: these launch
 through AsyncCamoucat, which sets FONTCONFIG_FILE, and a build with no bundled
 fonts fails startup in a way that surfaces as a confusing TargetClosedError.

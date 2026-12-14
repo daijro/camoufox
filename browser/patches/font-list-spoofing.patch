@@ -4,7 +4,7 @@ index 0000000000..cf06d78266
 --- /dev/null
 +++ b/dom/base/FontListManager.cpp
 @@ -0,0 +1,92 @@
-+/* Camoufox: Per-context font list manager */
++/* Camoucat: Per-context font list manager */
 +#include "FontListManager.h"
 +
 +#include "mozilla/Mutex.h"
@@ -102,7 +102,7 @@ index 0000000000..9b394237c2
 --- /dev/null
 +++ b/dom/base/FontListManager.h
 @@ -0,0 +1,43 @@
-+/* Camoufox: Per-context font list manager */
++/* Camoucat: Per-context font list manager */
 +#ifndef mozilla_dom_FontListManager_h
 +#define mozilla_dom_FontListManager_h
 +

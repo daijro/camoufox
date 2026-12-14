@@ -985,7 +985,7 @@ index bb523c2717..a779c968c6 100644
      return true;
    }
  
-+  // Playwright: emulate focused page by never bluring when focus leaves the tab. Camoufox: not when it moves into one of the page's frames, which blurs as in stock.
++  // Playwright: emulate focused page by never bluring when focus leaves the tab. Camoucat: not when it moves into one of the page's frames, which blurs as in stock.
 +  if (XRE_IsContentProcess() && aIsLeavingDocument && !aAncestorBrowsingContextToFocus && docShell && nsDocShell::Cast(docShell)->ShouldOverrideHasFocus()) {
 +    return true;
 +  }

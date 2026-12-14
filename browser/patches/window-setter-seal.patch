@@ -6,7 +6,7 @@ index 4370b4c895..6cf48c0195 100644
  #include "ChromeUtils.h"
  #include "MaskConfig.hpp"
  
-+// Camoufox: for CamouSealFingerprintSetters below.
++// Camoucat: for CamouSealFingerprintSetters below.
 +#include "mozilla/dom/ScriptSettings.h"
 +#include "nsGlobalWindowInner.h"
 +
@@ -17,7 +17,7 @@ index 4370b4c895..6cf48c0195 100644
    }
  }
  
-+// Camoufox: every per-context fingerprint setter. Kept next to the seal
++// Camoucat: every per-context fingerprint setter. Kept next to the seal
 +// because the seal is the only place that needs the names as a set -- each
 +// manager otherwise knows only its own.
 +static const char* const kCamouFingerprintSetters[] = {
@@ -114,7 +114,7 @@ index 7ab283e3ea..eee0c0a0e8 100644
                                                            const char* aName) {
    nsGlobalWindowInner* win = xpc::WindowOrNull(aObj);
    if (!win) return false;
-+  // Camoufox: sealed once this window's init scripts have run, so page
++  // Camoucat: sealed once this window's init scripts have run, so page
 +  // script never sees the setter (FrameTree -> camouSealFingerprintSetters).
 +  if (win->CamouSettersSealed()) return false;
    bool used = false;
@@ -128,7 +128,7 @@ index 3749987acf..f0eb66d609 100644
  
    void SetTimezone(const nsAString& timezone, mozilla::ErrorResult& aRv);
  
-+  // Camoufox: the window.setXxx() fingerprint setters' Func= gate. A window
++  // Camoucat: the window.setXxx() fingerprint setters' Func= gate. A window
 +  // starts sealed and juggler unseals it only while init scripts run (see
 +  // ci/tribal-rules.yml, fingerprint-setters-sealed-per-window).
 +  bool CamouSettersSealed() const { return mCamouSettersSealed; }
@@ -151,7 +151,7 @@ index 48bad2e7c6..5a6d49fb78 100644
    sequence<DOMString> camouGetStringList(DOMString varName);
  
 +  /**
-+   * Camoufox: open and close a window's window.setXxx() fingerprint setters,
++   * Camoucat: open and close a window's window.setXxx() fingerprint setters,
 +   * which juggler offers to init scripts only, never to page script.
 +   */
 +  undefined camouUnsealFingerprintSetters(unsigned long long innerWindowId);

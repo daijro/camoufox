@@ -19,7 +19,7 @@ index a785c79577..0ca8b76da8 100644
      MOZ_ASSERT(aTiming.Duration().ref() >= zeroDuration,
                 "Iteration duration should be positive");
 -    result.mDuration = aTiming.Duration().ref();
-+    // Camoufox: `instantAnimations` completes finite animations at once so
++    // Camoucat: `instantAnimations` completes finite animations at once so
 +    // Playwright never waits on them. Off by default: a page reads the zero
 +    // duration back through getComputedTiming().
 +    if (MaskConfig::GetBool("instantAnimations") &&

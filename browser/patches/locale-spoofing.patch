@@ -22,7 +22,7 @@ index 718d8814d8..7dc23ab003 100644
  
  using namespace intl::LanguageTagLimits;
  
-+// Camoufox: default-locale hooks (see Locale.h).
++// Camoucat: default-locale hooks (see Locale.h).
 +
 +const char* Locale::GetCamouLocale() {
 +  static std::string locale;
@@ -38,7 +38,7 @@ index 718d8814d8..7dc23ab003 100644
 +}
 +
 +const char* Locale::GetDefaultLocale() {
-+  // In Camoufox, GetDefaultLocale is defined outside the header
++  // In Camoucat, GetDefaultLocale is defined outside the header
 +  // to access MaskConfig.
 +  if (auto value = GetCamouLocale())
 +    return value;
@@ -57,7 +57,7 @@ index c3519ab861..ffcd4fb37d 100644
     * Also see <https://unicode-org.github.io/icu/userguide/locale>.
     */
 -  static const char* GetDefaultLocale() { return uloc_getDefault(); }
-+  // Camoufox: the spoofed locale stands in for the OS/ICU default locale (see
++  // Camoucat: the spoofed locale stands in for the OS/ICU default locale (see
 +  // OSPreferences). Only the DEFAULT is spoofed: overriding Language()/Script()/
 +  // Region() on every Locale object (as this patch once did) rewrote locales a
 +  // page names explicitly -- new Intl.DisplayNames(['en'], {type: 'region'})

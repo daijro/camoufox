@@ -4,7 +4,7 @@ Record which files a stock Firefox release exposes to web content.
 
 Packages flagged `contentaccessible=yes` in chrome.manifest can be loaded as
 subresources by any page, from any origin (caps/nsScriptSecurityManager.cpp
-checks the target's flag and not the source), so any file Camoufox adds, drops,
+checks the target's flag and not the source), so any file Camoucat adds, drops,
 renames or changes there is page-detectable. Each file is recorded with its
 SHA-256.
 

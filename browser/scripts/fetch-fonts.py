@@ -185,8 +185,8 @@ def main():
             'size': os.path.getsize(src),
             'sha256': digest(src),
             'url': existing.get('urlTemplate', 'https://github.com/{repo}/releases/download/{tag}/{asset}')
-                   .format(repo=existing.get('repo', 'JWriter20/camoufox'), tag=tag, asset=asset),
-            'repo': existing.get('repo', 'JWriter20/camoufox'),
+                   .format(repo=existing.get('repo', 'daijro/camoucat'), tag=tag, asset=asset),
+            'repo': existing.get('repo', 'daijro/camoucat'),
             'urlTemplate': 'https://github.com/{repo}/releases/download/{tag}/{asset}',
             'note': 'The font bundle is a release asset, not repo content. '
                     'See scripts/fetch-fonts.py. Regenerate with --write-spec after rebuilding it.',

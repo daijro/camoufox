@@ -1,15 +1,15 @@
 r"""
-Verify a Camoufox window shows no automation cue in the browser UI.
+Verify a Camoucat window shows no automation cue in the browser UI.
 
 Two cues a real Firefox never draws, neither readable by page JS:
 
   78. Every Playwright browser context is a Firefox container. A PUBLIC container
       renders its name ("JUGGLER <id>") and colour in the URL bar and tab strip.
       additions/juggler/TargetRegistry.js marks juggler's identities non-public.
-  79. CamoufoxWindow.sys.mjs adds a #cursor-highlighter dot following the mouse when
+  79. CamoucatWindow.sys.mjs adds a #cursor-highlighter dot following the mouse when
       the `showcursor` config is true -- and the default used to be true.
 
-The guard launches camoufox through Playwright, headed on a private Xvfb display,
+The guard launches camoucat through Playwright, headed on a private Xvfb display,
 with Marionette also enabled so the chrome document can be inspected. It opens a
 page in a new browser context, moves the mouse, and asserts: the tab really is in
 a juggler container (usercontextid > 0, so the check is not vacuous), that
