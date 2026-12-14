@@ -15,8 +15,8 @@ and in a worker, which has no document.
 
 The launch is raw (no global fonts allowlist), so only the per-context list
 filters. Families that are locally loadable are discovered unmasked first;
-a context then excludes several of them and keeps the rest, generics
-included so the measureText baselines still resolve.
+a context then keeps one of them and the generics' families, so the
+measureText baselines still resolve, and excludes the others.
 
 What PASS means: every excluded family is hidden from every route, and a
 kept family shows on all. Fewer than five locally loadable candidates, or
@@ -108,13 +108,15 @@ async def main() -> int:
                       "the two routes cannot be compared")
                 return 1
 
-            targets = [f for f in loadable if f not in GENERIC_FAMILIES][:7]
+            others = [f for f in loadable if f not in GENERIC_FAMILIES]
+            targets = others[:-1][:7]
             if len(targets) < 3:
-                print("FAIL: fewer than three candidate families besides the generics' own")
+                print("FAIL: fewer than four candidate families besides the generics' own")
                 return 1
-            kept = [f for f in loadable if f not in targets]
-            control = next((f for f in kept if f not in GENERIC_FAMILIES), kept[0])
-            allowed = sorted((set(kept) | GENERIC_FAMILIES) - set(targets))
+            control = others[-1]
+            # Only these: fontconfig substitutes an installed relative for a
+            # missing family, as in stock, so a wider list can show a target's.
+            allowed = sorted(GENERIC_FAMILIES | {control})
             print(f"  excluded by the context list: {len(targets)}; kept control: {control}")
 
             context = await browser.new_context()

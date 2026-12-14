@@ -17,7 +17,6 @@ presents. What PASS means: each OS's identity gives every key stock gives there.
 
 import asyncio
 import http.server
-import socket
 import sys
 import threading
 from pathlib import Path
@@ -79,12 +78,9 @@ def serve():
         def log_message(self, *args):
             pass
 
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    return server, port
+    return server, server.server_address[1]
 
 
 async def probe(binary, os_name, port):

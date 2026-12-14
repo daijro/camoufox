@@ -23,6 +23,11 @@ presses, because a 60 ms wait in the driver can reach the browser as more than
 within CLOCK_SLACK_MS of the limit may fall on either side by the browser's
 clock, so there either count is accepted.
 
+The identity's display scale is pinned to 1. Above it a driven pointer lands on
+any device pixel of the CSS pixel asked for, as a mouse does
+(docs/input-dispatch.md, "Device pixels"), so presses at one point reached the
+page at 200 and 201, which the guard took for moves.
+
     python browser/tests/playwright/patches/driven-click-count.py
 """
 
@@ -98,7 +103,8 @@ def check_counts(os_name, downs):
 def probe(binary, os_name):
     from camoucat.sync_api import Camoucat
 
-    with Camoucat(executable_path=str(binary), headless=False, os=os_name, i_know_what_im_doing=True) as browser:
+    with Camoucat(executable_path=str(binary), headless=False, os=os_name,
+                  config={"window.devicePixelRatio": 1}, i_know_what_im_doing=True) as browser:
         page = browser.new_page()
         page.set_content(PAGE)
         page.mouse.move(200, 200)
@@ -115,7 +121,7 @@ def probe(binary, os_name):
 
 def main() -> int:
     failures = []
-    with hidden_display("1920x1080"):
+    with hidden_display("2800x1800"):
         seen = {os_name: probe(resolve_binary(), os_name) for os_name in OSES}
     for os_name in OSES:
         downs = [(d, at, x) for t, d, at, x in seen[os_name] if t == "mousedown"]

@@ -16,8 +16,8 @@ of the host zone is visible:
     of XSLT date:date-time() agree with JS Date in the claimed zone
   * no claimed zone: the host zone, as stock
   * RFP's JSDateTimeUTC: UTC, as stock
-  * a zone ICU cannot load crashes the content process, never answers in the
-    host zone
+  * a zone ICU cannot load crashes the process that formats it (with the zone in
+    the launch config, the browser as it starts), never answers in the host zone
 
 Run from any venv that has playwright:
     python browser/tests/playwright/patches/timezone-local-time.py
@@ -170,8 +170,14 @@ async def main() -> int:
     check(failures, "XSLT offset", got["xslt"][-6:], "+00:00")
 
     print("\n=== a zone ICU cannot load is loud ===")
-    got = await probe(binary, "Mars/Olympus_Mons", other)
-    check(failures, "the content process crashes, no probe result", got, {"crashed": True})
+    try:
+        got = await probe(binary, "Mars/Olympus_Mons", other)
+    except Exception as error:
+        # The browser's own documents can format a time before a page opens.
+        if "Invalid timezone id: Mars/Olympus_Mons" not in str(error):
+            raise
+        got = {"crashed": True}
+    check(failures, "the process crashes, no probe result", got, {"crashed": True})
 
     print()
     if failures:
