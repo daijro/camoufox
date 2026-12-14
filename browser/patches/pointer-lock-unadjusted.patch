@@ -1,0 +1,77 @@
+diff --git a/dom/base/PointerLockManager.cpp b/dom/base/PointerLockManager.cpp
+index 11bd7ad..1d48acb 100644
+--- a/dom/base/PointerLockManager.cpp
++++ b/dom/base/PointerLockManager.cpp
+@@ -9,6 +9,7 @@
+ #include "mozilla/Logging.h"
+ #include "mozilla/PresShell.h"
+ #include "mozilla/ScopeExit.h"
++#include "mozilla/StaticPrefs_dom.h"
+ #include "mozilla/StaticPrefs_full_screen_api.h"
+ #include "mozilla/dom/BindingDeclarations.h"
+ #include "mozilla/dom/BrowserChild.h"
+@@ -16,11 +17,14 @@
+ #include "mozilla/dom/BrowsingContext.h"
+ #include "mozilla/dom/CanonicalBrowsingContext.h"
+ #include "mozilla/dom/Document.h"
++#include "MaskConfig.hpp"
+ #include "mozilla/dom/DocumentInlines.h"
+ #include "mozilla/dom/Element.h"
+ #include "mozilla/dom/ElementBinding.h"
++#include "mozilla/dom/NavigatorManager.h"
+ #include "mozilla/dom/PointerEventHandler.h"
+ #include "mozilla/dom/Promise.h"
++#include "mozilla/dom/RoverfoxStorageManager.h"
+ #include "mozilla/dom/WindowContext.h"
+ #include "nsCOMPtr.h"
+ #include "nsIWidget.h"
+@@ -580,6 +584,31 @@ PointerLockManager::PointerLockRequest::PointerLockRequest(
+       mUnadjustedMovement(aUnadjustedMovement),
+       mPromise(aPromise) {}
+ 
++// Camoucat: whether a page in `aDocument` may lock the pointer with
++// unadjusted movement, answered for the OS it presents: stock's Windows and
++// macOS widgets support it, its Linux ones do not. The support check runs
++// before the user-activation check, so a widget that says no (a headless one
++// on any OS) rejected a request without a gesture with NotSupportedError where
++// stock Windows and macOS say NotAllowedError. On a widget that cannot do it,
++// the lock is a regular one: SetNativePointerLockMode and
++// LockNativePointer(Unadjusted) are no-ops there.
++static bool SupportsUnadjustedMovement(nsIWidget* aWidget,
++                                       Document* aDocument) {
++  auto os = NavigatorManager::GetSpoofedOS(
++      RoverfoxStorageManager::UserContextId(aDocument));
++  if (os == MaskConfig::SpoofedOS::None) {
++    os = MaskConfig::HostOS();
++  }
++  switch (os) {
++    case MaskConfig::SpoofedOS::Windows:
++      return true;
++    case MaskConfig::SpoofedOS::MacOS:
++      return StaticPrefs::dom_pointer_lock_native_lock_enabled();
++    default:
++      return aWidget->SupportsUnadjustedMovement();
++  }
++}
++
+ NS_IMETHODIMP
+ PointerLockManager::PointerLockRequest::Run() {
+   nsCOMPtr<Element> element = do_QueryReferent(mElement);
+@@ -593,7 +622,7 @@ PointerLockManager::PointerLockRequest::Run() {
+     error = "PointerLockDeniedMovedDocument";
+   } else if (mUnadjustedMovement) {
+     nsCOMPtr<nsIWidget> widget = GetWidgetForDocument(document);
+-    if (!widget || !widget->SupportsUnadjustedMovement()) {
++    if (!widget || !SupportsUnadjustedMovement(widget, document)) {
+       // XXX Reuse the existing error code for now, we should have a more
+       // specific error code for this case.
+       error = "PointerLockDeniedFailedToLock";
+@@ -622,7 +651,7 @@ PointerLockManager::PointerLockRequest::Run() {
+           FailWith(document, promise, "PointerLockDeniedFailedToLock");
+           return NS_OK;
+         }
+-        MOZ_ASSERT(widget->SupportsUnadjustedMovement());
++        MOZ_ASSERT(SupportsUnadjustedMovement(widget, document));
+         widget->SetNativePointerLockMode(
+             mUnadjustedMovement ? nsIWidget::NativePointerLockMode::Unadjusted
+                                 : nsIWidget::NativePointerLockMode::Regular);
