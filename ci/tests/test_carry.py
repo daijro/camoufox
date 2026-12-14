@@ -10,7 +10,7 @@ from ci import carry
 from ci.tests.test_ci import WORKFLOW
 
 SHA, TREE, HEAD = "a" * 40, "t" * 40, "h" * 40
-REPO = "https://api.github.com/repos/daijro/camoufox"
+REPO = "https://api.github.com/repos/daijro/camoucat"
 
 
 def _api(runs, artifacts, pulls=None):
@@ -29,7 +29,7 @@ def _api(runs, artifacts, pulls=None):
 
 
 def test_a_run_that_tested_mains_tree_is_carried(monkeypatch):
-    monkeypatch.setenv("GITHUB_REPOSITORY", "daijro/camoufox")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "daijro/camoucat")
     found, _ = carry.find(SHA, TREE, _api([5], {5: [f"tested-tree-{TREE}", "camoufox-dist", "results-build"]}))
     assert found == carry.Carry(5, built=True)
     found, _ = carry.find(SHA, TREE, _api([5], {5: [f"tested-tree-{TREE}", "camoufox-dist"]}))
@@ -37,7 +37,7 @@ def test_a_run_that_tested_mains_tree_is_carried(monkeypatch):
 
 
 def test_the_newest_run_with_mains_tree_is_carried(monkeypatch):
-    monkeypatch.setenv("GITHUB_REPOSITORY", "daijro/camoufox")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "daijro/camoucat")
     runs = {5: [f"tested-tree-{TREE}", "camoufox-dist"], 9: ["tested-tree-other", "camoufox-dist"],
             8: [f"tested-tree-{TREE}", "camoufox-dist"]}
     found, _ = carry.find(SHA, TREE, _api([5, 9, 8], runs))
@@ -45,19 +45,19 @@ def test_the_newest_run_with_mains_tree_is_carried(monkeypatch):
 
 
 def test_main_is_tested_in_full_when_it_moved_after_the_pull_request_ran(monkeypatch):
-    monkeypatch.setenv("GITHUB_REPOSITORY", "daijro/camoufox")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "daijro/camoucat")
     found, why = carry.find(SHA, TREE, _api([5], {5: ["tested-tree-other", "camoufox-dist"]}))
     assert found is None and "main moved" in why
 
 
 def test_main_is_tested_in_full_without_the_browser_the_run_tested(monkeypatch):
-    monkeypatch.setenv("GITHUB_REPOSITORY", "daijro/camoufox")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "daijro/camoucat")
     found, why = carry.find(SHA, TREE, _api([5], {5: [f"tested-tree-{TREE}", "camoufox-dist!"]}))
     assert found is None and "expired" in why
 
 
 def test_a_commit_no_pull_request_merged_is_tested_in_full(monkeypatch):
-    monkeypatch.setenv("GITHUB_REPOSITORY", "daijro/camoufox")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "daijro/camoucat")
     found, _ = carry.find(SHA, TREE, _api([], {}, pulls=[{"number": 7, "merge_commit_sha": "b" * 40}]))
     assert found is None
 
@@ -109,7 +109,7 @@ def _results_api(artifacts):
 
 
 def test_every_attempts_results_are_carried_past_the_first_page(tmp_path, monkeypatch):
-    monkeypatch.setenv("GITHUB_REPOSITORY", "daijro/camoufox")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "daijro/camoucat")
     # A job re-run on the pull request uploads its results again, so the
     # results only the first attempt wrote end up past the first 100 artifacts.
     first = [{"id": 1, "name": "results-build", "expired": False, "archive_download_url": "u/1"}]
