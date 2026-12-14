@@ -11,4 +11,4 @@ def test_reader_parse_on_load_stays_at_stock():
     # the check defines DOMRectList and HTMLParagraphElement on the page's
     # window. With it off, a page that lists its window's names finds another
     # order than in stock.
-    assert not re.search(r'Pref\("reader\.parse-on-load\.enabled"', CFG.read_text())
+    assert not re.search(r"""[pP]ref\(\s*["']reader\.parse-on-load\.enabled["']""", CFG.read_text())
