@@ -141,6 +141,18 @@ function applyWindowPosition(win) {
   win.addEventListener("MozAfterPaint", place);
 }
 
+// A recorded Linux window as wide as its screen is maximized: it has no shadow
+// around it (outerWidth - innerWidth is 0, the most common record). Stretched
+// over the screen instead, a normal window would keep the shadow GNOME draws.
+// Only headless takes the claimed screen for its work area; a desktop's window
+// manager maximizes to the real one.
+function fillsClaimedScreen(win, outerWidth, outerHeight) {
+  const platform = ChromeUtils.camouGetString("navigator.platform") || win.navigator.platform;
+  return platform.startsWith("Linux") &&
+      Cc["@mozilla.org/gfx/info;1"].getService(Ci.nsIGfxInfo).isHeadless &&
+      outerWidth >= win.screen.availWidth && outerHeight >= 0.9 * win.screen.availHeight;
+}
+
 function applyWindowSize(win) {
   // The real window is resized to the identity's size; pinning the document
   // instead deadlocks Juggler's viewport handshake (daijro/camoucat#666).
@@ -159,6 +171,12 @@ function applyWindowSize(win) {
   const innerWidth = ChromeUtils.camouGetInt("window.innerWidth");
   const innerHeight = ChromeUtils.camouGetInt("window.innerHeight");
   if (!(outerWidth || outerHeight || innerWidth || innerHeight)) {
+    return;
+  }
+  if (fillsClaimedScreen(win, outerWidth, outerHeight)) {
+    // The window is not up yet: AppWindow takes its first size mode from here,
+    // as it does for a window that was closed maximized.
+    win.document.documentElement.setAttribute("sizemode", "maximized");
     return;
   }
   const doc = win.document;
