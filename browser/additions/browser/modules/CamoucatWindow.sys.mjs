@@ -2,10 +2,10 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-// Camoufox's per-window and startup work. It lives here rather than in
+// Camoucat's per-window and startup work. It lives here rather than in
 // browser-init.js because chrome://browser/content/ is content-accessible: a page
 // can load that file and read its functions back, so it must stay byte-identical
-// to stock. Registered by category entries in camoufox-window-module.patch.
+// to stock. Registered by category entries in camoucat-window-module.patch.
 
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
@@ -14,8 +14,8 @@ ChromeUtils.defineESModuleGetters(lazy, {
 });
 
 // Default-branch prefs are never written to prefs.js, so they reset every launch.
-const ADDONS_INSTALLED_PREF = "camoufox.addons.installed";
-const CERTS_IMPORTED_PREF = "camoufox.certificates.imported";
+const ADDONS_INSTALLED_PREF = "camoucat.addons.installed";
+const CERTS_IMPORTED_PREF = "camoucat.certificates.imported";
 
 function debug(msg) {
   ChromeUtils.camouDebug(msg);
@@ -143,7 +143,7 @@ function applyWindowPosition(win) {
 
 function applyWindowSize(win) {
   // The real window is resized to the identity's size; pinning the document
-  // instead deadlocks Juggler's viewport handshake (daijro/camoufox#666).
+  // instead deadlocks Juggler's viewport handshake (daijro/camoucat#666).
   // Without an identity size, stock's own startup sizing applies. So it does
   // for a window a page opened: stock gives it the size its window.open()
   // features ask for.
@@ -266,7 +266,7 @@ function applyWindowSize(win) {
   holdTimer = win.setInterval(holdStartupSize, 100);
   // A driver's viewport takes over from the identity's startup size at once.
   win.addEventListener(
-    "CamoufoxViewportSized",
+    "CamoucatViewportSized",
     () => {
       stopHolding();
       if (pin) {
@@ -329,7 +329,7 @@ function applyAcceptLanguages() {
   }
 }
 
-export const CamoufoxWindow = {
+export const CamoucatWindow = {
   onStartup() {
     applyAcceptLanguages();
   },
@@ -341,7 +341,7 @@ export const CamoufoxWindow = {
       try {
         step(win);
       } catch (e) {
-        debug(`CamoufoxWindow ${step.name} failed: ${e}`);
+        debug(`CamoucatWindow ${step.name} failed: ${e}`);
       }
     }
     installAddons();

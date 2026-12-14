@@ -12,14 +12,14 @@ const {setTimeout} = ChromeUtils.importESModule('resource://gre/modules/Timer.sy
 const {MouseDispatch, kAckDeadlineMs} = ChromeUtils.importESModule('resource://gre/modules/juggler/input/MouseDispatch.js');
 const kMoveIntervalMs = 8; // a 125 Hz mouse
 
-// Camoufox: one Page.dispatchWheelEvent is one wheel event (see
+// Camoucat: one Page.dispatchWheelEvent is one wheel event (see
 // Page.dispatchWheelEvent below and docs/input-dispatch.md). Pacing a scroll
 // into notches over time is the driver's job, not the browser's.
 const kPxPerNotch = 100;
 const kLinesPerNotch = 3;
 const kPxPerMacLine = 16;
 
-// Camoufox: how the claimed OS counts a press in place and repeats a held key
+// Camoucat: how the claimed OS counts a press in place and repeats a held key
 // (docs/input-dispatch.md, "Click count" and "Key repeat").
 const kOsInput = {
   windows: {clickMs: 500, repeatDelayMs: 500, repeatEveryMs: 31.25, modifiersRepeat: true},
@@ -104,15 +104,15 @@ export class PageHandler {
     this._dragMoves = 0;
     this._dragHasPointer = false;
     this._lastMousePosition = { x: 0, y: 0 };
-    // Camoufox: the last point a mousemove asked for, and where it put the
+    // Camoucat: the last point a mousemove asked for, and where it put the
     // pointer (at), so a move that would not move it is skipped (it would
     // never be acked).
     this._lastTrackedPos = { x: 0, y: 0, at: { x: 0, y: 0 } };
-    // Camoufox: the OS's click count and the presses it is counted from, in
+    // Camoucat: the OS's click count and the presses it is counted from, in
     // device pixels (_countPress), and the key the OS is repeating (_holdKey).
     this._clicks = { count: 0, button: -1, downAt: -Infinity, down: null, up: null, single: null };
     this._heldKey = null;
-    // Camoufox: documents whose content process accepts user input (see
+    // Camoucat: documents whose content process accepts user input (see
     // _awaitUserInputGate), keyed by WindowGlobalParent.
     this._userInputGateOpen = new WeakSet();
 
@@ -351,7 +351,7 @@ export class PageHandler {
   }
 
   async ['Page.bringToFront'](options) {
-    // Camoufox: and the page takes the focus, as when a user clicks into it.
+    // Camoucat: and the page takes the focus, as when a user clicks into it.
     // Raising the window alone left focus on nothing once another window had
     // been open, and the page never learnt it was the active tab again.
     // Waits (bounded) for the window manager to activate the window, so the
@@ -470,7 +470,7 @@ export class PageHandler {
       navigationId = helper.toProtocolNavigationId(loadIdentifier);
     }, 'juggler-navigation-started-browser');
     const navigationURI = Services.io.newURI(url);
-    // Camoufox: a top-level load starts its connection before the content
+    // Camoucat: a top-level load starts its connection before the content
     // process asks, as stock's own loads do (RemoteWebNavigation's
     // _speculativeConnect). Without it the page's navigation timing showed a
     // fresh lookup and connect after fetchStart, where a typed or clicked load
@@ -503,7 +503,7 @@ export class PageHandler {
       hasValidUserGestureActivation: true,
     });
     unsubscribe();
-    // Camoufox: a URL loaded from the address bar hands focus to the page
+    // Camoucat: a URL loaded from the address bar hands focus to the page
     // (UrlbarParentController.focusBrowser). Without it a window that opened on
     // about:blank keeps focus in its chrome, and once the load moves the tab to
     // a content process that process never learns it is the active tab:
@@ -520,7 +520,7 @@ export class PageHandler {
 
   async ['Page.goBack']({}) {
     const browsingContext = this._pageTarget.linkedBrowser().browsingContext;
-    // Camoufox: canGoBack is the BACK BUTTON's answer -- with
+    // Camoucat: canGoBack is the BACK BUTTON's answer -- with
     // browser.navigation.requireUserInteraction (Firefox's default) it reports
     // false when every entry behind this one was pushed without the user
     // touching the page, because the button skips those. goBack() itself does
@@ -545,7 +545,7 @@ export class PageHandler {
   async ['Page.reload']() {
     await this._pageTarget.activateAndRun(() => {
       const browser = this._pageTarget._tab.linkedBrowser;
-      // Camoufox: Firefox 146's Browser:Reload command is a no-op on about:blank
+      // Camoucat: Firefox 146's Browser:Reload command is a no-op on about:blank
       // (no history entry to reload). Fall back to a forced reloadWithFlags via
       // browsingContext so the load event still fires and init scripts run.
       try {
@@ -578,7 +578,7 @@ export class PageHandler {
     return await this._pageTarget.setInitScripts(scripts);
   }
 
-  // Camoufox: Firefox's content process drops user input that reaches a
+  // Camoucat: Firefox's content process drops user input that reaches a
   // document before its input gate opens: dom.input_events.security.
   // minTimeElapsedInMS (100) after readyState became "loading" and
   // minNumTicks (3) refresh ticks (PresShell::CanHandleUserInputEvents,
@@ -600,7 +600,7 @@ export class PageHandler {
       this._userInputGateOpen.add(windowGlobal);
   }
 
-  // Camoufox: a driven page stays focused and active (content/main.js), so
+  // Camoucat: a driven page stays focused and active (content/main.js), so
   // keyboard input does not have to raise its window or select its tab first.
   // Page.bringToFront still does that for callers that ask for it.
   _isFrontPage() {
@@ -657,7 +657,7 @@ export class PageHandler {
     return await this._contentPage.send('dispatchTapEvent', options);
   }
 
-  // Camoufox: a move is queued in the renderer and reaches the page at the
+  // Camoucat: a move is queued in the renderer and reaches the page at the
   // next refresh tick, coalesced with the moves queued since the last one, as
   // a real mouse's are (input-coalescing-parity.patch). Moves are spaced like
   // a 125 Hz mouse's reports, the common rate, so a path given as steps
@@ -746,7 +746,7 @@ export class PageHandler {
       //    MouseDispatch owns every conversion from these relative coordinates to
       //    absolute ones, and every wait for a renderer ack.
       //
-      //    Camoufox: measured AFTER the await above, synchronously before the
+      //    Camoucat: measured AFTER the await above, synchronously before the
       //    dispatch. The rect was previously taken before it, and the chrome can
       //    change height during that wait (the toolbar grows 1 px when a
       //    startup addon's button lands): a relative y of 0 then dispatched at
@@ -786,7 +786,7 @@ export class PageHandler {
         // viewport coordinates, then move the mouse off from the Web Content.
         // This way we can eliminate all the hover effects.
         dispatch.parkOffContent();
-        // Camoufox: the pointer really moved (off content), so forget the tracked
+        // Camoucat: the pointer really moved (off content), so forget the tracked
         // position. Otherwise a later move back to the same coordinates was
         // treated as a no-op and skipped, and the following mousedown made the
         // pointer re-enter content with the button already down -- pointerover /
@@ -801,10 +801,10 @@ export class PageHandler {
         if (this._isDragging)
           return;
 
-        // Camoufox: Windows shows the context menu on button RELEASE, so the
+        // Camoucat: Windows shows the context menu on button RELEASE, so the
         // contextmenu event arrives after mouseup with buttons=0; GTK and macOS
         // fire it on press. Follow the claimed OS (measured 2026-09-14: stock
-        // Windows contextmenu.buttons=0, camoufox 2).
+        // Windows contextmenu.buttons=0, camoucat 2).
         const eventNames = (button === 2 && !this._contextMenuOnMouseUp()) ? ['mousedown', 'contextmenu'] : ['mousedown'];
         const at = this._pressPoint(x, y);
         eventArgs.clickCount = this._countPress(button, at);
@@ -931,7 +931,7 @@ export class PageHandler {
     dispatch.leaveWindow(x, y);
   }
 
-  // Camoufox: the point a move to (x, y) puts the pointer on, or null when it
+  // Camoucat: the point a move to (x, y) puts the pointer on, or null when it
   // would not move it. Playwright sends whole CSS pixels. A Windows mouse at a
   // display scale above 1 sits on a device pixel inside one, and steps between
   // them as a mousemove without movement; Windows never repeats a position. A
@@ -951,7 +951,7 @@ export class PageHandler {
     return points.length ? points[Math.floor(Math.random() * points.length)] : null;
   }
 
-  // Camoufox: a press where the pointer is, when it is in the pixel asked for.
+  // Camoucat: a press where the pointer is, when it is in the pixel asked for.
   _pressPoint(x, y) {
     const last = this._lastTrackedPos;
     return Math.floor(x) === Math.floor(last.x) && Math.floor(y) === Math.floor(last.y) ? last.at : { x, y };
@@ -972,7 +972,7 @@ export class PageHandler {
     return { x: Math.round(at.x * scale), y: Math.round(at.y * scale) };
   }
 
-  // Camoufox: the click count the OS gives a press at `at`; the client's
+  // Camoucat: the click count the OS gives a press at `at`; the client's
   // clickCount is Playwright's guess at it. Checked against every press in
   // people's recordings (docs/input-dispatch.md, "Click count").
   _countPress(button, at) {
@@ -1009,7 +1009,7 @@ export class PageHandler {
       c.count = 0;
   }
 
-  // Camoufox: the OS repeats the last key pressed while it is held, and a key
+  // Camoucat: the OS repeats the last key pressed while it is held, and a key
   // up or another key stops it; a modifier that does not repeat leaves it.
   _holdKey(params) {
     const {type, key, repeat} = params;
@@ -1052,7 +1052,7 @@ export class PageHandler {
     return Services.appinfo.OS === hostOS;
   }
 
-  // Camoufox: one call is one wheel event, sent as soon as the input chain
+  // Camoucat: one call is one wheel event, sent as soon as the input chain
   // allows, with no delay or split of the browser's own (docs/input-dispatch.md).
   // A wheel turns in whole notches, so no event has a pixel delta:
   //  - Windows / Linux identity: deltaMode line, 3 lines and a native tick per

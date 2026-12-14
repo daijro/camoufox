@@ -1,5 +1,5 @@
 """
-Easy build CLI for Camoufox
+Easy build CLI for Camoucat
 
 options:
   -h, --help            show this help message and exit
@@ -14,7 +14,7 @@ options:
 Example:
 $ python3 multibuild.py --target linux windows macos --arch x86_64 arm64
 
-Since Camoufox is NOT meant to be used as a daily driver, no installers are provided.
+Since Camoucat is NOT meant to be used as a daily driver, no installers are provided.
 """
 
 import argparse
@@ -74,7 +74,7 @@ class BSYS:
         run('make generate-assets-car')
 
     def build(self):
-        """Build the Camoufox source code"""
+        """Build the Camoucat source code"""
         os.environ['BUILD_TARGET'] = f'{self.target},{self.arch}'
         run('make build')
 
@@ -84,7 +84,7 @@ class BSYS:
         run('make preflight')
 
     def package(self):
-        """Package the Camoufox source code"""
+        """Package the Camoucat source code"""
         run(f'make package-{self.target} arch={self.arch}')
 
     def update_target(self):
@@ -100,7 +100,7 @@ class BSYS:
 
     @staticmethod
     def clean():
-        """Clean the Camoufox directory"""
+        """Clean the Camoucat directory"""
         run('make clean')
 
 
@@ -124,7 +124,7 @@ def run_build(target, arch, preflight=False):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Easy build CLI for Camoufox")
+    parser = argparse.ArgumentParser(description="Easy build CLI for Camoucat")
     parser.add_argument(
         "--target",
         choices=AVAILABLE_TARGETS,

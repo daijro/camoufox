@@ -78,7 +78,7 @@ index 170552ab61..b5f1efa0a8 100644
  MOCHITEST_MANIFESTS += ["test/mochitest/mochitest.toml"]
  XPCSHELL_TESTS_MANIFESTS += ["test/unit/xpcshell.toml"]
 +
-+# Camoufox: include path for MaskConfig.hpp
++# Camoucat: include path for MaskConfig.hpp
 +LOCAL_INCLUDES += ["/camoucfg"]
 diff --git a/dom/system/NetworkGeolocationProvider.sys.mjs b/dom/system/NetworkGeolocationProvider.sys.mjs
 index 2dc54dc968..5bf84686ce 100644
@@ -109,7 +109,7 @@ index 2dc54dc968..5bf84686ce 100644
 +      if (latitude != DEFAULT_DEG && longitude != DEFAULT_DEG) {
 +        // Use the latitude and longitude from CAMOU_CONFIG
 +        ChromeUtils.camouDebug(
-+          `Use Camoufox geo: ${latitude}:${longitude} accuracy:${accuracy}`
++          `Use Camoucat geo: ${latitude}:${longitude} accuracy:${accuracy}`
 +        );
 +        // If accuracy is not set, calculate it using decimal precision
 +        if (!accuracy) {

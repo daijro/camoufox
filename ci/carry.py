@@ -8,7 +8,7 @@ tree as an artifact (`tested-tree-<tree>`, tests.yml's resolve job); a push to
 main looks for a passing run of the merged pull request's head that recorded
 main's tree, and carries its results instead of re-running them.
 
-The run must still hold the browser it tested (`camoufox-dist`, kept three
+The run must still hold the browser it tested (`camoucat-dist`, kept three
 days): the suites a pull request from a fork cannot run, the stealth check,
 run on main against it.
 
@@ -69,7 +69,7 @@ def find(sha: str, tree: str, get: Callable[[str], object]) -> tuple[Optional[Ca
                      if not a["expired"]}
         if TREE_ARTIFACT + tree not in artifacts:
             continue
-        if "camoufox-dist" not in artifacts:
+        if "camoucat-dist" not in artifacts:
             return None, f"run {wf['id']} of #{pr['number']} tested this tree, but its browser has expired"
         return Carry(wf["id"], "results-build" in artifacts), f"run {wf['id']} of #{pr['number']} tested this tree"
     return None, f"no passing run of #{pr['number']} tested this tree; main moved after it ran"
@@ -91,7 +91,7 @@ def download_results(run_id: int, into: Path, get: Callable[[str], object],
 
 
 def _fetch(url: str) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": "camoufox-ci"})
+    req = urllib.request.Request(url, headers={"User-Agent": "camoucat-ci"})
     # The archive URL redirects to storage that refuses a request still carrying the token.
     for key, value in gh_headers().items():
         req.add_unredirected_header(key, value)

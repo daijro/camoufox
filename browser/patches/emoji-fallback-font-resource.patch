@@ -140,7 +140,7 @@ index b4bb5867fd..0611b0460d 100644
 +  // Whether the font for aStyle has a color glyph for aCh (followed by
 +  // aNextCh), or Nothing if no font could be made. The answer is remembered
 +  // in aKnown by resource key: making a font for each of a variable font's
-+  // named instances to ask cost hundreds of MB (daijro/camoufox#1198).
++  // named instances to ask cost hundreds of MB (daijro/camoucat#1198).
 +  mozilla::Maybe<bool> HasColorGlyphFor(
 +      const gfxFontStyle& aStyle, uint32_t aCh, uint32_t aNextCh,
 +      nsTHashMap<nsCStringHashKey, bool>& aKnown);

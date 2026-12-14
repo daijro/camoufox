@@ -471,7 +471,7 @@ export class PageAgent {
     return {x: x1, y: y1, width: x2 - x1, height: y2 - y1};
   }
 
-  // Camoufox: characters that need Shift on a US layout. A person typing "H"
+  // Camoucat: characters that need Shift on a US layout. A person typing "H"
   // or "!" presses Shift first, so a real keydown carries shiftKey=true and is
   // bracketed by Shift keydown/keyup (code ShiftLeft, location 1). Playwright's
   // keyboard.type() never presses Shift, which was a one-line tell (measured
@@ -480,7 +480,7 @@ export class PageAgent {
     return typeof text === 'string' && text.length === 1 && /[A-Z~!@#$%^&*()_+{}|:"<>?]/.test(text);
   }
 
-  // Camoufox: resolves once this process's top document accepts user input
+  // Camoucat: resolves once this process's top document accepts user input
   // (PageHandler._awaitUserInputGate): minTimeElapsedInMS after readyState
   // became "loading" (performance.timing.domLoading, the same moment as
   // Document::mLoadingOrRestoredFromBFCacheTimeStamp), then a refresh tick.

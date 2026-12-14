@@ -43,7 +43,7 @@ PROBE = """() => {
   return [blobSize, text];
 }"""
 
-# Stock Firefox 159 on Windows measured 4 ("a\\r\\nb"); Camoufox on Linux kept 3.
+# Stock Firefox 159 on Windows measured 4 ("a\\r\\nb"); Camoucat on Linux kept 3.
 EXPECTED = {"windows": [4, "x\r\n\r\ny"], "linux": [3, "x\n\ny"]}
 
 

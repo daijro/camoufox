@@ -1,6 +1,6 @@
 """Helpers for killing things and watching what survives.
 
-Camoufox's real process tree, as observed rather than assumed:
+Camoucat's real process tree, as observed rather than assumed:
 
     python (the test)
     ├── node                  Playwright's driver
@@ -20,7 +20,7 @@ clean*: the call returns instead of hanging forever, and nothing is left behind
 to accumulate.
 
 Targeting is always restricted to this process's own descendants. A test that
-went looking for "anything called camoufox" would kill the developer's browser.
+went looking for "anything called camoucat" would kill the developer's browser.
 """
 
 from __future__ import annotations

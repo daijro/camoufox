@@ -6,7 +6,7 @@ index f05c5b0b95..058f3d374f 100644
  
  // Needs to be first.
  #include "Navigator.h"
-+// Camoufox: per-context + global navigator spoofing
++// Camoucat: per-context + global navigator spoofing
 +#include "NavigatorManager.h"
 +#include "MaskConfig.hpp"
  
@@ -16,7 +16,7 @@ index f05c5b0b95..058f3d374f 100644
  
  void Navigator::GetUserAgent(nsACString& aUserAgent, CallerType aCallerType,
                               ErrorResult& aRv) const {
-+  // Camoufox: per-context user agent
++  // Camoucat: per-context user agent
 +  if (mWindow) {
 +    const uint32_t userContextId =
 +        RoverfoxStorageManager::UserContextId(mWindow);
@@ -33,7 +33,7 @@ index f05c5b0b95..058f3d374f 100644
  
  void Navigator::GetAppVersion(nsAString& aAppVersion, CallerType aCallerType,
                                ErrorResult& aRv) const {
-+  // Camoufox: per-context appVersion
++  // Camoucat: per-context appVersion
 +  if (mWindow) {
 +    const uint32_t userContextId =
 +        RoverfoxStorageManager::UserContextId(mWindow);
@@ -43,7 +43,7 @@ index f05c5b0b95..058f3d374f 100644
 +      return;
 +    }
 +  }
-+  // Camoufox: global config fallback for appVersion
++  // Camoucat: global config fallback for appVersion
 +  if (auto value = MaskConfig::GetString("navigator.appVersion")) {
 +    aAppVersion.Assign(NS_ConvertUTF8toUTF16(value.value()));
 +    return;
@@ -55,7 +55,7 @@ index f05c5b0b95..058f3d374f 100644
  
  void Navigator::GetPlatform(nsAString& aPlatform, CallerType aCallerType,
                              ErrorResult& aRv) const {
-+  // Camoufox: per-context navigator platform
++  // Camoucat: per-context navigator platform
 +  if (mWindow) {
 +    const uint32_t userContextId =
 +        RoverfoxStorageManager::UserContextId(mWindow);
@@ -65,7 +65,7 @@ index f05c5b0b95..058f3d374f 100644
 +      return;
 +    }
 +  }
-+  // Camoufox: global config fallback
++  // Camoucat: global config fallback
 +  if (auto value = MaskConfig::GetString("navigator.platform")) {
 +    aPlatform.Assign(NS_ConvertUTF8toUTF16(value.value()));
 +    return;
@@ -77,7 +77,7 @@ index f05c5b0b95..058f3d374f 100644
  
  void Navigator::GetOscpu(nsAString& aOSCPU, CallerType aCallerType,
                           ErrorResult& aRv) const {
-+  // Camoufox: per-context navigator oscpu
++  // Camoucat: per-context navigator oscpu
 +  if (mWindow) {
 +    const uint32_t userContextId =
 +        RoverfoxStorageManager::UserContextId(mWindow);
@@ -87,7 +87,7 @@ index f05c5b0b95..058f3d374f 100644
 +      return;
 +    }
 +  }
-+  // Camoufox: global config fallback
++  // Camoucat: global config fallback
 +  if (auto value = MaskConfig::GetString("navigator.oscpu")) {
 +    aOSCPU.Assign(NS_ConvertUTF8toUTF16(value.value()));
 +    return;
@@ -99,9 +99,9 @@ index f05c5b0b95..058f3d374f 100644
  }
  
  bool Navigator::GlobalPrivacyControl() {
-+  // Camoufox: honour the config key on the main thread exactly as
++  // Camoucat: honour the config key on the main thread exactly as
 +  // WorkerNavigator::GlobalPrivacyControl does, so a page cannot observe the
-+  // window and a worker disagreeing (daijro/camoufox#760). The launcher also
++  // window and a worker disagreeing (daijro/camoucat#760). The launcher also
 +  // mirrors the key into privacy.globalprivacycontrol.enabled so the Sec-GPC
 +  // request header agrees with both.
 +  if (auto value = MaskConfig::GetOptionalBool("navigator.globalPrivacyControl");
@@ -115,7 +115,7 @@ index f05c5b0b95..058f3d374f 100644
  }
  
  uint64_t Navigator::HardwareConcurrency() {
-+  // Camoufox: per-context hardware concurrency
++  // Camoucat: per-context hardware concurrency
 +  if (mWindow) {
 +    const uint32_t userContextId =
 +        RoverfoxStorageManager::UserContextId(mWindow);
@@ -124,7 +124,7 @@ index f05c5b0b95..058f3d374f 100644
 +      return static_cast<uint64_t>(stored);
 +    }
 +  }
-+  // Camoufox: global config fallback
++  // Camoucat: global config fallback
 +  if (auto value = MaskConfig::GetUint64("navigator.hardwareConcurrency")) {
 +    return value.value();
 +  }
@@ -137,7 +137,7 @@ index 0000000000..b9f1dab9fa
 --- /dev/null
 +++ b/dom/base/NavigatorManager.cpp
 @@ -0,0 +1,48 @@
-+/* Camoufox: Per-context navigator property manager */
++/* Camoucat: Per-context navigator property manager */
 +#include "NavigatorManager.h"
 +#include "MaskConfig.hpp"
 +
@@ -191,7 +191,7 @@ index 0000000000..d46baea18b
 --- /dev/null
 +++ b/dom/base/NavigatorManager.h
 @@ -0,0 +1,104 @@
-+/* Camoufox: Per-context navigator property manager */
++/* Camoucat: Per-context navigator property manager */
 +#ifndef mozilla_dom_NavigatorManager_h
 +#define mozilla_dom_NavigatorManager_h
 +
@@ -453,7 +453,7 @@ index 567e832a35..1262c4a6b4 100644
  void WorkerNavigator::GetAppVersion(nsString& aAppVersion,
                                      CallerType aCallerType,
                                      ErrorResult& aRv) const {
-+  // Camoufox: per-context appVersion for workers
++  // Camoucat: per-context appVersion for workers
 +  {
 +    WorkerPrivate* wp = GetCurrentThreadWorkerPrivate();
 +    if (wp) {
@@ -472,7 +472,7 @@ index 567e832a35..1262c4a6b4 100644
  
  void WorkerNavigator::GetPlatform(nsString& aPlatform, CallerType aCallerType,
                                    ErrorResult& aRv) const {
-+  // Camoufox: per-context navigator platform for workers
++  // Camoucat: per-context navigator platform for workers
 +  {
 +    WorkerPrivate* wp = GetCurrentThreadWorkerPrivate();
 +    if (wp) {
@@ -491,7 +491,7 @@ index 567e832a35..1262c4a6b4 100644
  void WorkerNavigator::GetUserAgent(nsCString& aUserAgent,
                                     CallerType aCallerType,
                                     ErrorResult& aRv) const {
-+  // Camoufox: per-context user agent for workers
++  // Camoucat: per-context user agent for workers
 +  {
 +    WorkerPrivate* wp = GetCurrentThreadWorkerPrivate();
 +    if (wp) {
@@ -510,7 +510,7 @@ index 567e832a35..1262c4a6b4 100644
  }
  
  uint64_t WorkerNavigator::HardwareConcurrency() const {
-+  // Camoufox: per-context hardware concurrency for workers
++  // Camoucat: per-context hardware concurrency for workers
 +  {
 +    WorkerPrivate* wp = GetCurrentThreadWorkerPrivate();
 +    if (wp) {

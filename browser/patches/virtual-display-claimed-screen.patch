@@ -18,7 +18,7 @@ index 7139efb9ed..c1186cfff6 100644
      rect = availRect;
    }
  
-+  // Camoufox: on the launcher's virtual display (Xvfb, a 1x1x24 root by
++  // Camoucat: on the launcher's virtual display (Xvfb, a 1x1x24 root by
 +  // default; tribal rule virtual-display-default-1x1x24) the X screen is
 +  // smaller than the screen the identity claims. Firefox sizes and places
 +  // windows inside this screen -- window.open's size and position, a popup's

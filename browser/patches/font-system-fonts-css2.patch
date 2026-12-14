@@ -31,7 +31,7 @@ index 98152b5bc0..92d9cd38ba 100644
 +static void GetSpoofedSystemFontForRFP(MaskConfig::SpoofedOS aOS,
 +                                       LookAndFeel::FontID aFontID,
                                         gfxFontStyle& aStyle, nsAString& aName) {
-+  // Camoufox: return the family-name string aOS, the OS the document's context
++  // Camoucat: return the family-name string aOS, the OS the document's context
 +  // presents, would. Firefox's CSS resolver routes the CSS2
 +  // system-font keywords (caption / icon / menu / message-box /
 +  // small-caption / status-bar) through this function. CreepJS's headless
@@ -115,10 +115,10 @@ index 98152b5bc0..92d9cd38ba 100644
 -  if (aDocument->ShouldResistFingerprinting(
 -          RFPTarget::FontVisibilityRestrictGenerics)) {
 -    GetSpoofedSystemFontForRFP(aFontID, fontStyle, systemFontName);
-+  // Camoufox: take the spoof path whenever navigator.platform is spoofed, not
++  // Camoucat: take the spoof path whenever navigator.platform is spoofed, not
 +  // only when the FontVisibilityRestrictGenerics RFP target is active. That
 +  // target is NOT in Firefox's default-enabled set (RFPTargetsDefault.inc) and
-+  // Camoufox never turns it on, so the original guard left the spoof dead: the
++  // Camoucat never turns it on, so the original guard left the spoof dead: the
 +  // real system font ("sans-serif" on Linux) leaked through
 +  // getComputedStyle().fontFamily for the CSS2 system-font keywords, exposing
 +  // the host OS (CreepJS "platform hints: sans-serif:Linux").
@@ -126,7 +126,7 @@ index 98152b5bc0..92d9cd38ba 100644
 +  // Chrome documents are excluded. They are not reachable by the page, and
 +  // handing the browser's own UI a family name from another OS ("Segoe UI" on
 +  // Linux, "-apple-system" on Windows) leaves the toolbar and menus falling
-+  // back to the default serif font -- see daijro/camoufox#695.
++  // back to the default serif font -- see daijro/camoucat#695.
 +  const bool content = aDocument && !aDocument->IsInChromeDocShell();
 +  const auto os = content ? mozilla::dom::NavigatorManager::GetSpoofedOS(
 +                                mozilla::dom::RoverfoxStorageManager::

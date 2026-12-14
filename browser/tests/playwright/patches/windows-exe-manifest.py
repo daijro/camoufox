@@ -37,7 +37,7 @@ def main() -> int:
         failures.append("patches/windows-exe-manifest.patch is missing")
     else:
         added = patch_content(patch)
-        sources = sorted(BROWSER_ROOT.glob("camoufox-*/browser/app/firefox.exe.manifest"))
+        sources = sorted(BROWSER_ROOT.glob("camoucat-*/browser/app/firefox.exe.manifest"))
         if sources:
             if added != sources[-1].read_bytes():
                 failures.append(f"camoucat.exe.manifest differs from {sources[-1].relative_to(BROWSER_ROOT)}")
