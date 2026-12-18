@@ -149,25 +149,24 @@ real value.
 
 ### Prefs that make it work
 
-[`browser/settings/camoufox.cfg`](../browser/settings/camoufox.cfg):
+[`browser/settings/camoucat.cfg`](../browser/settings/camoucat.cfg):
 
 | Pref | Why |
 |---|---|
 | `fission.autostart = true` | Disabled Fission is detectable; cross-process storage makes per-context values work with it |
-| `fission.webContentIsolationStrategy = 0` | Cross-site iframes stay in their parent's process. Set by Juggler when a driver is attached; otherwise Firefox's default |
 
-`dom.ipc.processCount` and `dom.ipc.processPrelaunch.enabled` are not overridden: a prelaunched process takes its context's values like any other (measured 2026-10-26, 3 contexts x 3 rounds).
+`fission.webContentIsolationStrategy` keeps Firefox's value: a cross-site iframe has a process of its own ([frames-and-processes.md](frames-and-processes.md)), and init scripts set its context's values there. `dom.ipc.processCount` and `dom.ipc.processPrelaunch.enabled` are not overridden: a prelaunched process takes its context's values like any other (measured 2026-10-26, 3 contexts x 3 rounds).
 
 ## Patch details
 
 | Patch | Hooks | Notes |
 |---|---|---|
-| `timezone-spoofing.patch` | SpiderMonkey `DateTimeInfo` per realm (`JS::SetRealmTimeZoneOverride`), `nsGlobalWindowOuter::SetNewDocument`, `WorkerPrivate::GetOrCreateGlobalScope` | The only patch inside SpiderMonkey. Re-applied on navigation and in dedicated, shared and service workers; also sets a process-wide override. Invalid IDs throw `TypeError`. |
+| `timezone-spoofing.patch` | SpiderMonkey `DateTimeInfo` per realm (`JS::SetRealmTimeZoneOverride`), `nsGlobalWindowOuter::SetNewDocument`, `WorkerPrivate::GetOrCreateGlobalScope` | The only patch inside SpiderMonkey. Re-applied on navigation and in dedicated, shared and service workers; also sets a process-wide override. Invalid IDs throw `TypeError`. `document.lastModified` and XSLT `date:date-time()` format local time in C++, so in a claimed zone they take its offset for that instant from ICU (`TimezoneManager::ExplodeLocalTime`) instead of the host C runtime, and one ICU cannot load crashes the process with `timezone_invalid` (the whole browser when the launch config names it). With no zone claimed, or under `JSDateTimeUTC`, they answer as stock. |
 | `screen-spoofing.patch` | `nsScreen::GetRect`, `nsDeviceContext`, `nsMediaFeatures.cpp` | CSS `device-width` and `color` agree with `screen.*`. |
 | `navigator-spoofing.patch` | `Navigator::GetPlatform`, `GetOscpu`, `HardwareConcurrency`, `GetUserAgent`, `GetAppVersion`; the `WorkerNavigator` versions of platform, cores, UA and appVersion | Falls back to `navigator.*` in `CAMOU_CONFIG`. |
 | `webrtc-ip-spoofing.patch` | `SanitizeSDPForIPLeak`, `CandidateReady`, candidate `.address`/`.relatedAddress`, `getStats()`, `UpdateDefaultCandidate`, `NrSocketBase::CreateSocket` | Forces `default_address_only` while spoofing; loopback, link-local and private addresses are left alone. UDP candidate ports come from the ephemeral range of the identity's OS (`MaskConfig::SpoofedEphemeralPorts()`), so a Windows identity on Linux never shows a Linux port. |
 | `webgl-spoofing.patch` | `ClientWebGLContext::GetParameter` | Per context: vendor and renderer. Global only (`CAMOU_CONFIG`): parameters, extensions, shader precision. Works from `OffscreenCanvas` in workers. |
-| `font-list-spoofing.patch` | `gfxPlatformFontList::FindAndAddFamiliesLocked` | A thread-local context id, set by an RAII guard in `FontFaceSet::Check/Load` and `gfxFontGroup::EnsureFontList`, avoids changing ~50 signatures. The list is in the shared store, so it holds in every content process. An `OffscreenCanvas` in a worker takes the worker's context (`anti-font-fingerprinting.patch`); other worker lookups are not filtered. |
+| `font-list-spoofing.patch` | `gfxPlatformFontList::FindAndAddFamiliesLocked`, `gfxUserFontSet::DoLoadNextSrc` | A thread-local context id, set by an RAII guard in `FontFaceSet::Check/Load` and `gfxFontGroup::EnsureFontList`, avoids changing ~50 signatures. The list is in the shared store, so it holds in every content process. An `OffscreenCanvas` in a worker takes the worker's context (`anti-font-fingerprinting.patch`); other worker `measureText` lookups are not filtered. The `local()` check filters by the resolved family, as the global mask in `font-hijacker.patch` does (chrome is exempt), and takes its context from the font set's principal, which documents and workers both have; per-character `GlobalFontFallback` is filtered by the global mask only. #759. |
 | `speech-voices-spoofing.patch` | `SpeechSynthesis::GetVoices` | Filters the real list by name; a listed voice that is not installed is left out. |
 
 Global-only patches (no setter) read `CAMOU_CONFIG` at startup:

@@ -3,13 +3,12 @@
 
 camoucore's browser-ci holds the check (camou_browser_ci.check_wrapper, at
 ci/browser-ci-ref; its docstring lists what it checks). Run it with the Python
-that has the wrapper installed, outside the repository root, or the root
-camoucat/ shadows the installed one:
+that has the wrapper installed:
 
     <venv>/bin/python ci/check_wrapper.py [--launcher camoufox] [--pin-tag TAG] [--exact-camoucore] [--npm-dir DIR]
 
 --launcher names the wrapper: `camoucat` (the default), or `camoufox`, its old
-name, which `python3 -m ci.release alias` gives the same wrapper.
+name, whose package is packages/camoufox.
 
 A script, not `-m ci.check_wrapper`: importing the ci package would put this
 checkout on the path.

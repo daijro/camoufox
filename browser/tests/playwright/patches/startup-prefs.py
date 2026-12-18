@@ -8,7 +8,7 @@ reads while starting up raced or never applied -- intl.locale.requested lost the
 race against the parent's pre-created dom.properties bundle on Windows
 (fr-FR validation messages English in 3 of 4 launches), and mirror-once prefs
 were ignored. The launchers therefore also pass the prefs as CAMOU_PREFS_1..N,
-and browser/settings/camoufox.cfg (autoconfig, evaluated before any service
+and browser/settings/camoucat.cfg (autoconfig, evaluated before any service
 reads prefs) applies them.
 
 The guard passes a page-visible pref ONLY through CAMOU_PREFS_1 (not through
@@ -79,7 +79,7 @@ def main() -> int:
     if control != "function":
         failures.append(f"control launch: getGamepads is {control} (expected function) -- check is vacuous")
     if applied != "undefined":
-        failures.append("a pref passed via CAMOU_PREFS was not applied at startup (camoufox.cfg block missing?)")
+        failures.append("a pref passed via CAMOU_PREFS was not applied at startup (camoucat.cfg block missing?)")
 
     for label, prefs, should_start in LOADER_CASES:
         started, output = bare_launch(binary, prefs)
@@ -98,7 +98,7 @@ def main() -> int:
         for f in failures:
             print(f"FAIL: {f}")
         return 1
-    print("PASS: CAMOU_PREFS reaches camoufox.cfg at startup, and a pref it cannot apply stops the launch.")
+    print("PASS: CAMOU_PREFS reaches camoucat.cfg at startup, and a pref it cannot apply stops the launch.")
     return 0
 
 

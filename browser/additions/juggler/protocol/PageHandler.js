@@ -12,14 +12,14 @@ const {setTimeout} = ChromeUtils.importESModule('resource://gre/modules/Timer.sy
 const {MouseDispatch, kAckDeadlineMs} = ChromeUtils.importESModule('resource://gre/modules/juggler/input/MouseDispatch.js');
 const kMoveIntervalMs = 8; // a 125 Hz mouse
 
-// Camoufox: one Page.dispatchWheelEvent is one wheel event (see
+// Camoucat: one Page.dispatchWheelEvent is one wheel event (see
 // Page.dispatchWheelEvent below and docs/input-dispatch.md). Pacing a scroll
 // into notches over time is the driver's job, not the browser's.
 const kPxPerNotch = 100;
 const kLinesPerNotch = 3;
 const kPxPerMacLine = 16;
 
-// Camoufox: how the claimed OS counts a press in place and repeats a held key
+// Camoucat: how the claimed OS counts a press in place and repeats a held key
 // (docs/input-dispatch.md, "Click count" and "Key repeat").
 const kOsInput = {
   windows: {clickMs: 500, repeatDelayMs: 500, repeatEveryMs: 31.25, modifiersRepeat: true},
@@ -33,6 +33,15 @@ const Ci = Components.interfaces;
 const Cu = Components.utils;
 const XUL_NS = 'http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul';
 const helper = new Helper();
+
+function boundingRect(quads) {
+  const points = quads.flatMap(({p1, p2, p3, p4}) => [p1, p2, p3, p4]);
+  if (!points.length)
+    return undefined;
+  const xs = points.map(({x}) => x), ys = points.map(({y}) => y);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return {x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y};
+}
 
 function hashConsoleMessage(params) {
   return params.location.lineNumber + ':' + params.location.columnNumber + ':' + params.location.url;
@@ -87,15 +96,15 @@ export class PageHandler {
   constructor(target, session, contentChannel) {
     this._session = session;
     this._contentChannel = contentChannel;
-    this._contentPage = contentChannel.connect('page');
     this._workers = new Map();
+    // The page's processes (_addHost), which has each execution context, and
+    // the frames reported: their parent, name and the host that reported them.
+    this._hosts = new Map();
+    this._contextToHost = new Map();
+    this._frames = new Map();
 
     this._pageTarget = target;
     this._pageNetwork = PageNetwork.forPageTarget(target);
-
-    const emitProtocolEvent = eventName => {
-      return (...args) => this._session.emitEvent(eventName, ...args);
-    }
 
     this._isDragging = false;
     this._dragWatcher = null;
@@ -103,20 +112,23 @@ export class PageHandler {
     // taken the pointer from the window yet (_dragMotion).
     this._dragMoves = 0;
     this._dragHasPointer = false;
+    // The process the drag started in, which holds its session.
+    this._dragHost = null;
+    // The process the fingers are in, and its viewport's offset.
+    this._touch = null;
     this._lastMousePosition = { x: 0, y: 0 };
-    // Camoufox: the last point a mousemove asked for, and where it put the
+    // Camoucat: the last point a mousemove asked for, and where it put the
     // pointer (at), so a move that would not move it is skipped (it would
     // never be acked).
     this._lastTrackedPos = { x: 0, y: 0, at: { x: 0, y: 0 } };
-    // Camoufox: the OS's click count and the presses it is counted from, in
+    // Camoucat: the OS's click count and the presses it is counted from, in
     // device pixels (_countPress), and the key the OS is repeating (_holdKey).
     this._clicks = { count: 0, button: -1, downAt: -Infinity, down: null, up: null, single: null };
     this._heldKey = null;
-    // Camoufox: documents whose content process accepts user input (see
+    // Camoucat: documents whose content process accepts user input (see
     // _awaitUserInputGate), keyed by WindowGlobalParent.
     this._userInputGateOpen = new WeakSet();
 
-    this._reportedFrameIds = new Set();
     this._networkEventsForUnreportedFrameIds = new Map();
 
     // `Page.ready` protocol event is emitted whenever page has completed initialization, e.g.
@@ -150,23 +162,58 @@ export class PageHandler {
       helper.on(this._pageNetwork, PageNetwork.Events.Response, this._handleNetworkEvent.bind(this, 'Network.responseReceived')),
       helper.on(this._pageNetwork, PageNetwork.Events.RequestFinished, this._handleNetworkEvent.bind(this, 'Network.requestFinished')),
       helper.on(this._pageNetwork, PageNetwork.Events.RequestFailed, this._handleNetworkEvent.bind(this, 'Network.requestFailed')),
-      contentChannel.register('page', {
+      helper.on(this._pageTarget, PageTarget.Events.FrameHostCreated, this._addHost.bind(this)),
+      helper.on(this._pageTarget, PageTarget.Events.FrameHostDestroyed, this._removeHost.bind(this)),
+    ];
+    this._pageHost = this._addHost(null);
+    for (const frameHost of this._pageTarget.frameHosts())
+      this._addHost(frameHost);
+  }
+
+  // One process's part of the page: the page's own, or a cross-site iframe's
+  // (`frameHost`). Each has its own channel; the driver sees one page.
+  _addHost(frameHost) {
+    const channel = frameHost ? frameHost.channel() : this._contentChannel;
+    const host = {
+      frameHost,
+      channel,
+      page: channel.connect('page'),
+      // An iframe's process starts on a blank document nobody navigated to.
+      committed: !frameHost,
+      listeners: [],
+    };
+    const emitProtocolEvent = eventName => {
+      return (...args) => this._session.emitEvent(eventName, ...args);
+    }
+    // Events of a frame, from the process its document is in.
+    const emitFrameEvent = eventName => {
+      return params => {
+        if (host.committed && this._hostForFrame(params.frameId) === host)
+          this._session.emitEvent(eventName, params);
+      };
+    };
+    host.listeners = [
+      channel.register('page', {
         pageBindingCalled: emitProtocolEvent('Page.bindingCalled'),
         pageDispatchMessageFromWorker: emitProtocolEvent('Page.dispatchMessageFromWorker'),
-        pageEventFired: emitProtocolEvent('Page.eventFired'),
+        pageEventFired: emitFrameEvent('Page.eventFired'),
         pageFileChooserOpened: emitProtocolEvent('Page.fileChooserOpened'),
-        pageFrameAttached: this._onFrameAttached.bind(this),
-        pageFrameDetached: emitProtocolEvent('Page.frameDetached'),
+        pageFrameAttached: this._onFrameAttached.bind(this, host),
+        pageFrameDetached: this._onFrameDetached.bind(this),
         pageLinkClicked: emitProtocolEvent('Page.linkClicked'),
         pageWillOpenNewWindowAsynchronously: emitProtocolEvent('Page.willOpenNewWindowAsynchronously'),
-        pageNavigationAborted: emitProtocolEvent('Page.navigationAborted'),
-        pageNavigationCommitted: emitProtocolEvent('Page.navigationCommitted'),
-        pageNavigationStarted: emitProtocolEvent('Page.navigationStarted'),
-        pageReady: this._onPageReady.bind(this),
-        pageInputEvent: (event) => this._pageEventSink.emit(event.type, event),
-        pageSameDocumentNavigation: emitProtocolEvent('Page.sameDocumentNavigation'),
+        pageNavigationAborted: this._onNavigationAborted.bind(this, host),
+        pageNavigationCommitted: this._onNavigationCommitted.bind(this, host),
+        pageNavigationStarted: this._onNavigationStarted.bind(this),
+        pageReady: () => frameHost || this._onPageReady(),
+        pageInputEvent: event => {
+          if (event.type === 'dragstart')
+            this._dragHost = host;
+          this._pageEventSink.emit(event.type, event);
+        },
+        pageSameDocumentNavigation: emitFrameEvent('Page.sameDocumentNavigation'),
         pageUncaughtError: emitProtocolEvent('Page.uncaughtError'),
-        pageWorkerCreated: this._onWorkerCreated.bind(this),
+        pageWorkerCreated: this._onWorkerCreated.bind(this, host),
         pageWorkerDestroyed: this._onWorkerDestroyed.bind(this),
         runtimeConsole: params => {
           const consoleMessageHash = hashConsoleMessage(params);
@@ -178,9 +225,9 @@ export class PageHandler {
           }
           this._session.emitEvent('Runtime.console', params);
         },
-        runtimeExecutionContextCreated: emitProtocolEvent('Runtime.executionContextCreated'),
-        runtimeExecutionContextDestroyed: emitProtocolEvent('Runtime.executionContextDestroyed'),
-        runtimeExecutionContextsCleared: emitProtocolEvent('Runtime.executionContextsCleared'),
+        runtimeExecutionContextCreated: this._onExecutionContextCreated.bind(this, host),
+        runtimeExecutionContextDestroyed: this._onExecutionContextDestroyed.bind(this),
+        runtimeExecutionContextsCleared: () => this._clearHost(host),
 
         webSocketCreated: emitProtocolEvent('Page.webSocketCreated'),
         webSocketOpened: emitProtocolEvent('Page.webSocketOpened'),
@@ -189,11 +236,93 @@ export class PageHandler {
         webSocketFrameSent: emitProtocolEvent('Page.webSocketFrameSent'),
       }),
     ];
+    if (frameHost) {
+      this._hosts.set(frameHost, host);
+      if (this._frames.has(frameHost.frameId()))
+        frameHost.setReported();
+    }
+    return host;
+  }
+
+  // What a process left behind when it went, or is about to report anew.
+  _clearHost(host) {
+    for (const [workerId, worker] of [...this._workers]) {
+      if (worker.host === host)
+        this._onWorkerDestroyed({workerId});
+    }
+    for (const [executionContextId, owner] of [...this._contextToHost]) {
+      if (owner === host)
+        this._onExecutionContextDestroyed({executionContextId});
+    }
+  }
+
+  _removeHost(frameHost) {
+    const host = this._hosts.get(frameHost);
+    if (!host)
+      return;
+    this._clearHost(host);
+    this._hosts.delete(frameHost);
+    host.page.dispose();
+    helper.removeListeners(host.listeners);
+  }
+
+  // The process the frame's document is in.
+  _hostForFrame(frameId) {
+    const frameHost = this._pageTarget.frameHost(frameId);
+    return (frameHost && this._hosts.get(frameHost)) ?? this._frames.get(frameId)?.reporter ?? this._pageHost;
+  }
+
+  _hostForContext(executionContextId) {
+    const host = this._contextToHost.get(executionContextId);
+    if (!host)
+      throw new Error('Failed to find execution context with id = ' + executionContextId);
+    return host;
+  }
+
+  // The process that embeds a host's frame.
+  _embedderHost(host) {
+    return this._frames.get(host.frameHost.frameId())?.reporter ?? this._pageHost;
+  }
+
+  _innerHost(frameId) {
+    const frameHost = this._pageTarget.frameHost(frameId);
+    return frameHost?.isReported() ? this._hosts.get(frameHost) : undefined;
+  }
+
+  // The process whose document is at a point of the page's viewport, and the
+  // point in that process's own root viewport.
+  async _hostAtPoint(x, y) {
+    let host = this._pageHost;
+    // Most pages have no other process to ask about.
+    while (this._hosts.size) {
+      const inner = await host.page.send('remoteFrameAtPoint', {x, y});
+      const innerHost = inner && this._innerHost(inner.frameId);
+      if (!innerHost)
+        break;
+      host = innerHost;
+      ({x, y} = inner);
+    }
+    return {host, x, y};
+  }
+
+  async _focusedHost() {
+    let host = this._pageHost;
+    while (this._hosts.size) {
+      const frameId = await host.page.send('focusedRemoteFrame');
+      const innerHost = frameId && this._innerHost(frameId);
+      if (!innerHost)
+        break;
+      host = innerHost;
+    }
+    return host;
   }
 
   async dispose() {
     this._heldKey = null;
-    this._contentPage.dispose();
+    for (const host of [this._pageHost, ...this._hosts.values()]) {
+      host.page.dispose();
+      helper.removeListeners(host.listeners);
+    }
     for (const watcher of this._pendingEventWatchers)
       watcher.dispose();
     helper.removeListeners(this._eventListeners);
@@ -232,8 +361,9 @@ export class PageHandler {
     this._session.emitEvent('Page.dialogClosed', { dialogId: dialog.id(), });
   }
 
-  _onWorkerCreated({workerId, frameId, url}) {
-    const worker = new WorkerHandler(this._session, this._contentChannel, workerId);
+  _onWorkerCreated(host, {workerId, frameId, url}) {
+    const worker = new WorkerHandler(this._session, host.channel, workerId);
+    worker.host = host;
     this._workers.set(workerId, worker);
     this._session.emitEvent('Page.workerCreated', {workerId, frameId, url});
   }
@@ -248,7 +378,7 @@ export class PageHandler {
   }
 
   _handleNetworkEvent(protocolEventName, eventDetails, frameId) {
-    if (!this._reportedFrameIds.has(frameId)) {
+    if (!this._frames.has(frameId)) {
       let events = this._networkEventsForUnreportedFrameIds.get(frameId);
       if (!events) {
         events = [];
@@ -260,13 +390,87 @@ export class PageHandler {
     }
   }
 
-  _onFrameAttached({frameId, parentFrameId}) {
+  _onFrameAttached(host, {frameId, parentFrameId, name}) {
+    // An iframe's process starts from the iframe, which its parent's reported.
+    if (host.frameHost?.frameId() === frameId)
+      return;
+    this._frames.set(frameId, {parentFrameId, name, reporter: host});
     this._session.emitEvent('Page.frameAttached', {frameId, parentFrameId});
-    this._reportedFrameIds.add(frameId);
     const events = this._networkEventsForUnreportedFrameIds.get(frameId) || [];
     this._networkEventsForUnreportedFrameIds.delete(frameId);
     for (const {eventName, eventDetails} of events)
       this._session.emitEvent(eventName, eventDetails);
+    this._pageTarget.frameHost(frameId)?.setReported();
+  }
+
+  _onFrameDetached({frameId}) {
+    if (!this._frames.has(frameId))
+      return;
+    this._forgetFramesIn(frameId);
+    this._forgetFrame(frameId);
+    this._session.emitEvent('Page.frameDetached', {frameId});
+  }
+
+  _forgetFrame(frameId) {
+    this._frames.delete(frameId);
+    if (this._pageTarget.frameHost(frameId)?.isReported())
+      this._pageTarget.removeFrameHost(frameId);
+  }
+
+  // The driver drops a frame's children with its document.
+  _forgetFramesIn(frameId) {
+    for (const [childId, {parentFrameId}] of [...this._frames]) {
+      if (parentFrameId === frameId) {
+        this._forgetFramesIn(childId);
+        this._forgetFrame(childId);
+      }
+    }
+  }
+
+  _onNavigationStarted({frameId, navigationId, name}) {
+    const frame = this._frames.get(frameId);
+    // An iframe's own process does not see the element its name is on.
+    if (frame && name)
+      frame.name = name;
+    this._session.emitEvent('Page.navigationStarted', {frameId, navigationId});
+  }
+
+  _onNavigationAborted(host, params) {
+    if (this._hostForFrame(params.frameId) !== host)
+      return;
+    host.committed = true;
+    this._session.emitEvent('Page.navigationAborted', params);
+  }
+
+  _onNavigationCommitted(host, params) {
+    // A frame that moves back into the process around it has no channel there
+    // to announce itself: this is the first the browser side hears of it.
+    const frameHost = this._pageTarget.frameHost(params.frameId);
+    if (frameHost && !frameHost.isCurrent() && this._frames.get(params.frameId)?.reporter === host)
+      this._pageTarget.removeFrameHost(params.frameId);
+    if (this._hostForFrame(params.frameId) !== host)
+      return;
+    if (host.frameHost?.frameId() === params.frameId) {
+      if (!params.navigationId)
+        return;
+      host.committed = true;
+      params.name = this._frames.get(params.frameId)?.name ?? '';
+    }
+    this._forgetFramesIn(params.frameId);
+    const { restoredFrom, ...committed } = params;
+    if (restoredFrom)
+      this._pageNetwork.replayDocument(restoredFrom, params.navigationId);
+    this._session.emitEvent('Page.navigationCommitted', committed);
+  }
+
+  _onExecutionContextCreated(host, params) {
+    this._contextToHost.set(params.executionContextId, host);
+    this._session.emitEvent('Runtime.executionContextCreated', params);
+  }
+
+  _onExecutionContextDestroyed(params) {
+    if (this._contextToHost.delete(params.executionContextId))
+      this._session.emitEvent('Runtime.executionContextDestroyed', params);
   }
 
   async ['Page.close']({runBeforeUnload}) {
@@ -285,19 +489,19 @@ export class PageHandler {
   }
 
   async ['Runtime.evaluate'](options) {
-    return await this._contentPage.send('evaluate', options);
+    return await this._hostForContext(options.executionContextId).page.send('evaluate', options);
   }
 
   async ['Runtime.callFunction'](options) {
-    return await this._contentPage.send('callFunction', options);
+    return await this._hostForContext(options.executionContextId).page.send('callFunction', options);
   }
 
   async ['Runtime.getObjectProperties'](options) {
-    return await this._contentPage.send('getObjectProperties', options);
+    return await this._hostForContext(options.executionContextId).page.send('getObjectProperties', options);
   }
 
   async ['Runtime.disposeObject'](options) {
-    return await this._contentPage.send('disposeObject', options);
+    return await this._hostForContext(options.executionContextId).page.send('disposeObject', options);
   }
 
   async ['Heap.collectGarbage']() {
@@ -335,11 +539,11 @@ export class PageHandler {
   }
 
   async ['Accessibility.getFullAXTree'](params) {
-    return await this._contentPage.send('getFullAXTree', params);
+    return await this._pageHost.page.send('getFullAXTree', params);
   }
 
   async ['Page.setFileInputFiles'](options) {
-    return await this._contentPage.send('setFileInputFiles', options);
+    return await this._hostForFrame(options.frameId).page.send('setFileInputFiles', options);
   }
 
   async ['Page.setEmulatedMedia']({colorScheme, type, reducedMotion, forcedColors, contrast}) {
@@ -351,7 +555,7 @@ export class PageHandler {
   }
 
   async ['Page.bringToFront'](options) {
-    // Camoufox: and the page takes the focus, as when a user clicks into it.
+    // Camoucat: and the page takes the focus, as when a user clicks into it.
     // Raising the window alone left focus on nothing once another window had
     // been open, and the page never learnt it was the active tab again.
     // Waits (bounded) for the window manager to activate the window, so the
@@ -368,7 +572,11 @@ export class PageHandler {
   }
 
   async ['Page.adoptNode'](options) {
-    return await this._contentPage.send('adoptNode', options);
+    const host = this._hostForContext(options.executionContextId);
+    // No page can reach a node across processes.
+    if (options.objectId && this._hostForFrame(options.frameId) !== host)
+      return { remoteObject: null };
+    return await host.page.send('adoptNode', options);
   }
 
   async ['Page.screenshot']({ mimeType, clip, omitDeviceScaleFactor, quality }) {
@@ -435,7 +643,15 @@ export class PageHandler {
   }
 
   async ['Page.getContentQuads'](options) {
-    return await this._contentPage.send('getContentQuads', options);
+    let host = this._hostForFrame(options.frameId);
+    let {quads} = await host.page.send('getContentQuads', options);
+    // From the iframe's viewport out to the page's.
+    while (host.frameHost) {
+      const embedder = this._embedderHost(host);
+      ({quads} = await embedder.page.send('mapQuadsFromFrame', {frameId: host.frameHost.frameId(), quads}));
+      host = embedder;
+    }
+    return {quads};
   }
 
   async ['Page.navigate']({frameId, url, referer}) {
@@ -470,7 +686,7 @@ export class PageHandler {
       navigationId = helper.toProtocolNavigationId(loadIdentifier);
     }, 'juggler-navigation-started-browser');
     const navigationURI = Services.io.newURI(url);
-    // Camoufox: a top-level load starts its connection before the content
+    // Camoucat: a top-level load starts its connection before the content
     // process asks, as stock's own loads do (RemoteWebNavigation's
     // _speculativeConnect). Without it the page's navigation timing showed a
     // fresh lookup and connect after fetchStart, where a typed or clicked load
@@ -503,7 +719,7 @@ export class PageHandler {
       hasValidUserGestureActivation: true,
     });
     unsubscribe();
-    // Camoufox: a URL loaded from the address bar hands focus to the page
+    // Camoucat: a URL loaded from the address bar hands focus to the page
     // (UrlbarParentController.focusBrowser). Without it a window that opened on
     // about:blank keeps focus in its chrome, and once the load moves the tab to
     // a content process that process never learns it is the active tab:
@@ -520,7 +736,7 @@ export class PageHandler {
 
   async ['Page.goBack']({}) {
     const browsingContext = this._pageTarget.linkedBrowser().browsingContext;
-    // Camoufox: canGoBack is the BACK BUTTON's answer -- with
+    // Camoucat: canGoBack is the BACK BUTTON's answer -- with
     // browser.navigation.requireUserInteraction (Firefox's default) it reports
     // false when every entry behind this one was pushed without the user
     // touching the page, because the button skips those. goBack() itself does
@@ -545,7 +761,7 @@ export class PageHandler {
   async ['Page.reload']() {
     await this._pageTarget.activateAndRun(() => {
       const browser = this._pageTarget._tab.linkedBrowser;
-      // Camoufox: Firefox 146's Browser:Reload command is a no-op on about:blank
+      // Camoucat: Firefox 146's Browser:Reload command is a no-op on about:blank
       // (no history entry to reload). Fall back to a forced reloadWithFlags via
       // browsingContext so the load event still fires and init scripts run.
       try {
@@ -567,18 +783,29 @@ export class PageHandler {
   }
 
   async ['Page.describeNode'](options) {
-    return await this._contentPage.send('describeNode', options);
+    return await this._hostForFrame(options.frameId).page.send('describeNode', options);
   }
 
   async ['Page.scrollIntoViewIfNeeded'](options) {
-    return await this._contentPage.send('scrollIntoViewIfNeeded', options);
+    let host = this._hostForFrame(options.frameId);
+    await host.page.send('scrollIntoViewIfNeeded', options);
+    if (!host.frameHost)
+      return;
+    let {quads} = await host.page.send('getContentQuads', options);
+    while (host.frameHost) {
+      const frameId = host.frameHost.frameId();
+      const embedder = this._embedderHost(host);
+      await embedder.page.send('scrollFrameRectIntoView', {frameId, rect: boundingRect(quads)});
+      ({quads} = await embedder.page.send('mapQuadsFromFrame', {frameId, quads}));
+      host = embedder;
+    }
   }
 
   async ['Page.setInitScripts']({ scripts }) {
     return await this._pageTarget.setInitScripts(scripts);
   }
 
-  // Camoufox: Firefox's content process drops user input that reaches a
+  // Camoucat: Firefox's content process drops user input that reaches a
   // document before its input gate opens: dom.input_events.security.
   // minTimeElapsedInMS (100) after readyState became "loading" and
   // minNumTicks (3) refresh ticks (PresShell::CanHandleUserInputEvents,
@@ -589,10 +816,20 @@ export class PageHandler {
   // when a person's could.
   async _awaitUserInputGate() {
     const windowGlobal = this._pageTarget.linkedBrowser()?.browsingContext?.currentWindowGlobal;
+    await Promise.all([
+      this._userInputGateOf(windowGlobal, this._pageHost),
+      // Each process's root document has a gate of its own.
+      ...[...this._hosts.values()].filter(({frameHost}) => frameHost.isReported())
+        .map(host => this._userInputGateOf(host.frameHost.windowGlobal(), host)),
+    ]);
+  }
+
+  async _userInputGateOf(windowGlobal, host) {
     if (windowGlobal && this._userInputGateOpen.has(windowGlobal))
       return;
     try {
-      await this._contentPage.send('awaitUserInputGate');
+      const opened = host.page.send('awaitUserInputGate');
+      await (host.frameHost ? host.frameHost.settled(opened) : opened);
     } catch (e) {
       return;
     }
@@ -600,7 +837,7 @@ export class PageHandler {
       this._userInputGateOpen.add(windowGlobal);
   }
 
-  // Camoufox: a driven page stays focused and active (content/main.js), so
+  // Camoucat: a driven page stays focused and active (content/main.js), so
   // keyboard input does not have to raise its window or select its tab first.
   // Page.bringToFront still does that for callers that ask for it.
   _isFrontPage() {
@@ -633,31 +870,38 @@ export class PageHandler {
     // key events don't fire if we are dragging.
     if (this._isDragging) {
       if (type === 'keydown' && key === 'Escape') {
-        await this._contentPage.send('dispatchDragEvent', {
-          type: 'dragover',
-          x: this._lastMousePosition.x,
-          y: this._lastMousePosition.y,
-          modifiers: 0
-        });
-        await this._contentPage.send('dispatchDragEvent', {type: 'dragend'});
+        await this._dispatchDragEvent({type: 'dragover', ...this._lastMousePosition, modifiers: 0});
+        await this._dragHost.page.send('dispatchDragEvent', {type: 'dragend'});
         this._isDragging = false;
       }
       return;
     }
-    return await this._contentPage.send('dispatchKeyEvent', {type, keyCode, code, key, repeat, location, text});
+    const host = await this._focusedHost();
+    return await host.page.send('dispatchKeyEvent', {type, keyCode, code, key, repeat, location, text});
   }
 
   async ['Page.dispatchTouchEvent'](options) {
     await this._awaitUserInputGate();
-    return await this._contentPage.send('dispatchTouchEvent', options);
+    // Fingers belong to the frame the first of them came down on.
+    const [first] = options.touchPoints;
+    if (options.type === 'touchStart' && first) {
+      const {host, x, y} = await this._hostAtPoint(first.x, first.y);
+      this._touch = {host, dx: x - first.x, dy: y - first.y};
+    }
+    const {host, dx, dy} = this._touch ?? {host: this._pageHost, dx: 0, dy: 0};
+    return await host.page.send('dispatchTouchEvent', {
+      ...options,
+      touchPoints: options.touchPoints.map(point => ({...point, x: point.x + dx, y: point.y + dy})),
+    });
   }
 
   async ['Page.dispatchTapEvent'](options) {
     await this._awaitUserInputGate();
-    return await this._contentPage.send('dispatchTapEvent', options);
+    const {host, x, y} = await this._hostAtPoint(options.x, options.y);
+    return await host.page.send('dispatchTapEvent', {...options, x, y});
   }
 
-  // Camoufox: a move is queued in the renderer and reaches the page at the
+  // Camoucat: a move is queued in the renderer and reaches the page at the
   // next refresh tick, coalesced with the moves queued since the last one, as
   // a real mouse's are (input-coalescing-parity.patch). Moves are spaced like
   // a 125 Hz mouse's reports, the common rate, so a path given as steps
@@ -746,7 +990,7 @@ export class PageHandler {
       //    MouseDispatch owns every conversion from these relative coordinates to
       //    absolute ones, and every wait for a renderer ack.
       //
-      //    Camoufox: measured AFTER the await above, synchronously before the
+      //    Camoucat: measured AFTER the await above, synchronously before the
       //    dispatch. The rect was previously taken before it, and the chrome can
       //    change height during that wait (the toolbar grows 1 px when a
       //    startup addon's button lands): a relative y of 0 then dispatched at
@@ -786,7 +1030,7 @@ export class PageHandler {
         // viewport coordinates, then move the mouse off from the Web Content.
         // This way we can eliminate all the hover effects.
         dispatch.parkOffContent();
-        // Camoufox: the pointer really moved (off content), so forget the tracked
+        // Camoucat: the pointer really moved (off content), so forget the tracked
         // position. Otherwise a later move back to the same coordinates was
         // treated as a no-op and skipped, and the following mousedown made the
         // pointer re-enter content with the button already down -- pointerover /
@@ -801,10 +1045,10 @@ export class PageHandler {
         if (this._isDragging)
           return;
 
-        // Camoufox: Windows shows the context menu on button RELEASE, so the
+        // Camoucat: Windows shows the context menu on button RELEASE, so the
         // contextmenu event arrives after mouseup with buttons=0; GTK and macOS
         // fire it on press. Follow the claimed OS (measured 2026-09-14: stock
-        // Windows contextmenu.buttons=0, camoufox 2).
+        // Windows contextmenu.buttons=0, camoucat 2).
         const eventNames = (button === 2 && !this._contextMenuOnMouseUp()) ? ['mousedown', 'contextmenu'] : ['mousedown'];
         const at = this._pressPoint(x, y);
         eventArgs.clickCount = this._countPress(button, at);
@@ -821,9 +1065,10 @@ export class PageHandler {
           // A motion fires `drag` at the source, then dragover at the target,
           // as GTK's drag session does. The dragover before a drop is not a
           // motion and has no `drag` (measured on X11 against stock 158.0.1).
-          await this._contentPage.send('dispatchDragEvent', {type: 'drag', x, y, modifiers});
-          await this._contentPage.send('dispatchDragEvent', {type:'dragover', x, y, modifiers});
-          await watcher.ensureEventsAndDispose(['dragover']);
+          await this._dispatchDragEvent({type: 'drag', x, y, modifiers});
+          if (await this._dispatchDragEvent({type: 'dragover', x, y, modifiers}))
+            await watcher.ensureEvents(['dragover']);
+          watcher.dispose();
           return;
         }
 
@@ -867,9 +1112,9 @@ export class PageHandler {
         if (this._isDragging) {
           this._dragMotion(dispatch, x, y);
           const watcher = new EventWatcher(this._pageEventSink, ['dragover'], this._pendingEventWatchers);
-          await this._contentPage.send('dispatchDragEvent', {type: 'dragover', x, y, modifiers});
-          await this._contentPage.send('dispatchDragEvent', {type: 'drop', x, y, modifiers});
-          await this._contentPage.send('dispatchDragEvent', {type: 'dragend', x, y, modifiers});
+          const over = await this._dispatchDragEvent({type: 'dragover', x, y, modifiers});
+          await this._dispatchDragEvent({type: 'drop', x, y, modifiers});
+          await this._dragHost.page.send('dispatchDragEvent', {type: 'dragend', x, y, modifiers});
           // The pointer comes back to the window with the button still held.
           if (this._dragHasPointer)
             MouseDispatch.forBrowser(win, this._pageTarget._linkedBrowser, {...eventArgs, buttons: 1}).enterWindow(x, y);
@@ -877,7 +1122,9 @@ export class PageHandler {
           // - 'drop' event might not be dispatched at all, depending on dropAction.
           // - 'dragend' event might not be dispatched at all, if the source element was removed
           //   during drag. However, it'll be dispatched synchronously in the renderer.
-          await watcher.ensureEventsAndDispose(['dragover']);
+          if (over)
+            await watcher.ensureEvents(['dragover']);
+          watcher.dispose();
           this._isDragging = false;
         } else {
           const eventNames = (button === 2 && this._contextMenuOnMouseUp()) ? ['mouseup', 'contextmenu'] : ['mouseup'];
@@ -893,6 +1140,15 @@ export class PageHandler {
     // now comes after this one.
     this._mouseTurnTaken(params);
     await dispatched;
+  }
+
+  // Sends a drag event to the frame under the pointer if the drag is in its
+  // process, and returns whether it was.
+  async _dispatchDragEvent({type, x, y, modifiers}) {
+    const target = await this._hostAtPoint(x, y);
+    if (target.host !== this._dragHost)
+      return false;
+    return await target.host.page.send('dispatchDragEvent', {type, x: target.x, y: target.y, modifiers});
   }
 
   // Whether the drag a mousemove started has a drag session. Waited for a
@@ -931,7 +1187,7 @@ export class PageHandler {
     dispatch.leaveWindow(x, y);
   }
 
-  // Camoufox: the point a move to (x, y) puts the pointer on, or null when it
+  // Camoucat: the point a move to (x, y) puts the pointer on, or null when it
   // would not move it. Playwright sends whole CSS pixels. A Windows mouse at a
   // display scale above 1 sits on a device pixel inside one, and steps between
   // them as a mousemove without movement; Windows never repeats a position. A
@@ -951,7 +1207,7 @@ export class PageHandler {
     return points.length ? points[Math.floor(Math.random() * points.length)] : null;
   }
 
-  // Camoufox: a press where the pointer is, when it is in the pixel asked for.
+  // Camoucat: a press where the pointer is, when it is in the pixel asked for.
   _pressPoint(x, y) {
     const last = this._lastTrackedPos;
     return Math.floor(x) === Math.floor(last.x) && Math.floor(y) === Math.floor(last.y) ? last.at : { x, y };
@@ -972,7 +1228,7 @@ export class PageHandler {
     return { x: Math.round(at.x * scale), y: Math.round(at.y * scale) };
   }
 
-  // Camoufox: the click count the OS gives a press at `at`; the client's
+  // Camoucat: the click count the OS gives a press at `at`; the client's
   // clickCount is Playwright's guess at it. Checked against every press in
   // people's recordings (docs/input-dispatch.md, "Click count").
   _countPress(button, at) {
@@ -1009,7 +1265,7 @@ export class PageHandler {
       c.count = 0;
   }
 
-  // Camoufox: the OS repeats the last key pressed while it is held, and a key
+  // Camoucat: the OS repeats the last key pressed while it is held, and a key
   // up or another key stops it; a modifier that does not repeat leaves it.
   _holdKey(params) {
     const {type, key, repeat} = params;
@@ -1052,7 +1308,7 @@ export class PageHandler {
     return Services.appinfo.OS === hostOS;
   }
 
-  // Camoufox: one call is one wheel event, sent as soon as the input chain
+  // Camoucat: one call is one wheel event, sent as soon as the input chain
   // allows, with no delay or split of the browser's own (docs/input-dispatch.md).
   // A wheel turns in whole notches, so no event has a pixel delta:
   //  - Windows / Linux identity: deltaMode line, 3 lines and a native tick per
@@ -1101,11 +1357,12 @@ export class PageHandler {
 
   async ['Page.insertText'](options) {
     await this._awaitUserInputGate();
-    return await this._contentPage.send('insertText', options);
+    const host = await this._focusedHost();
+    return await host.page.send('insertText', options);
   }
 
   async ['Page.crash'](options) {
-    return await this._contentPage.send('crash', options);
+    return await this._pageHost.page.send('crash', options);
   }
 
   async ['Page.handleDialog']({dialogId, accept, promptText}) {

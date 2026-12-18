@@ -1,5 +1,5 @@
 r"""
-Headless Camoufox has the WebGL a headed browser on Xvfb has: Mesa's llvmpipe.
+Headless Camoucat has the WebGL a headed browser on Xvfb has: Mesa's llvmpipe.
 
 Firefox's GPU probe (`gfxtest glx`) talks to the X server unless Wayland is in
 use. A headless launch with no display therefore gets an empty gfxInfo, the
@@ -11,16 +11,24 @@ driver blocklist refuses every GL feature, and the page sees
     * Exhausted GL driver options. (FEATURE_FAILURE_WEBGL_EXHAUSTED_DRIVERS)
 
 and WebGL 2 "AllowWebgl2:false". Stock Firefox 158 headless does the same, but
-Camoufox headless claims a desktop browser, and a desktop Firefox without WebGL
+Camoucat headless claims a desktop browser, and a desktop Firefox without WebGL
 is rare. The same empty gfxInfo also drops H264 from WebRTC's codec list.
 headless-software-webgl.patch probes through EGL with Mesa's software GL when
 headless and there is no display, and keeps that WebGL on Mesa's software EGL
 device. A headless launch that still has a display uses it, as stock does.
 
+A desktop draws with its GPU, so the launcher names one for a display-less
+headless launch (CAMOU_HEADLESS_RENDER_NODE, a DRM render node): glxtest probes
+that device's EGL display and records it as the DRM render device, which
+GLLibraryEGL opens when there is no windowing system.
+
 The check: one bare launch -headless (no DISPLAY, no WAYLAND_DISPLAY) and one
 bare launch headed on a private Xvfb, same binary. Headless must get a WebGL 1
 and 2 context whose parameters, extensions, precisions, attributes and a
-cleared pixel equal the Xvfb launch's, and the same WebRTC video codecs.
+cleared pixel equal the Xvfb launch's, and the same WebRTC video codecs. Then,
+for each GPU render node on the host, a bare -headless launch with it named
+must draw WebGL 1 and 2 on that vendor's GPU, not llvmpipe. One naming a GPU
+that does not open must fall back to the software WebGL, not to none.
 
     python browser/tests/playwright/patches/headless-software-webgl.py
 """
@@ -41,6 +49,8 @@ from helpers import hidden_display, resolve_binary  # noqa: E402
 
 LOAD_TIMEOUT_S = 90
 
+# No host has this many GPUs.
+NO_SUCH_NODE = "/dev/dri/renderD191"
 PAGE = b"""<!doctype html><meta charset=utf-8><title>headless-webgl</title><body><script>
 setTimeout(() => {
   const out = {};
@@ -104,7 +114,7 @@ def serve():
     return srv, srv.server_address[1], received, done
 
 
-def report(binary: Path, display: str | None) -> dict:
+def report(binary: Path, display: str | None, render_node: str | None = None) -> dict:
     """What the page sees in a bare launch: -headless when `display` is None, else headed on it."""
     srv, port, received, done = serve()
     profile = tempfile.mkdtemp(prefix="headless-webgl-")
@@ -113,8 +123,11 @@ def report(binary: Path, display: str | None) -> dict:
         'user_pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);\n')
     env = {k: v for k, v in os.environ.items()
            if k not in ("DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET", "MOZ_HEADLESS", "LIBGL_ALWAYS_SOFTWARE")}
+    env.pop("CAMOU_HEADLESS_RENDER_NODE", None)
     if display:
         env["DISPLAY"] = display
+    if render_node:
+        env["CAMOU_HEADLESS_RENDER_NODE"] = render_node
     args = [str(binary), *([] if display else ["-headless"]), "-no-remote", "-profile", profile,
             f"http://127.0.0.1:{port}/"]
     proc = subprocess.Popen(args, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -130,6 +143,24 @@ def report(binary: Path, display: str | None) -> dict:
         srv.shutdown()
         shutil.rmtree(profile, ignore_errors=True)
     return out
+
+
+# What Firefox's WebGL renderer strings call the cards of each PCI vendor.
+VENDOR_NAMES = {"0x10de": ("GeForce", "NVIDIA"), "0x1002": ("Radeon", "AMD"), "0x8086": ("Intel",)}
+
+
+def vendor_of(node: str) -> str:
+    vendor = Path("/sys/class/drm", Path(node).name, "device", "vendor")
+    return vendor.read_text().strip() if vendor.exists() else ""
+
+
+def render_nodes() -> list[str]:
+    """The host's GPU render nodes: those of a known vendor's card (not vgem or another virtual one)."""
+    nodes = []
+    for node in sorted(Path("/dev/dri").glob("renderD*")):
+        if vendor_of(str(node)) in VENDOR_NAMES and os.access(node, os.R_OK | os.W_OK):
+            nodes.append(str(node))
+    return nodes
 
 
 def main() -> int:
@@ -156,15 +187,34 @@ def main() -> int:
         failures.append(f"WebRTC video codecs headless [{headless.get('rtpVideo')}] "
                         f"but headed on Xvfb [{headed.get('rtpVideo')}]")
 
+    # A named GPU that does not open: software WebGL, not none.
+    unopened = report(binary, None, NO_SUCH_NODE)
+    for k in ("webgl", "webgl2"):
+        got, want = unopened.get(k) or {}, (headless.get(k) or {}).get("UNMASKED_RENDERER")
+        if got.get("UNMASKED_RENDERER") != want:
+            failures.append(f"headless with a GPU that does not open: {k} "
+                            f"{got.get('UNMASKED_RENDERER') or got.get('error')!r}, not {want!r}")
+
+    on_gpu = {}
+    for node in render_nodes():
+        got = report(binary, None, node)
+        on_gpu[node] = {k: (got.get(k) or {}).get("UNMASKED_RENDERER", got.get(k)) for k in ("webgl", "webgl2")}
+        for k, renderer in on_gpu[node].items():
+            names = VENDOR_NAMES[vendor_of(node)]
+            if not isinstance(renderer, str) or not any(n in renderer for n in names):
+                failures.append(f"headless with {node} named: {k} renderer {renderer!r}, "
+                                f"not that GPU (its vendor's are named {' or '.join(names)})")
+
     print(json.dumps({"headless": {k: (headless.get(k) or {}).get("UNMASKED_RENDERER", headless.get(k))
                                    for k in ("webgl", "webgl2")},
-                      "xvfb": {k: (headed.get(k) or {}).get("UNMASKED_RENDERER") for k in ("webgl", "webgl2")}},
+                      "xvfb": {k: (headed.get(k) or {}).get("UNMASKED_RENDERER") for k in ("webgl", "webgl2")},
+                      "headless_on_gpu": on_gpu},
                      indent=2))
     for f in failures:
         print(f"FAIL: {f}")
     if failures:
         return 1
-    print("PASS: headless WebGL (and WebRTC H264) equal a headed launch on Xvfb")
+    print("PASS: headless WebGL (and WebRTC H264) equal a headed launch on Xvfb, and a named GPU draws it")
     return 0
 
 

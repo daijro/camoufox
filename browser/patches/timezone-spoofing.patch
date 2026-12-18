@@ -1,13 +1,62 @@
+diff --git a/dom/base/Document.cpp b/dom/base/Document.cpp
+index 5deb11fe65..11effdcb40 100644
+--- a/dom/base/Document.cpp
++++ b/dom/base/Document.cpp
+@@ -30,7 +30,9 @@
+ #include "PseudoStyleType.h"
+ #include "SharedLcpMarkerState.h"
+ #include "StorageAccessPermissionRequest.h"
++#include "RoverfoxStorageManager.h"
+ #include "ThirdPartyUtil.h"
++#include "TimezoneManager.h"
+ #include "domstubs.h"
+ #include "gfxPlatform.h"
+ #include "imgIContainer.h"
+@@ -4606,10 +4608,15 @@ void Document::SetDocumentURI(nsIURI* aURI) {
+ }
+ 
+ static void GetFormattedTimeString(PRTime aTime, bool aUniversal,
++                                   uint32_t aUserContextId,
+                                    nsAString& aFormattedTimeString) {
+   PRExplodedTime prtime;
+-  PR_ExplodeTime(aTime, aUniversal ? PR_GMTParameters : PR_LocalTimeParameters,
+-                 &prtime);
++  if (aUniversal || !TimezoneManager::ExplodeLocalTime(aTime, aUserContextId,
++                                                        &prtime)) {
++    PR_ExplodeTime(aTime,
++                   aUniversal ? PR_GMTParameters : PR_LocalTimeParameters,
++                   &prtime);
++  }
+   // "MM/DD/YYYY hh:mm:ss"
+   char formatedTime[24];
+   if (SprintfLiteral(formatedTime, "%02d/%02d/%04d %02d:%02d:%02d",
+@@ -4629,6 +4636,7 @@ void Document::GetLastModified(nsAString& aLastModified) const {
+   } else {
+     GetFormattedTimeString(PR_Now(),
+                            ShouldResistFingerprinting(RFPTarget::JSDateTimeUTC),
++                           RoverfoxStorageManager::UserContextId(this),
+                            aLastModified);
+   }
+ }
+@@ -12247,6 +12255,7 @@ void Document::RetrieveRelevantHeaders(nsIChannel* aChannel) {
+   if (modDate != 0) {
+     GetFormattedTimeString(modDate,
+                            ShouldResistFingerprinting(RFPTarget::JSDateTimeUTC),
++                           RoverfoxStorageManager::UserContextId(this),
+                            mLastModified);
+   }
+ }
 diff --git a/dom/base/TimezoneManager.cpp b/dom/base/TimezoneManager.cpp
 new file mode 100644
-index 0000000000..6e63ce3bb6
+index 0000000000..8c6b94bfd2
 --- /dev/null
 +++ b/dom/base/TimezoneManager.cpp
-@@ -0,0 +1,60 @@
+@@ -0,0 +1,91 @@
 +#include "TimezoneManager.h"
 +#include "RoverfoxStorageManager.h"
 +#include "MaskConfig.hpp"
 +#include "mozilla/StaticMutex.h"
++#include "mozilla/intl/TimeZone.h"
 +
 +namespace mozilla {
 +namespace dom {
@@ -32,6 +81,36 @@ index 0000000000..6e63ce3bb6
 +    return true;
 +  }
 +  return false;
++}
++
++/* static */ bool TimezoneManager::ExplodeLocalTime(PRTime aTime,
++                                                    uint32_t userContextId,
++                                                    PRExplodedTime* aOut) {
++  nsAutoString zone;
++  if (!GetTimezone(userContextId, zone)) {
++    return false;
++  }
++  const NS_ConvertUTF16toUTF8 name(zone);
++  auto created =
++      intl::TimeZone::TryCreate(Some(Span(name.get(), name.Length())));
++  if (created.isErr()) {
++    MOZ_CRASH_UNSAFE_PRINTF("timezone_invalid: ICU cannot load the zone '%s'",
++                            name.get());
++  }
++  const UniquePtr<intl::TimeZone> tz = created.unwrap();
++  const int64_t utcMs = aTime / PR_USEC_PER_MSEC;
++  auto offsetMs = tz->GetOffsetMs(utcMs);
++  auto rawMs = tz->GetRawOffsetMs();
++  if (offsetMs.isErr() || rawMs.isErr()) {
++    MOZ_CRASH_UNSAFE_PRINTF("timezone_invalid: ICU has no offset for '%s'",
++                            name.get());
++  }
++  // The wall clock is the instant shifted by the zone's offset, read as UTC.
++  PR_ExplodeTime(aTime + int64_t(offsetMs.unwrap()) * PR_USEC_PER_MSEC,
++                 PR_GMTParameters, aOut);
++  aOut->tm_params.tp_gmt_offset = rawMs.unwrap() / 1000;
++  aOut->tm_params.tp_dst_offset = (offsetMs.unwrap() - rawMs.unwrap()) / 1000;
++  return true;
 +}
 +
 +static StaticMutex sProcessTimezoneMutex;
@@ -66,14 +145,15 @@ index 0000000000..6e63ce3bb6
 +}  // namespace mozilla
 diff --git a/dom/base/TimezoneManager.h b/dom/base/TimezoneManager.h
 new file mode 100644
-index 0000000000..34c35cfd76
+index 0000000000..1fcad9fa04
 --- /dev/null
 +++ b/dom/base/TimezoneManager.h
-@@ -0,0 +1,30 @@
+@@ -0,0 +1,39 @@
 +#ifndef mozilla_dom_TimezoneManager_h
 +#define mozilla_dom_TimezoneManager_h
 +
 +#include "nsString.h"
++#include "prtime.h"
 +
 +struct JSContext;
 +class JSObject;
@@ -85,6 +165,14 @@ index 0000000000..34c35cfd76
 + public:
 +  static void SetTimezone(uint32_t userContextId, const nsAString& timezone);
 +  static bool GetTimezone(uint32_t userContextId, nsAString& outTimezone);
++
++  // The wall clock of the claimed zone at aTime, as PR_ExplodeTime(aTime,
++  // PR_LocalTimeParameters) would give it for the host's zone, with the offset
++  // ICU has for that instant. False when the context claims no zone: the
++  // caller then keeps its stock call. A zone ICU cannot load crashes with
++  // "timezone_invalid" and the zone, never answers in the host's zone.
++  static bool ExplodeLocalTime(PRTime aTime, uint32_t userContextId,
++                               PRExplodedTime* aOut);
 +
 +  // The zone JS::SetTimeZoneOverride last applied process-wide. A realm already
 +  // reports it without a per-realm override, which is not free: setting one
@@ -101,7 +189,7 @@ index 0000000000..34c35cfd76
 +
 +#endif  // mozilla_dom_TimezoneManager_h
 diff --git a/dom/base/moz.build b/dom/base/moz.build
-index c1b1fbf7e6..ee5d0b9149 100644
+index fe38984065..22a5bd52bc 100644
 --- a/dom/base/moz.build
 +++ b/dom/base/moz.build
 @@ -290,6 +290,7 @@ EXPORTS.mozilla.dom += [
@@ -112,7 +200,7 @@ index c1b1fbf7e6..ee5d0b9149 100644
      "TreeIterator.h",
      "TreeOrderedArray.h",
      "TreeOrderedArrayInlines.h",
-@@ -518,6 +519,7 @@ UNIFIED_SOURCES += [
+@@ -515,6 +516,7 @@ UNIFIED_SOURCES += [
      "TimeoutExecutor.cpp",
      "TimeoutHandler.cpp",
      "TimeoutManager.cpp",
@@ -121,10 +209,10 @@ index c1b1fbf7e6..ee5d0b9149 100644
      "UIDirectionManager.cpp",
      "UserActivation.cpp",
 diff --git a/dom/base/nsGlobalWindowInner.cpp b/dom/base/nsGlobalWindowInner.cpp
-index 56d4c9500f..3590b9f2b0 100644
+index 647a5ee086..8b5f5a2234 100644
 --- a/dom/base/nsGlobalWindowInner.cpp
 +++ b/dom/base/nsGlobalWindowInner.cpp
-@@ -247,6 +247,8 @@
+@@ -246,6 +246,8 @@
  #include "nsICookieService.h"
  #include "nsID.h"
  #include "nsIDOMStorageManager.h"
@@ -133,7 +221,7 @@ index 56d4c9500f..3590b9f2b0 100644
  #include "nsIDOMXULControlElement.h"
  #include "nsIDeviceSensors.h"
  #include "nsIDocShell.h"
-@@ -7763,6 +7765,29 @@ IntlUtils* nsGlobalWindowInner::GetIntlUtils(ErrorResult& aError) {
+@@ -7803,6 +7805,29 @@ IntlUtils* nsGlobalWindowInner::GetIntlUtils(ErrorResult& aError) {
    return mIntlUtils;
  }
  
@@ -164,10 +252,10 @@ index 56d4c9500f..3590b9f2b0 100644
    MOZ_ASSERT(aSharedWorker);
    MOZ_ASSERT(!mSharedWorkers.Contains(aSharedWorker));
 diff --git a/dom/base/nsGlobalWindowInner.h b/dom/base/nsGlobalWindowInner.h
-index d6826ed802..a9d8fb50ba 100644
+index 3f20ec188b..3ac9010ba3 100644
 --- a/dom/base/nsGlobalWindowInner.h
 +++ b/dom/base/nsGlobalWindowInner.h
-@@ -685,6 +685,8 @@ class nsGlobalWindowInner final : public mozilla::dom::EventTarget,
+@@ -692,6 +692,8 @@ class nsGlobalWindowInner final : public mozilla::dom::EventTarget,
  
    mozilla::dom::IntlUtils* GetIntlUtils(mozilla::ErrorResult& aRv);
  
@@ -177,7 +265,7 @@ index d6826ed802..a9d8fb50ba 100644
  
    void ForgetSharedWorker(mozilla::dom::SharedWorker* aSharedWorker);
 diff --git a/dom/base/nsGlobalWindowOuter.cpp b/dom/base/nsGlobalWindowOuter.cpp
-index c0bd92f276..f604d14eaa 100644
+index 5c94520039..7efb9483ea 100644
 --- a/dom/base/nsGlobalWindowOuter.cpp
 +++ b/dom/base/nsGlobalWindowOuter.cpp
 @@ -87,6 +87,9 @@
@@ -190,11 +278,11 @@ index c0bd92f276..f604d14eaa 100644
  #include "mozilla/Likely.h"
  #include "mozilla/Preferences.h"
  #include "mozilla/SchedulerGroup.h"
-@@ -2515,6 +2518,29 @@ nsresult nsGlobalWindowOuter::SetNewDocument(Document* aDocument,
+@@ -2540,6 +2543,29 @@ nsresult nsGlobalWindowOuter::SetNewDocument(Document* aDocument,
      MOZ_ALWAYS_SUCCEEDS(bc->SetCurrentInnerWindowId(mInnerWindow->WindowID()));
    }
  
-+  // Camoufox: Auto-apply stored timezone when navigating to new document
++  // Camoucat: Auto-apply stored timezone when navigating to new document
 +  // This ensures timezone persists across page navigations within same context
 +  {
 +    const uint32_t userContextId =
@@ -238,7 +326,7 @@ index 2da511a657..3b4f16cd41 100644
      return;
    }
  
-+  // Camoufox: apply the launch-level timezone eagerly, in every process, so
++  // Camoucat: apply the launch-level timezone eagerly, in every process, so
 +  // Date and Intl report it from the very first read. The per-context
 +  // window.setTimezone() path still takes precedence per realm.
 +  if (auto tz = MaskConfig::GetString("timezone")) {
@@ -252,10 +340,10 @@ index 2da511a657..3b4f16cd41 100644
    MOZ_ASSERT(NS_IsMainThread());
  
 diff --git a/dom/webidl/Window.webidl b/dom/webidl/Window.webidl
-index e4db344794..c2c6eb41b8 100644
+index 462b228c38..ab57be9ba9 100644
 --- a/dom/webidl/Window.webidl
 +++ b/dom/webidl/Window.webidl
-@@ -955,6 +955,12 @@ partial interface Window {
+@@ -953,6 +953,12 @@ partial interface Window {
    undefined setSpeechVoices(DOMString voices);
  };
  
@@ -269,7 +357,7 @@ index e4db344794..c2c6eb41b8 100644
  // finding on a page.
  partial interface Window {
 diff --git a/dom/workers/WorkerPrivate.cpp b/dom/workers/WorkerPrivate.cpp
-index f8563ba6eb..ad144a8d36 100644
+index 8ec2188c13..f2c6e45839 100644
 --- a/dom/workers/WorkerPrivate.cpp
 +++ b/dom/workers/WorkerPrivate.cpp
 @@ -21,6 +21,8 @@
@@ -281,11 +369,11 @@ index f8563ba6eb..ad144a8d36 100644
  #include "js/Exception.h"
  #include "js/LocaleSensitive.h"
  #include "js/MemoryMetrics.h"
-@@ -6776,6 +6778,20 @@ WorkerGlobalScope* WorkerPrivate::GetOrCreateGlobalScope(JSContext* aCx) {
+@@ -6763,6 +6765,20 @@ WorkerGlobalScope* WorkerPrivate::GetOrCreateGlobalScope(JSContext* aCx) {
      data->mScope->DisconnectGlobalTeardownObservers();
    }
  
-+  // Camoufox: Apply per-context timezone override to this worker's JS realm.
++  // Camoucat: Apply per-context timezone override to this worker's JS realm.
 +  // All worker types (dedicated, shared, service) inherit userContextId from
 +  // the parent BrowserContext via OriginAttributes. Firefox creates separate
 +  // worker instances per userContextId, so per-context lookup always works.
@@ -302,6 +390,46 @@ index f8563ba6eb..ad144a8d36 100644
    JS_FireOnNewGlobalObject(aCx, global);
  
    return data->mScope;
+diff --git a/dom/xslt/xslt/txEXSLTFunctions.cpp b/dom/xslt/xslt/txEXSLTFunctions.cpp
+index ba2f3c2e60..b2cad84d03 100644
+--- a/dom/xslt/xslt/txEXSLTFunctions.cpp
++++ b/dom/xslt/xslt/txEXSLTFunctions.cpp
+@@ -2,6 +2,8 @@
+  * License, v. 2.0. If a copy of the MPL was not distributed with this
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ 
++#include "RoverfoxStorageManager.h"
++#include "TimezoneManager.h"
+ #include "mozilla/EnumeratedArray.h"
+ #include "mozilla/EnumeratedRange.h"
+ #include "mozilla/FloatingPoint.h"
+@@ -584,10 +586,8 @@ nsresult txEXSLTFunctionCall::evaluate(txIEvalContext* aContext,
+       Document* sourceDoc = getSourceDocument(aContext);
+       NS_ENSURE_STATE(sourceDoc);
+ 
+-      PRTimeParamFn timezone =
+-          sourceDoc->ShouldResistFingerprinting(RFPTarget::JSDateTimeUTC)
+-              ? PR_GMTParameters
+-              : PR_LocalTimeParameters;
++      const bool universal =
++          sourceDoc->ShouldResistFingerprinting(RFPTarget::JSDateTimeUTC);
+ 
+       PRTime time =
+           sourceDoc->ShouldResistFingerprinting(RFPTarget::ReduceTimerPrecision)
+@@ -596,7 +596,12 @@ nsresult txEXSLTFunctionCall::evaluate(txIEvalContext* aContext,
+                     RTPCallerType::ResistFingerprinting) *
+                     PR_USEC_PER_SEC
+               : PR_Now();
+-      PR_ExplodeTime(time, timezone, &prtime);
++      if (universal || !mozilla::dom::TimezoneManager::ExplodeLocalTime(
++                           time, mozilla::dom::RoverfoxStorageManager::UserContextId(sourceDoc),
++                           &prtime)) {
++        PR_ExplodeTime(time, universal ? PR_GMTParameters : PR_LocalTimeParameters,
++                       &prtime);
++      }
+ 
+       int32_t offset =
+           (prtime.tm_params.tp_gmt_offset + prtime.tm_params.tp_dst_offset) /
 diff --git a/js/public/Date.h b/js/public/Date.h
 index 55c8db661d..8472a8d11a 100644
 --- a/js/public/Date.h
@@ -310,13 +438,13 @@ index 55c8db661d..8472a8d11a 100644
  extern JS_PUBLIC_API void ResetTimeZone();
  
  extern JS_PUBLIC_API bool SetTimeZoneOverride(const char* timezoneId);
-+// Camoufox: per-context timezone override
++// Camoucat: per-context timezone override
 +extern JS_PUBLIC_API bool SetRealmTimeZoneOverride(JSContext* cx, const char* timezoneId);
  
  class ClippedTime;
  inline ClippedTime TimeClip(double time);
 diff --git a/js/src/vm/DateTime.cpp b/js/src/vm/DateTime.cpp
-index a358ad1bf5..690ebed68c 100644
+index 57e8f2e9e0..8412dfea76 100644
 --- a/js/src/vm/DateTime.cpp
 +++ b/js/src/vm/DateTime.cpp
 @@ -35,6 +35,7 @@
@@ -348,7 +476,7 @@ index a358ad1bf5..690ebed68c 100644
  int64_t js::DateTimeInfo::toClampedSeconds(int64_t milliseconds) {
    int64_t seconds = milliseconds / msPerSecond;
    int64_t millis = milliseconds % msPerSecond;
-@@ -581,6 +596,18 @@ JS_PUBLIC_API bool JS::SetTimeZoneOverride(const char* timeZoneId) {
+@@ -626,6 +641,18 @@ JS_PUBLIC_API bool JS::SetTimeZoneOverride(const char* timeZoneId) {
    return true;
  }
  
@@ -380,10 +508,10 @@ index 41b0c5be27..eb11caadb2 100644
    // The spec implicitly assumes DST and time zone adjustment information
    // never change in the course of a function -- sometimes even across
 diff --git a/js/src/vm/Realm.cpp b/js/src/vm/Realm.cpp
-index 0684f1be95..b0ef2b39a5 100644
+index 7b5d84a787..677aae8f3c 100644
 --- a/js/src/vm/Realm.cpp
 +++ b/js/src/vm/Realm.cpp
-@@ -597,10 +597,19 @@ void Realm::setLocaleOverride(const char* locale) {
+@@ -614,10 +614,19 @@ void Realm::setLocaleOverride(const char* locale) {
  }
  
  js::DateTimeInfo* Realm::getDateTimeInfo() {
@@ -391,7 +519,7 @@ index 0684f1be95..b0ef2b39a5 100644
 -  // global timezone overrides via JS::SetTimeZoneOverride().
 -  // The DateTimeInfo class was refactored to use std::string instead of
 -  // RefPtr<TimeZoneString>, and no longer supports per-realm timezones.
-+  // Camoufox: restore per-context timezone support
++  // Camoucat: restore per-context timezone support
 +#if JS_HAS_INTL_API
 +  RefPtr<JS::TimeZoneString> tzOverride = behaviors_.timeZoneOverride();
 +  if (tzOverride) {
@@ -408,14 +536,14 @@ index 0684f1be95..b0ef2b39a5 100644
  }
  
 diff --git a/js/src/vm/Realm.h b/js/src/vm/Realm.h
-index 087f93b90d..bf36a670eb 100644
+index f0c06ebdb0..9ca9f980d8 100644
 --- a/js/src/vm/Realm.h
 +++ b/js/src/vm/Realm.h
-@@ -360,6 +360,8 @@ class JS::Realm : public JS::shadow::Realm {
+@@ -363,6 +363,8 @@ class JS::Realm : public JS::shadow::Realm {
  #if JS_HAS_INTL_API
    // Date-time info for realms with non-default time zones.
    js::UniquePtr<js::DateTimeInfo> dateTimeInfo_;
-+  // Camoufox: the override dateTimeInfo_ was built for.
++  // Camoucat: the override dateTimeInfo_ was built for.
 +  RefPtr<JS::TimeZoneString> dateTimeInfoZone_;
  #endif
  

@@ -2,11 +2,11 @@
 A window whose iframe was removed answers what stock's does, not the identity's.
 
 A removed iframe's window has no pres context and no widget. Stock Firefox then
-answers devicePixelRatio 1 and navigator.maxTouchPoints 0, whatever the screen
-(measured on Windows at 250 % and on Linux). Camoufox answered the identity's
-devicePixelRatio and touch points there (fingerprint-injection.patch,
-zz-stock-cost-parity.patch), so a page that kept a removed frame's window read
-a value no stock browser gives.
+answers devicePixelRatio 1, navigator.maxTouchPoints 0 and screen.colorDepth 24,
+whatever the screen (measured on Windows at 250 %, on Linux, and on a Mac with a
+30-bit screen). Camoucat answered the identity's values there
+(fingerprint-injection.patch, zz-stock-cost-parity.patch), so a page that kept a
+removed frame's window read a value no stock browser gives.
 
     python browser/tests/playwright/patches/detached-window-stock-values.py
 """
@@ -21,14 +21,15 @@ from helpers import resolve_binary  # noqa: E402
 # more than one touch point as 5 (nsRFPService::CollapseMaxTouchPoints), and the
 # launcher claims what the browser reports (follow_baseline_protection), so 5
 # is the only multi-touch value an identity can answer.
-CONFIG = {"window.devicePixelRatio": 2.5, "navigator.maxTouchPoints": 5}
+CONFIG = {"window.devicePixelRatio": 2.5, "navigator.maxTouchPoints": 5, "screen.colorDepth": 30, "screen.pixelDepth": 30}
 PROBE = """() => {
   const f = document.createElement('iframe');
   document.body.appendChild(f);
   const w = f.contentWindow;
-  const attached = [w.devicePixelRatio, w.navigator.maxTouchPoints];
+  const read = () => [w.devicePixelRatio, w.navigator.maxTouchPoints, w.screen.colorDepth, w.screen.pixelDepth];
+  const attached = read();
   f.remove();
-  return {attached, detached: [w.devicePixelRatio, w.navigator.maxTouchPoints]};
+  return {attached, detached: read()};
 }"""
 
 
@@ -41,13 +42,13 @@ def main() -> int:
         page.set_content("<body></body>")
         got = page.evaluate(PROBE)
     print(f"  {got}")
-    if got["attached"] != [2.5, 5]:
+    if got["attached"] != [2.5, 5, 30, 30]:
         print("FAIL: an attached frame does not answer the identity's values, so nothing was tested")
         return 1
-    if got["detached"] != [1, 0]:
-        print(f"FAIL: a removed frame's window answers {got['detached']}, stock's answers [1, 0]")
+    if got["detached"] != [1, 0, 24, 24]:
+        print(f"FAIL: a removed frame's window answers {got['detached']}, stock's answers [1, 0, 24, 24]")
         return 1
-    print("PASS: a removed frame's window answers devicePixelRatio 1 and maxTouchPoints 0, as stock's does")
+    print("PASS: a removed frame's window answers devicePixelRatio 1, maxTouchPoints 0 and colorDepth 24, as stock's does")
     return 0
 
 

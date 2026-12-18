@@ -4,7 +4,7 @@ An idle browser sends nothing, and Push connects only when a page subscribes.
 Firefox's background services (Remote Settings, Push, connectivity and captive
 portal probes, Safe Browsing, region lookup, new tab feeds) make requests no
 page asked for, seen by whoever runs the proxy. A page cannot see them, so
-Camoufox makes none. Every connection goes through a logging proxy here, set by
+Camoucat makes none. Every connection goes through a logging proxy here, set by
 prefs so that services outside a browser context take it too.
 
 The media plugin downloads stay on, and the idle check turns them off to see
@@ -30,8 +30,8 @@ from helpers import PushSite, RefusingProxy, resolve_binary, subscribe_to_push, 
 # A build without the fix shows every background service named above within this
 # long on a fresh profile.
 IDLE_SECONDS = 60
-CONTROL_HOST = "control.camoufox.test"
-PUSH_HOST = "push.camoufox.test"
+CONTROL_HOST = "control.camoucat.test"
+PUSH_HOST = "push.camoucat.test"
 SUBSCRIBE_SECONDS = 20
 
 

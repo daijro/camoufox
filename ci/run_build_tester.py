@@ -27,7 +27,7 @@ CONFIG_PATH = CI_DIR / "build-tester.yml"
 # Cross-profile uniqueness, split by what each slot promises: three macOS
 # contexts all reporting "MacIntel" is correct, not a collision.
 #
-# Values Camoufox derives per context, where one collision is the leak itself.
+# Values Camoucat derives per context, where one collision is the leak itself.
 _MUST_VARY = ("uniqueTimezones",)
 
 # Values that follow the device rather than the context. fonts, screens, voices
@@ -63,7 +63,7 @@ def check_passed(meta: dict, section: str, category: str, check: str, payload: d
     Almost always just `payload["passed"]`. The exception is
     extended/headlessDetection/noSwiftShader, which reads the WebGL renderer and
     fails on a software rasteriser -- a sound headless signal in general, and the
-    wrong question to ask here. Camoufox's own fingerprint pool contains real
+    wrong question to ask here. Camoucat's own fingerprint pool contains real
     Linux machines whose renderer IS llvmpipe (`fingerprint-presets-v150.json`
     ships "llvmpipe, or similar"), so when such a profile is drawn, reporting
     llvmpipe is the spoof working exactly as instructed -- and reporting anything

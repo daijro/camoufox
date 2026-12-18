@@ -1,5 +1,5 @@
 """
-Playwright test runner — launches Camoufox, runs per-context and global profiles,
+Playwright test runner — launches Camoucat, runs per-context and global profiles,
 collects results, and returns the full result dict.
 """
 
@@ -44,7 +44,7 @@ from wsl import get_windows_host_ip, is_elf_binary
 # the page wrote. See the comment in test_page_template.html for why the checks
 # have to stay in the page. Xray vision does not hide real nodes, so reading the
 # node's text from the isolated world returns exactly what the page wrote.
-_RESULTS_NODE = "__camoufoxResults__"
+_RESULTS_NODE = "__camoucatResults__"
 _READ_RESULTS = (
     "() => { const n = document.getElementById(%r); return n ? n.textContent : null; }" % _RESULTS_NODE
 )
@@ -227,7 +227,7 @@ async def run_tests(
     ensure_bundle(project_dir)
 
     # 2. Generate fingerprint presets
-    print("\nGenerating fingerprint presets via Camoufox Python API...")
+    print("\nGenerating fingerprint presets via Camoucat Python API...")
     from camoucat.utils import resolve_verstr
     presets = generate_presets(resolve_verstr(Path(binary_path)).split(".", 1)[0])
     print("Presets generated.")
@@ -308,7 +308,7 @@ async def run_tests(
                     firefox_user_prefs=FIREFOX_WEBGL_PREFS,
                 )
             except Exception as e:
-                print(f"{RED}ERROR: Failed to launch Camoufox: {e}{RESET}", file=sys.stderr)
+                print(f"{RED}ERROR: Failed to launch Camoucat: {e}{RESET}", file=sys.stderr)
                 return 1
 
             try:

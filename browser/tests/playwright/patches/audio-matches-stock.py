@@ -4,7 +4,7 @@ The build renders Web Audio exactly as stock Firefox does on this CPU.
 Stock Firefox has one audio fingerprint per CPU architecture. The OS, the
 sound card, the sample rate and the Firefox version do not move it, so a value
 off those two is one no real machine produces (ci/tribal-rules.yml:
-audio-is-not-noised). Camoufox used to noise the render with a seed per
+audio-is-not-noised). Camoucat used to noise the render with a seed per
 identity (audio-fingerprint-manager.patch); that patch is gone.
 
 Released libraries still send that seed: audio:seed in CAMOU_CONFIG at launch,

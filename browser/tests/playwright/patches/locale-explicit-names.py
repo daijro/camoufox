@@ -5,7 +5,7 @@ patches/locale-spoofing.patch once overrode Language()/Region() on every
 mozilla::intl::Locale object, so any locale or region a page passed explicitly
 was rewritten to the spoofed one. With locale="tr-TR",
 new Intl.DisplayNames(['en'], {type: 'region'}).of('FR') returned "Türkiye" for
-every code (daijro/camoufox#824): a one-line detection and a broken country
+every code (daijro/camoucat#824): a one-line detection and a broken country
 picker on every site that uses one. The patch now spoofs only
 Locale::GetDefaultLocale and OSPreferences.
 

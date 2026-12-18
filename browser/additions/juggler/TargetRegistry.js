@@ -36,7 +36,24 @@ const helper = new Helper();
 
 const IDENTITY_NAME = 'JUGGLER ';
 
-// Camoufox: credentials for a SOCKS5 proxy (RFC 1929). Playwright's server
+// Each page's chrome window outlives its close until a full GC lets the cycle
+// collector free it, and a parent kept busy by a driver rarely runs one: 200
+// closed pages held ~1 GB (#1129). Upstream Juggler minimizes on every tenth
+// context close; counting pages also covers a long-lived context that closes
+// its pages. A minimize takes ~150 ms, hence every tenth and never two at once.
+let closedPageCount = 0;
+let minimizingMemory = false;
+
+function minimizeMemoryEveryTenthPage() {
+  if (++closedPageCount % 10 !== 0 || minimizingMemory)
+    return;
+  minimizingMemory = true;
+  Cc["@mozilla.org/memory-reporter-manager;1"]
+    .getService(Ci.nsIMemoryReporterManager)
+    .minimizeMemoryUsage(() => minimizingMemory = false);
+}
+
+// Camoucat: credentials for a SOCKS5 proxy (RFC 1929). Playwright's server
 // refuses a socks5 proxy that has a username, so the launchers send the proxy
 // without one and hand the credentials to Juggler apart from it:
 //   * launch-level: the CAMOU_PROXY_AUTH environment variable, read once when
@@ -102,7 +119,7 @@ function withProxyAuth(proxy, auth) {
   return {...proxy, username: auth.username, password: auth.password};
 }
 
-// Camoufox: WebRTC must not gather around a Juggler proxy, which is not in
+// Camoucat: WebRTC must not gather around a Juggler proxy, which is not in
 // network.proxy.*. WebRTCIPManager::IsProxied reads this in the content process.
 function recordProxied(owner) {
   Services.prefs.getDefaultBranch('roverfox.s.').setCharPref(`webrtc_proxied_${owner}`, '1');
@@ -124,7 +141,7 @@ function belongsToPage(loadInfo) {
   return !!principal && !principal.isSystemPrincipal;
 }
 
-// Camoufox: every juggler browser context is a Firefox container. A PUBLIC
+// Camoucat: every juggler browser context is a Firefox container. A PUBLIC
 // container renders its name ("JUGGLER <id>") and colour in the URL bar and the
 // tab strip -- a visible automation cue a real Firefox never shows. The
 // userContextId (not the public flag) is what isolates cookies and storage, so
@@ -152,6 +169,7 @@ const ALL_PERMISSIONS = [
 ];
 
 let globalTabAndWindowActivationChain = Promise.resolve();
+let didCreateFirstPage = false;
 let globalNewPageChain = Promise.resolve();
 
 class DownloadInterceptor {
@@ -475,7 +493,7 @@ export class TargetRegistry {
     const browserContext = originAttributes ? this.browserContextForUserContextId(originAttributes.userContextId) : null;
     // Prefer context proxy and fallback to browser-level proxy.
     let proxyInfo = (browserContext && browserContext._proxy) || this._browserProxy;
-    // Camoufox: with proxies on contexts only, the browser's own traffic (the
+    // Camoucat: with proxies on contexts only, the browser's own traffic (the
     // push websocket every context shares, media plugin update checks) went
     // out direct, from this machine's address. It takes the first proxied
     // context's proxy instead, for the browser's life, so it never moves as
@@ -514,6 +532,11 @@ export class TargetRegistry {
   }
 
   async newPage({browserContextId}) {
+    // Only the browser's first page cannot open beside another
+    // (https://github.com/microsoft/playwright/issues/34586). Chaining every
+    // page let one that never opened block all the others (#1175).
+    if (didCreateFirstPage)
+      return this._newPageInternal({browserContextId});
     const result = globalNewPageChain.then(() => this._newPageInternal({browserContextId}));
     globalNewPageChain = result.catch(error => { /* swallow errors to keep chain running */ });
     return result;
@@ -521,6 +544,9 @@ export class TargetRegistry {
 
   async _newPageInternal({browserContextId}) {
     const browserContext = this.browserContextForId(browserContextId);
+    const contextClosed = () => new Error('Failed to open a page: its browser context was closed while it opened');
+    if (!browserContext || browserContext.closing)
+      throw contextClosed();
     const features = "chrome,dialog=no,all";
     // See _callWithURIToLoad in browser.js for the structure of window.arguments
     // window.arguments[1]: unused (bug 871161)
@@ -560,14 +586,34 @@ export class TargetRegistry {
     const browser = window.gBrowser.browsers[0];
     let target = this._browserToTarget.get(browser);
     while (!target) {
-      await helper.awaitEvent(this, TargetRegistry.Events.TargetCreated);
+      // A tab that opens after its context is destroyed never gets a target.
+      let removeListener;
+      const created = new Promise(resolve => {
+        removeListener = helper.on(this, TargetRegistry.Events.TargetCreated, resolve);
+      });
+      await Promise.race([created, browserContext.destroyed]);
+      removeListener();
       target = this._browserToTarget.get(browser);
+      if (!target && browserContext.closing) {
+        window.close();
+        throw contextClosed();
+      }
+    }
+    didCreateFirstPage = true;
+    if (browserContext.closing) {
+      // Created after destroy() listed the pages to close, it would keep
+      // destroy() waiting.
+      if (!target._tab.closing)
+        target.close();
+      throw contextClosed();
     }
     browser.focus();
     if (browserContext.crossProcessCookie.settings.timezoneId) {
-      if (await target.hasFailedToOverrideTimezone())
+      if (await Promise.race([target.hasFailedToOverrideTimezone(), browserContext.destroyed]) && !browserContext.closing)
         throw new Error('Failed to override timezone');
     }
+    if (browserContext.closing)
+      throw contextClosed();
     return target.id();
   }
 
@@ -583,14 +629,17 @@ export class TargetRegistry {
     return this._browserIdToTarget.get(browserId);
   }
 
-  // Called from JugglerFrameParent.actorCreated for every main-frame
-  // WindowGlobalParent. Records the actor and binds it to its PageTarget if the
-  // target already exists; if not, PageTarget's constructor will bind it later.
+  // Called from JugglerFrameParent.actorCreated for every WindowGlobalParent,
+  // and when a page comes back from the bfcache. Records a main frame's actor
+  // and binds it to its PageTarget if the target already exists; if not,
+  // PageTarget's constructor will bind it later. A page has its target before
+  // it can have a frame in another process.
   onActorCreated(actor) {
-    // Only interested in main frames for now.
-    if (actor.browsingContext.parent)
-      return;
     const browserId = actor.browsingContext.browserId;
+    if (actor.browsingContext.parent) {
+      this._browserIdToTarget.get(browserId)?.setFrameActor(actor);
+      return;
+    }
     this._browserIdToActor.set(browserId, actor);
     const target = this._browserIdToTarget.get(browserId);
     target?.setActor(actor);
@@ -607,12 +656,91 @@ export class TargetRegistry {
           this._browserIdToActor.delete(id);
         }
       }
+      for (const target of this._browserIdToTarget.values())
+        target.removeActor(actor);
       return;
     }
     const target = this._browserIdToTarget.get(browserId);
     target?.removeActor(actor);
     if (this._browserIdToActor.get(browserId) === actor)
       this._browserIdToActor.delete(browserId);
+  }
+}
+
+// A cross-site iframe's end of the page: the channel to the agents in the
+// iframe's process. It outlives the process, as the page's own channel does.
+class FrameHost {
+  constructor(target, frameId) {
+    this._frameId = frameId;
+    this._channel = new SimpleChannel(`browser::page[${target.id()}]::${frameId}`, `target-${target.id()}-${helper.generateId()}`);
+    this._actor = null;
+    this._reported = false;
+    this._gone = new Promise((_, reject) => this._reject = reject);
+    this._gone.catch(() => {});
+    this._actorLost = Promise.withResolvers();
+  }
+
+  frameId() {
+    return this._frameId;
+  }
+
+  channel() {
+    return this._channel;
+  }
+
+  isReported() {
+    return this._reported;
+  }
+
+  windowGlobal() {
+    return this._actor?.manager;
+  }
+
+  // The parent's process reports the frame; only then can what is in it be
+  // told. The other end holds its messages until this one is bound.
+  setReported() {
+    if (this._reported)
+      return;
+    this._reported = true;
+    if (this._actor)
+      this._channel.bindToActor(this._actor);
+  }
+
+  setActor(actor) {
+    this._actor = actor;
+    this._actorLost = Promise.withResolvers();
+    if (this._reported)
+      this._channel.bindToActor(actor);
+  }
+
+  // Is the frame's document still in this process?
+  isCurrent() {
+    return !!this._actor?.manager?.isCurrentGlobal;
+  }
+
+  removeActor(actor) {
+    if (this._actor !== actor)
+      return false;
+    this._actor = null;
+    this._actorLost.resolve();
+    this._channel.resetTransport();
+    return true;
+  }
+
+  // Resolves once the frame's process no longer has it. Another may take it,
+  // or none, after a crash.
+  actorLost() {
+    return this._actorLost.promise;
+  }
+
+  // The promise, or a rejection once the frame is gone from this process.
+  settled(promise) {
+    return Promise.race([promise, this._gone]);
+  }
+
+  dispose() {
+    this._reject(new Error(`Frame ${this._frameId} is gone`));
+    this._channel.dispose();
   }
 }
 
@@ -635,6 +763,9 @@ export class PageTarget {
     this._actor = undefined;
     this._actorSequenceNumber = 0;
     this._channel = new SimpleChannel(`browser::page[${this._targetId}]`, 'target-' + this._targetId);
+    // Frames whose document lives in another process than their parent's, by
+    // frame id (FrameHost).
+    this._frameHosts = new Map();
     this._videoRecordingInfo = undefined;
     this._screencastRecordingInfo = undefined;
     this._dialogs = new Map();
@@ -656,6 +787,13 @@ export class PageTarget {
       helper.addProgressListener(tab.linkedBrowser, navigationListener, Ci.nsIWebProgress.NOTIFY_LOCATION),
       helper.addEventListener(this._linkedBrowser, 'DOMModalDialogClosed', event => this._updateModalDialogs()),
       helper.addEventListener(this._linkedBrowser, 'WillChangeBrowserRemoteness', event => this._willChangeBrowserRemoteness()),
+      // A page that changes process, or comes back from the bfcache, has another
+      // BrowsingContext. CanonicalBrowsingContext::ReplacedBy carries over some
+      // of the overrides, and a cached page's are as old as the page.
+      helper.addEventListener(this._linkedBrowser, 'XULFrameLoaderCreated', event => {
+        if (event.target === this._linkedBrowser)
+          this.updateOverridesForBrowsingContext();
+      }),
     ];
 
     this._disposed = false;
@@ -743,7 +881,65 @@ export class PageTarget {
     this._channel.bindToActor(actor);
   }
 
+  // A frame's document: in its parent's process, whose agents follow it, or
+  // the root of a process of its own, which gets a channel of its own.
+  setFrameActor(actor) {
+    const frameId = helper.browsingContextToFrameId(actor.browsingContext);
+    if (!actor.manager.isProcessRoot) {
+      this.removeFrameHost(frameId);
+      return;
+    }
+    let host = this._frameHosts.get(frameId);
+    if (!host) {
+      host = new FrameHost(this, frameId);
+      this._frameHosts.set(frameId, host);
+      this.emit(PageTarget.Events.FrameHostCreated, host);
+    }
+    actor.actorName = `browser::page[${this.id()}]::${frameId}/${this.nextActorSequenceNumber()}`;
+    host.setActor(actor);
+  }
+
+  frameHosts() {
+    return [...this._frameHosts.values()];
+  }
+
+  frameHost(frameId) {
+    return this._frameHosts.get(frameId);
+  }
+
+  removeFrameHost(frameId) {
+    const host = this._frameHosts.get(frameId);
+    if (!host)
+      return;
+    this._frameHosts.delete(frameId);
+    this.emit(PageTarget.Events.FrameHostDestroyed, host);
+    host.dispose();
+  }
+
+  // Calls the page's agents in every process that has a part of it.
+  _broadcast(method, ...args) {
+    const ignore = e => void e;
+    return Promise.all([
+      this._channel.connect('').send(method, ...args).catch(ignore),
+      // A frame's process may go before it answers: the next one starts from
+      // what this call has set. One that is not heard yet gets the call with
+      // the rest.
+      ...this.frameHosts().map(host => {
+        const answer = host.settled(host.channel().connect('').send(method, ...args)).catch(ignore);
+        return host.isReported() ? Promise.race([answer, host.actorLost()]) : undefined;
+      }),
+    ]);
+  }
+
   removeActor(actor) {
+    for (const host of this._frameHosts.values()) {
+      if (host.removeActor(actor)) {
+        // Nobody was told of it.
+        if (!host.isReported())
+          this.removeFrameHost(host.frameId());
+        return;
+      }
+    }
     // Note: the order between setActor and removeActor is non-deterministic.
     // Therefore we check that we are still bound to the actor that is being removed.
     if (this._actor !== actor)
@@ -803,7 +999,7 @@ export class PageTarget {
 
   updateCacheDisabled(browsingContext = this._linkedBrowser.browsingContext) {
     const enableFlags = Ci.nsIRequest.LOAD_NORMAL;
-    // Camoufox: upstream also sets LOAD_BYPASS_CACHE here, which makes necko put
+    // Camoucat: upstream also sets LOAD_BYPASS_CACHE here, which makes necko put
     // "Pragma: no-cache" and "Cache-Control: no-cache" on every request. Firefox only
     // does that for a forced reload, and Playwright turns this on for every page.route()
     // call, so it marks all our traffic as automated. INHIBIT_CACHING alone stops
@@ -837,7 +1033,7 @@ export class PageTarget {
     // mouse click's pointer events dropped under touch emulation, and RDM
     // branches in screen, window and navigator getters, all readable by the
     // page. It matches no real browser -- Firefox for Android never runs it --
-    // and Camoufox has only desktop identities, so it stays off even for
+    // and Camoucat has only desktop identities, so it stays off even for
     // isMobile. Playwright's Juggler turns it on for isMobile
     // (microsoft/playwright#41859); this is a deliberate difference, and the
     // launchers warn when isMobile is passed. The viewport does not need RDM:
@@ -898,14 +1094,14 @@ export class PageTarget {
 
       const stackRect = this._linkedBrowser.closest('.browserStack').getBoundingClientRect();
       const toolbarTop = stackRect.y;
-      // Camoufox: the identity's startup size (CamoufoxWindow.sys.mjs) gives
+      // Camoucat: the identity's startup size (CamoucatWindow.sys.mjs) gives
       // way to the viewport. It held the window at the identity's outer size
       // for its first 5 s, so a context's viewport larger than the launch
       // window overflowed it: a page read innerHeight 700 in an outerHeight 699
       // window, which no real window can.
       const chromeWidth = Math.round(this._window.outerWidth - this._window.innerWidth);
       const chromeHeight = Math.round(this._window.outerHeight - this._window.innerHeight + toolbarTop);
-      this._window.dispatchEvent(new this._window.CustomEvent('CamoufoxViewportSized'));
+      this._window.dispatchEvent(new this._window.CustomEvent('CamoucatViewportSized'));
       this._window.resizeTo(width + chromeWidth, height + chromeHeight);
 
       await this._channel.connect('').send('awaitViewportDimensions', { width: width / this._zoom, height: height / this._zoom });
@@ -974,7 +1170,7 @@ export class PageTarget {
   async setInterceptFileChooserDialog(enabled) {
     this.crossProcessCookie.interceptFileChooserDialog = enabled;
     this._updateCrossProcessCookie();
-    await this._channel.connect('').send('setInterceptFileChooserDialog', enabled).catch(e => {});
+    await this._broadcast('setInterceptFileChooserDialog', enabled);
   }
 
   async setViewportSize(viewportSize) {
@@ -1041,28 +1237,28 @@ export class PageTarget {
   }
 
   async ensurePermissions() {
-    await this._channel.connect('').send('ensurePermissions', {}).catch(e => void e);
+    await this._broadcast('ensurePermissions', {});
   }
 
   async setInitScripts(scripts) {
-    // Camoufox: proxy credentials apply to a context, never to one page.
+    // Camoucat: proxy credentials apply to a context, never to one page.
     this.crossProcessCookie.initScripts = takeProxyAuth(scripts).scripts;
     this._updateCrossProcessCookie();
     await this.pushInitScripts();
   }
 
   async pushInitScripts() {
-    await this._channel.connect('').send('setInitScripts', [...this._browserContext.crossProcessCookie.initScripts, ...this.crossProcessCookie.initScripts]).catch(e => void e);
+    await this._broadcast('setInitScripts', [...this._browserContext.crossProcessCookie.initScripts, ...this.crossProcessCookie.initScripts]);
   }
 
   async addBinding(worldName, name, script) {
     this.crossProcessCookie.bindings.push({ worldName, name, script });
     this._updateCrossProcessCookie();
-    await this._channel.connect('').send('addBinding', { worldName, name, script }).catch(e => void e);
+    await this._broadcast('addBinding', { worldName, name, script });
   }
 
   async applyContextSetting(name, value) {
-    await this._channel.connect('').send('applyContextSetting', { name, value }).catch(e => void e);
+    await this._broadcast('applyContextSetting', { name, value });
   }
 
   async hasFailedToOverrideTimezone() {
@@ -1332,10 +1528,13 @@ export class PageTarget {
         dump(e.message + '\n' + e.stack + '\n');
     }
     this._registry.emit(TargetRegistry.Events.TargetDestroyed, this);
+    minimizeMemoryEveryTenthPage();
   }
 }
 
 PageTarget.Events = {
+  FrameHostCreated: Symbol('PageTarget.FrameHostCreated'),
+  FrameHostDestroyed: Symbol('PageTarget.FrameHostDestroyed'),
   ScreencastStarted: Symbol('PageTarget.ScreencastStarted'),
   ScreencastFrame: Symbol('PageTarget.ScreencastFrame'),
   Crashed: Symbol('PageTarget.Crashed'),
@@ -1379,6 +1578,8 @@ class BrowserContext {
   constructor(registry, browserContextId, removeOnDetach) {
     this._registry = registry;
     this.browserContextId = browserContextId;
+    this.closing = false;
+    this.destroyed = new Promise(resolve => this._resolveDestroyed = resolve);
     // Default context has userContextId === 0, but we pass undefined to many APIs just in case.
     this.userContextId = 0;
     if (browserContextId !== undefined) {
@@ -1392,7 +1593,7 @@ class BrowserContext {
     this._registry._browserContextIdToBrowserContext.set(this.browserContextId, this);
     this._registry._userContextIdToBrowserContext.set(this.userContextId, this);
     this._proxy = null;
-    // Camoufox: credentials for this context's SOCKS5 proxy (takeProxyAuth).
+    // Camoucat: credentials for this context's SOCKS5 proxy (takeProxyAuth).
     this._proxyAuth = null;
     this.removeOnDetach = removeOnDetach;
     this.extraHTTPHeaders = undefined;
@@ -1450,6 +1651,7 @@ class BrowserContext {
   }
 
   async destroy() {
+    this.closing = true;
     if (this.userContextId !== 0) {
       setIdentityPublic(this.userContextId, true);
       ContextualIdentityService.remove(this.userContextId);
@@ -1469,6 +1671,7 @@ class BrowserContext {
     this._registry._browserContextIdToBrowserContext.delete(this.browserContextId);
     this._registry._userContextIdToBrowserContext.delete(this.userContextId);
     this._registry._updateProxiesWithSameAuthCacheAndDifferentCredentials();
+    this._resolveDestroyed();
   }
 
   setProxy(proxy) {

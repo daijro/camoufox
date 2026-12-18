@@ -1,5 +1,5 @@
 diff --git a/toolkit/xre/gfxtest/gfxtest.cpp b/toolkit/xre/gfxtest/gfxtest.cpp
-index 12866f1263..612b6b1541 100644
+index 12866f1..612b6b1 100644
 --- a/toolkit/xre/gfxtest/gfxtest.cpp
 +++ b/toolkit/xre/gfxtest/gfxtest.cpp
 @@ -15,7 +15,7 @@
@@ -53,7 +53,7 @@ index 12866f1263..612b6b1541 100644
  
  #ifdef MOZ_ENABLE_VAAPI
 diff --git a/toolkit/xre/gfxtest/glxtest.cpp b/toolkit/xre/gfxtest/glxtest.cpp
-index 17709c0e9a..e1a2fd47cd 100644
+index 17709c0..b3a144a 100644
 --- a/toolkit/xre/gfxtest/glxtest.cpp
 +++ b/toolkit/xre/gfxtest/glxtest.cpp
 @@ -98,6 +98,9 @@ typedef void* (*PFNEGLGETPROCADDRESS)(const char*);
@@ -66,7 +66,15 @@ index 17709c0e9a..e1a2fd47cd 100644
  #define EGL_NONE 0x3038
  #define EGL_RENDERABLE_TYPE 0x3040
  #define EGL_VENDOR 0x3053
-@@ -461,7 +464,7 @@ static void query_egl_dmabuf_modifiers(EGLDisplay dpy,
+@@ -108,6 +111,7 @@ typedef void* (*PFNEGLGETPROCADDRESS)(const char*);
+ #define EGL_DEVICE_EXT 0x322C
+ #define EGL_DRM_DEVICE_FILE_EXT 0x3233
+ #define EGL_DRM_RENDER_NODE_FILE_EXT 0x3377
++#define EGL_PLATFORM_DEVICE_EXT 0x313F
+ 
+ // DRM fourcc format codes
+ #define DRM_FORMAT_XRGB8888 0x34325258
+@@ -461,7 +465,7 @@ static void query_egl_dmabuf_modifiers(EGLDisplay dpy,
    }
  }
  
@@ -75,7 +83,7 @@ index 17709c0e9a..e1a2fd47cd 100644
                                PFNEGLGETPROCADDRESS eglGetProcAddress) {
    typedef EGLBoolean (*PFNEGLCHOOSECONFIGPROC)(
        EGLDisplay dpy, EGLint const* attrib_list, EGLConfig* configs,
-@@ -526,6 +529,8 @@ static bool get_egl_gl_status(EGLDisplay dpy,
+@@ -526,6 +530,8 @@ static bool get_egl_gl_status(EGLDisplay dpy,
    attribs.push_back(8);
    attribs.push_back(EGL_BLUE_SIZE);
    attribs.push_back(8);
@@ -84,17 +92,81 @@ index 17709c0e9a..e1a2fd47cd 100644
    if (useGles) {
      attribs.push_back(EGL_RENDERABLE_TYPE);
      attribs.push_back(EGL_OPENGL_ES2_BIT);
-@@ -629,7 +634,8 @@ static bool get_egl_gl_status(EGLDisplay dpy,
+@@ -628,8 +634,13 @@ static bool get_egl_gl_status(EGLDisplay dpy,
+   return true;
  }
  
++// aRenderNode: open that GPU's EGL device display (EGL_EXT_platform_device)
++// rather than native_dpy's, the display Firefox opens when there is no
++// windowing system (GLLibraryEGL's GetAndInitDeviceDisplay).
  static bool get_egl_status(EGLNativeDisplayType native_dpy,
 -                           bool aLoadModifiers) {
 +                           bool aLoadModifiers,
-+                           EGLint aSurfaceType = EGL_WINDOW_BIT) {
++                           EGLint aSurfaceType = EGL_WINDOW_BIT,
++                           const char* aRenderNode = nullptr) {
    log("GLX_TEST: get_egl_status start\n");
  
    EGLDisplay dpy = nullptr;
-@@ -705,7 +711,7 @@ static bool get_egl_status(EGLNativeDisplayType native_dpy,
+@@ -675,12 +686,52 @@ static bool get_egl_status(EGLNativeDisplayType native_dpy,
+     return false;
+   }
+ 
+-  log("GLX_TEST: get_egl_status eglGetDisplay()\n");
+-
+-  dpy = eglGetDisplay(native_dpy);
+-  if (!dpy) {
+-    record_warning("libEGL no display");
+-    return false;
++  if (aRenderNode) {
++    typedef EGLBoolean (*PFNEGLQUERYDEVICESEXTPROC)(
++        EGLint max_devices, EGLDeviceEXT* devices, EGLint* num_devices);
++    PFNEGLQUERYDEVICESEXTPROC eglQueryDevicesEXT =
++        cast<PFNEGLQUERYDEVICESEXTPROC>(
++            eglGetProcAddress("eglQueryDevicesEXT"));
++    typedef const char* (*PFNEGLQUERYDEVICESTRINGEXTPROC)(EGLDeviceEXT device,
++                                                          EGLint name);
++    PFNEGLQUERYDEVICESTRINGEXTPROC eglQueryDeviceStringEXT =
++        cast<PFNEGLQUERYDEVICESTRINGEXTPROC>(
++            eglGetProcAddress("eglQueryDeviceStringEXT"));
++    typedef EGLDisplay (*PFNEGLGETPLATFORMDISPLAYEXTPROC)(
++        EGLint platform, void* native_display, const EGLint* attrib_list);
++    PFNEGLGETPLATFORMDISPLAYEXTPROC eglGetPlatformDisplayEXT =
++        cast<PFNEGLGETPLATFORMDISPLAYEXTPROC>(
++            eglGetProcAddress("eglGetPlatformDisplayEXT"));
++    EGLint count = 0;
++    if (!eglQueryDevicesEXT || !eglQueryDeviceStringEXT ||
++        !eglGetPlatformDisplayEXT || !eglQueryDevicesEXT(0, nullptr, &count)) {
++      record_warning("libEGL cannot enumerate devices");
++      return false;
++    }
++    std::vector<EGLDeviceEXT> devices(count);
++    if (!eglQueryDevicesEXT(count, devices.data(), &count)) {
++      record_warning("libEGL cannot enumerate devices");
++      return false;
++    }
++    for (EGLint i = 0; i < count && !dpy; i++) {
++      const char* node =
++          eglQueryDeviceStringEXT(devices[i], EGL_DRM_RENDER_NODE_FILE_EXT);
++      if (node && strcmp(node, aRenderNode) == 0) {
++        dpy = eglGetPlatformDisplayEXT(EGL_PLATFORM_DEVICE_EXT, devices[i],
++                                       nullptr);
++      }
++    }
++    if (!dpy) {
++      record_warning("libEGL has no device for the render node");
++      return false;
++    }
++  } else {
++    log("GLX_TEST: get_egl_status eglGetDisplay()\n");
++    dpy = eglGetDisplay(native_dpy);
++    if (!dpy) {
++      record_warning("libEGL no display");
++      return false;
++    }
+   }
+ 
+   log("GLX_TEST: get_egl_status eglInitialize()\n");
+@@ -705,7 +756,7 @@ static bool get_egl_status(EGLNativeDisplayType native_dpy,
      }
    }
  
@@ -103,7 +175,7 @@ index 17709c0e9a..e1a2fd47cd 100644
  
    if (aLoadModifiers) {
      query_egl_dmabuf_modifiers(dpy, eglGetProcAddress);
-@@ -1057,19 +1063,35 @@ void wayland_egltest() {
+@@ -1057,19 +1108,46 @@ void wayland_egltest() {
  }
  #endif
  
@@ -119,13 +191,24 @@ index 17709c0e9a..e1a2fd47cd 100644
 +  // FEATURE_FAILURE_EGL_LOAD_3 instead of using the display's GLX.
 +  bool headlessEgl = false;
 +  if (aHeadless) {
-+    // Mesa's default EGL platform is the one it was built for, usually x11,
-+    // which fails with no server. Surfaceless is the one that needs none, and
-+    // it has only pbuffer configs.
-+    setenv("EGL_PLATFORM", "surfaceless", 1);
-+    setenv("LIBGL_ALWAYS_SOFTWARE", "1", 1);
-+    headlessEgl =
-+        get_egl_status(nullptr, /* aLoadModifiers */ false, EGL_PBUFFER_BIT);
++    // The GPU the launcher named (CAMOU_HEADLESS_RENDER_NODE), as a desktop
++    // draws on its GPU; with none named, Mesa's software rasterizer, never
++    // whichever device EGL enumerates first. Mesa's default EGL platform is
++    // the one it was built for, usually x11, which fails with no server:
++    // surfaceless needs none, and it has only pbuffer configs.
++    const char* renderNode = getenv("CAMOU_HEADLESS_RENDER_NODE");
++    if (renderNode && *renderNode) {
++      headlessEgl = get_egl_status(nullptr, /* aLoadModifiers */ false,
++                                   EGL_PBUFFER_BIT, renderNode);
++    }
++    // Also when the named GPU does not open, so that WebGL still works;
++    // GfxInfo::GetData then forgets the name.
++    if (!headlessEgl) {
++      setenv("EGL_PLATFORM", "surfaceless", 1);
++      setenv("LIBGL_ALWAYS_SOFTWARE", "1", 1);
++      headlessEgl =
++          get_egl_status(nullptr, /* aLoadModifiers */ false, EGL_PBUFFER_BIT);
++    }
 +    if (headlessEgl) {
 +      record_value("TEST_TYPE\nEGL\n");
 +    }
@@ -141,7 +224,7 @@ index 17709c0e9a..e1a2fd47cd 100644
      // TODO: --display command line argument is not properly handled
      if (!x11_egltest()) {
        glx_probe();
-@@ -1085,7 +1107,7 @@ int childgltest(bool aWayland) {
+@@ -1085,7 +1163,7 @@ int childgltest(bool aWayland) {
  
  }  // extern "C"
  
@@ -150,7 +233,7 @@ index 17709c0e9a..e1a2fd47cd 100644
    output_pipe = aOutputFd;
    if (getenv("MOZ_AVOID_OPENGL_ALTOGETHER")) {
      const char* msg = "ERROR\nMOZ_AVOID_OPENGL_ALTOGETHER envvar set";
-@@ -1097,5 +1119,5 @@ int glxtest(bool aWayland, int aOutputFd) {
+@@ -1097,5 +1175,5 @@ int glxtest(bool aWayland, int aOutputFd) {
    if (!enable_logging) {
      close_logging();
    }
@@ -158,10 +241,24 @@ index 17709c0e9a..e1a2fd47cd 100644
 +  return childgltest(aWayland, aHeadless);
  }
 diff --git a/widget/gtk/GfxInfo.cpp b/widget/gtk/GfxInfo.cpp
-index cac1557e2f..35335a750e 100644
+index cac1557..8c07045 100644
 --- a/widget/gtk/GfxInfo.cpp
 +++ b/widget/gtk/GfxInfo.cpp
-@@ -707,8 +707,17 @@ bool GfxInfo::FireGLXTestProcess() {
+@@ -423,6 +423,13 @@ void GfxInfo::GetData() {
+   }
+ 
+   mDrmRenderDevice = std::move(drmRenderDevice);
++  // Camoucat: glxtest falls back to software GL when the GPU the launcher
++  // named does not open. Everything else goes by the name, so drop it.
++  const char* namedNode = PR_GetEnv("CAMOU_HEADLESS_RENDER_NODE");
++  if (namedNode && *namedNode && !mDrmRenderDevice.Equals(namedNode)) {
++    gfxCriticalNote << "Headless GPU " << namedNode << " did not open\n";
++    PR_SetEnv("CAMOU_HEADLESS_RENDER_NODE=");
++  }
+   mTestType = std::move(testType);
+ 
+   // Mesa always exposes itself in the GL_VERSION string, but not always the
+@@ -707,8 +714,17 @@ bool GfxInfo::FireGLXTestProcess() {
    sGLXTestPipe = pfd[0];
  
    auto pipeID = std::to_string(pfd[1]);
@@ -180,18 +277,22 @@ index cac1557e2f..35335a750e 100644
    sGLXTestPID = FireTestProcess(GFX_PROBE_BINARY, nullptr, args);
    // Set pid to -1 to avoid further test launch.
    if (!sGLXTestPID) {
-@@ -1594,6 +1603,19 @@ nsresult GfxInfo::GetFeatureStatusImpl(
+@@ -1594,6 +1610,23 @@ nsresult GfxInfo::GetFeatureStatusImpl(
      return NS_OK;
    }
  
-+  // Camoufox: a display-less headless launch's WebGL is Mesa's software EGL
-+  // device, the llvmpipe a headed browser on Xvfb gets. Without this, EGL
-+  // picks the first device it enumerates (a real GPU, NVIDIA's on a mixed
-+  // host). A headless launch that has a display uses that display's GL, as
-+  // stock does: forcing software there hides GLX when EGL will not load.
++  // Camoucat: a display-less headless launch's WebGL is the GPU the launcher
++  // named (CAMOU_HEADLESS_RENDER_NODE), which glxtest probed and recorded as
++  // the DRM render device GLLibraryEGL opens; with none named, Mesa's software
++  // EGL device, the llvmpipe a headed browser on Xvfb gets. Never the first
++  // device EGL enumerates (NVIDIA's on a mixed host). A headless launch that
++  // has a display uses that display's GL, as stock does: forcing software
++  // there hides GLX when EGL will not load.
++  const char* headlessRenderNode = PR_GetEnv("CAMOU_HEADLESS_RENDER_NODE");
 +  if (aFeature == nsIGfxInfo::FEATURE_WEBGL_USE_HARDWARE &&
 +      PR_GetEnv("MOZ_HEADLESS") && !PR_GetEnv("DISPLAY") &&
-+      !PR_GetEnv("WAYLAND_DISPLAY")) {
++      !PR_GetEnv("WAYLAND_DISPLAY") &&
++      !(headlessRenderNode && *headlessRenderNode)) {
 +    *aStatus = nsIGfxInfo::FEATURE_BLOCKED_DEVICE;
 +    aFailureId = "FEATURE_FAILURE_HEADLESS_SOFTWARE_GL";
 +    return NS_OK;

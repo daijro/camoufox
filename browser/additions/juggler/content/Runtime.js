@@ -12,9 +12,12 @@ if (!this.Debugger) {
   addDebuggerToGlobal(Components.utils.getGlobalForObject(globalThis));
 }
 
+// A page's frames may be spread over several processes, and the driver names an
+// execution context by its id alone.
+const idPrefix = typeof Services === 'undefined' ? 'id-' : `id-${Services.appinfo.processID}-`;
 let lastId = 0;
 function generateId() {
-  return 'id-' + (++lastId);
+  return idPrefix + (++lastId);
 }
 
 const consoleLevelToProtocolType = {
@@ -53,12 +56,12 @@ const disallowedMessageCategories = new Set([
   'xbl javascript',
 ]);
 
-// Camoufox: does this Runtime.callFunction carry a `mw:`-prefixed script?
+// Camoucat: does this Runtime.callFunction carry a `mw:`-prefixed script?
 //
 // The typeof guard matters: Runtime.js is also eval'd into worker globals,
 // where ChromeUtils does not exist, and worker evaluation must not trip over
 // the main-world path at all.
-// Camoufox: report a bad `mw:` request the way an in-page exception is
+// Camoucat: report a bad `mw:` request the way an in-page exception is
 // reported, so the message survives Playwright's error rewriting.
 function mainWorldFailure(text) {
   return {exceptionDetails: {text}};
@@ -72,7 +75,7 @@ function isMainWorldRequest(functionDeclaration, args) {
       args[3].value.startsWith('mw:');
 }
 
-// Camoufox: the main-world half of the `mw:` escape hatch -- a standalone
+// Camoucat: the main-world half of the `mw:` escape hatch -- a standalone
 // equivalent of Playwright's utilityScript.evaluate, compiled inside the page's
 // own global.
 //
@@ -372,7 +375,7 @@ class Runtime {
     if (!executionContext)
       throw new Error('Failed to find execution context with id = ' + executionContextId);
 
-    // Camoufox: page.evaluate() runs in an isolated world (see FrameTree.js), so
+    // Camoucat: page.evaluate() runs in an isolated world (see FrameTree.js), so
     // page JS state is invisible to it. `page.evaluate('mw:' + script)` is the
     // opt-in escape hatch that runs `script` in the page's own global instead.
     //
@@ -573,7 +576,7 @@ class Runtime {
     this._pendingPromises.set(obj, {resolve, reject, executionContext, exceptionDetails});
     // Firefox 156 removed Debugger.onPromiseSettled (bug 2044167).
     //
-    // Camoufox: in a window, react to the promise from here, through the Xray
+    // Camoucat: in a window, react to the promise from here, through the Xray
     // unsafeDereference() hands back. A `p.then(...)` run in the page called
     // whatever the page had put on Promise.prototype.then, and read
     // p.constructor through any getter it had installed: a page could see the
@@ -645,7 +648,7 @@ class Runtime {
     return executionContext;
   }
 
-  // Camoufox: a main-world context is never registered in _executionContexts and
+  // Camoucat: a main-world context is never registered in _executionContexts and
   // no executionContextCreated event is emitted for it, so Playwright does not
   // know it exists. That also means it has to be torn down by hand, without the
   // destroyed event -- announcing the death of a context the client never saw
@@ -659,7 +662,16 @@ class Runtime {
     }
     if (!this._pendingPromises.size)
       this._debugger.onDebuggerStatement = undefined;
-    this._debugger.removeDebuggee(context._contextGlobal);
+    this._removeDebuggee(context._contextGlobal);
+  }
+
+  // The window of a frame that has left can be gone already, and the debugger
+  // with it: it then refuses the global, and the rest of the cleanup must run.
+  _removeDebuggee(global) {
+    try {
+      this._debugger.removeDebuggee(global);
+    } catch (e) {
+    }
   }
 
   destroyExecutionContext(destroyedContext) {
@@ -675,7 +687,7 @@ class Runtime {
     }
     if (!this._pendingPromises.size)
       this._debugger.onDebuggerStatement = undefined;
-    this._debugger.removeDebuggee(destroyedContext._contextGlobal);
+    this._removeDebuggee(destroyedContext._contextGlobal);
     this._executionContexts.delete(destroyedContext._id);
     if (destroyedContext._domWindow)
       this._windowToExecutionContext.delete(destroyedContext._domWindow);
@@ -696,7 +708,7 @@ class ExecutionContext {
     this._remoteObjects = new Map();
     this._id = generateId();
     this._auxData = auxData;
-    // Camoufox: set by FrameTree on the default world when `allowMainWorld` is
+    // Camoucat: set by FrameTree on the default world when `allowMainWorld` is
     // on; see mainWorldContext().
     this._resolveMainWorldGlobal = null;
     this._mainWorldContext = null;
@@ -705,7 +717,7 @@ class ExecutionContext {
     this._jsonStringifyObjectValue = null;
   }
 
-  // Camoufox: options for code compiled into the page's own global (its
+  // Camoucat: options for code compiled into the page's own global (its
   // window with world isolation off, or a worker's global), whose frames the
   // page's principal can read. hideFromContent keeps them out of the page's
   // Error().stack and Function.caller. An isolated world's frames are not the
@@ -761,7 +773,7 @@ class ExecutionContext {
     return !!this._auxData.name;
   }
 
-  // Camoufox: opt this world into the `mw:` escape hatch.
+  // Camoucat: opt this world into the `mw:` escape hatch.
   //
   // The page's global arrives as a getter, not a value. Init scripts run from
   // _onGlobalObjectCleared(), and the global reachable at that moment is not
@@ -773,7 +785,7 @@ class ExecutionContext {
     this._resolveMainWorldGlobal = resolveDomWindow;
   }
 
-  // Camoufox: the context `mw:` scripts run in, built on first use. Building it
+  // Camoucat: the context `mw:` scripts run in, built on first use. Building it
   // lazily keeps the page's own global out of the debuggee set entirely for
   // sessions that never use `mw:`, even with the flag on.
   mainWorldContext() {
@@ -798,7 +810,7 @@ class ExecutionContext {
     return this._mainWorldContext;
   }
 
-  // Camoufox: `page.evaluate(() => window.open(...))` has to keep working while
+  // Camoucat: `page.evaluate(() => window.open(...))` has to keep working while
   // the popup blocker stays at Firefox's default, because a gesture-less
   // window.open() returning a window instead of null is a one-bit automation
   // tell any page can read (dom.disable_open_during_load).
@@ -810,7 +822,7 @@ class ExecutionContext {
   // SYNCHRONOUS scope only, deliberately. Holding it across the promise an
   // async evaluate returns would leave the blocker open for as long as that
   // evaluate runs, and a page polling window.open() on a timer would eventually
-  // land inside the window -- silent on stock, one popup on camoufox. So a
+  // land inside the window -- silent on stock, one popup on camoucat. So a
   // popup opened after an `await` inside the evaluated function is blocked,
   // exactly as it is on stock without an activation.
   withDriverPopups(fn) {
@@ -833,7 +845,7 @@ class ExecutionContext {
   }
 
   async evaluateScript(script, exceptionDetails = {}) {
-    // Camoufox: upstream Playwright runs every evaluate() as user input and
+    // Camoucat: upstream Playwright runs every evaluate() as user input and
     // grants the document a user-gesture activation. Init scripts run through
     // this path at load, so every page saw navigator.userActivation.hasBeenActive
     // === true, autoplay "allowed" and popups permitted before any input -- a
@@ -880,7 +892,7 @@ class ExecutionContext {
         default: return this._toDebugger(arg.value);
       }
     });
-    // Camoufox: no synthetic user activation here either (see evaluateScript).
+    // Camoucat: no synthetic user activation here either (see evaluateScript).
     //
     // Called from Debugger-compiled code with bypassCSP, so the page's CSP
     // does not block an eval the call makes. Debugger.Object.apply does not
@@ -928,7 +940,7 @@ class ExecutionContext {
     return this._createRemoteObject(debuggerObj);
   }
 
-  // Camoufox: a result's subtype comes from its internal class, which Debugger
+  // Camoucat: a result's subtype comes from its internal class, which Debugger
   // reads without running page code. Testing `instanceof page[ClassName]`
   // resolved the page's lazy standard classes from chrome, in an order no page
   // does: Object.getOwnPropertyNames(Uint8Array) then listed name before length,
@@ -986,7 +998,7 @@ class ExecutionContext {
     return unserializableValue ? {unserializableValue} : {value: debuggerObj};
   }
 
-  // Camoufox: mainWorldEvaluate's result is plain data it built in the page
+  // Camoucat: mainWorldEvaluate's result is plain data it built in the page
   // (objects, arrays, primitives). Read it through Debugger, not with the
   // page's JSON.stringify: the stringify wrapper named JSON, Date and Array in
   // the page, which resolved them there out of the page's own order, and

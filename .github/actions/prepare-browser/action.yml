@@ -1,7 +1,7 @@
 name: Prepare browser
 description: >-
   Check out the repo, install Python and the runtime libraries Firefox needs,
-  and unpack the built Camoufox from the build job's artifact. Every job that
+  and unpack the built Camoucat from the build job's artifact. Every job that
   drives a browser starts with this, so there is one place to fix when the
   runtime dependency list drifts.
 
@@ -32,7 +32,7 @@ runs:
 
     - uses: actions/download-artifact@v4
       with:
-        name: camoufox-dist
+        name: camoucat-dist
         path: ${{ github.workspace }}
 
     - name: Unpack
@@ -40,13 +40,13 @@ runs:
       shell: bash
       run: |
         mkdir -p .ci-browser
-        zstd -d -c camoufox-dist.tar.zst | tar -C .ci-browser -xf -
+        zstd -d -c camoucat-dist.tar.zst | tar -C .ci-browser -xf -
         binary="$(realpath .ci-browser/bin/camoucat-bin)"
         test -x "$binary" || { echo "::error::camoucat-bin missing from the artifact"; exit 1; }
         # The Python API resolves properties.json next to the binary, and
-        # camoufox.cfg is where every spoofing pref lives. Without either, the
+        # camoucat.cfg is where every spoofing pref lives. Without either, the
         # browser either refuses to launch or launches as plain Firefox.
-        for required in properties.json camoufox.cfg; do
+        for required in properties.json camoucat.cfg; do
           test -f ".ci-browser/bin/$required" || {
             echo "::error::$required missing beside the binary -- the build job should have staged it"
             exit 1; }
@@ -65,5 +65,5 @@ runs:
         fi
         echo "binary=$binary" >> "$GITHUB_OUTPUT"
         # Consumed by every runner via ci/_pytest.py::built_binary().
-        echo "CAMOUFOX_BINARY=$binary" >> "$GITHUB_ENV"
+        echo "CAMOUCAT_BINARY=$binary" >> "$GITHUB_ENV"
         "$binary" --version || true

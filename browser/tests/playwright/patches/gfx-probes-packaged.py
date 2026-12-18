@@ -15,7 +15,7 @@ nsIGfxInfo. Without it gfxInfo has nothing, and the driver blocklist refuses
 covered for it with `webgl.force-enabled`, so the breakage only showed on a
 launch that did not go through the driver -- measured 2026-09-18: stock Firefox
 152.0.4 on this machine returned a full WebGL 2.0 context from the real GPU and
-camoufox returned `null` from `canvas.getContext('webgl')`.
+camoucat returned `null` from `canvas.getContext('webgl')`.
 
 That 09-18 stock measurement had the session's WAYLAND_DISPLAY in its
 environment, which runs the probe through EGL. With no display at all, stock
