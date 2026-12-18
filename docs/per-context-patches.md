@@ -7,6 +7,17 @@ sessions that do not correlate. The launchers use them through `NewContext()`
 [TypeScript](https://github.com/CamouBrowser/camoucore/blob/main/typescript/camoucat/docs/README.md#one-browser-many-identities)); this page is
 for people working on the patches or driving the browser without a launcher.
 
+## Native new tabs
+
+By default, clicking **+** or pressing **Ctrl+T** (**Cmd+T** on macOS) opens
+a tab in the default container, even in a window opened by a Playwright
+context. Set the boolean Firefox preference `camoucat.tabs.inheritContext`
+to `true` at launch to keep the selected tab's container. The new tab then
+belongs to the same Playwright context from its first request.
+
+The preference follows the selected tab in each window. It leaves
+`context.newPage()` and links opened by a page unchanged.
+
 ## The setters
 
 Each per-context patch adds a function to `window`. A setter stores its value

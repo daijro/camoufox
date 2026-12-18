@@ -546,6 +546,7 @@ claims the host's OS. Details are in
 | Finish animations at once so Playwright never waits | `config={"instantAnimations": True}` (detectable; warns) | `no-css-animations` patch |
 | Read closed shadow roots | `config={"forceScopeAccess": True}` | `shadow-root-bypass` patch |
 | Many identities in one browser | `NewContext(browser, os=..., proxy=...)` | per-context patches, launcher |
+| Open native tabs in the selected tab's container | `firefox_user_prefs={"camoucat.tabs.inheritContext": True}` | [New Tab commands](docs/per-context-patches.md#native-new-tabs) |
 
 ### Addons
 
