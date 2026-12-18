@@ -35,3 +35,22 @@ def test_a64_add_and_sub_apply_an_immediates_shift(tmp_path):
     printf("%lld %lld\\n", out[0], out[1]);
 }""")
     assert out == ["4096", "-8192"]
+
+
+def test_x86_movlps_and_movhps_move_their_own_half(tmp_path):
+    # f(s, out, in, stride): rdi is s, rsi is out, rdx is in.
+    out = _run(tmp_path, "x86toc.py", "X86EMU_STANDALONE", "f", [
+        "vmovups\tymm1, ymmword ptr [rdi]",
+        "vmovups\tymm2, ymmword ptr [rdi + 0x20]",
+        "vmovlps\txmm1, xmm2, qword ptr [rdx]",
+        "vmovups\tymmword ptr [rsi], ymm1",
+        "movhps\tqword ptr [rsi + 0x20], xmm2",
+        "ret",
+    ], """int main(void) {
+    unsigned long long s[8] = {0xaaaa, 0xbbbb, 0xcccc, 0xdddd, 0x1111, 0x2222, 0x3333, 0x4444};
+    unsigned long long in = 0x9999, out[5];
+    f((AVTXContext*)s, out, &in, 0);
+    printf("%llx %llx %llx %llx %llx\\n", out[0], out[1], out[2], out[3], out[4]);
+}""")
+    # vmovlps: memory to the low half, the high half from xmm2, 255:128 cleared.
+    assert out == ["9999", "2222", "0", "0", "2222"]
