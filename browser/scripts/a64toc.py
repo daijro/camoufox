@@ -241,13 +241,10 @@ def tr(a, mn, ops, rel):
             kind, sym = rel
             assert mn == 'add' and kind == 'ADD_ABS_LO12_NC', (a, rel)
             return setx(d, f'(uintptr_t){symexpr(sym)}')
-        if m.startswith('#'):
-            rhs = str(imm(m))
-        else:
-            rhs = getx(m)
-            if len(o) > 3:
-                assert o[3].startswith('lsl'), o
-                rhs = f'((uint64_t){rhs} << {imm(o[3][3:])})'
+        rhs = str(imm(m)) if m.startswith('#') else getx(m)
+        if len(o) > 3:
+            assert o[3].startswith('lsl'), o
+            rhs = f'((uint64_t){rhs} << {imm(o[3][3:])})'
         return setx(d, f'{getx(n)} {op} {rhs}')
     if mn == 'adrp':
         assert rel and rel[0] == 'ADR_PREL_PG_HI21', a
