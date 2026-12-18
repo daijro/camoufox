@@ -819,7 +819,8 @@ def test_cross_os_canvas_is_rfps_placeholder_and_spoofs_feed_baseline_protection
 
 def test_webgpu_follows_the_claimed_device():
     """navigator.gpu follows Firefox's build rule for the claimed device, and
-    the host's adapter is kept only behind the host's own GPU, in both launchers."""
+    a claimed GPU has no adapter: the host's is left only to a native identity,
+    which claims no GPU and never reaches set_webgpu."""
     from camoucat.host_rendering import (
         FEATURE_BLOCKED_DEVICE,
         FEATURE_STATUS_OK,
@@ -831,15 +832,14 @@ def test_webgpu_follows_the_claimed_device():
     assert (WEBGPU_BLOCKLIST_PREF, FEATURE_STATUS_OK, FEATURE_BLOCKED_DEVICE) == ("gfx.blacklist.webgpu", 1, 4), why
 
     nvidia = ("Google Inc. (NVIDIA)", "ANGLE (NVIDIA, NVIDIA GeForce GTX 980 Direct3D11 vs_5_0 ps_5_0), or similar")
-    for target_os, gpu, host, want in (
-        ("win", nvidia, nvidia, (True, FEATURE_STATUS_OK)),
-        ("win", nvidia, None, (True, FEATURE_BLOCKED_DEVICE)),
-        ("mac", ("Apple", "Apple M1, or similar"), None, (True, FEATURE_BLOCKED_DEVICE)),
-        ("mac", ("Intel Inc.", "Intel(R) HD Graphics, or similar"), None, (False, None)),
-        ("lin", nvidia, nvidia, (False, None)),
+    for target_os, gpu, want in (
+        ("win", nvidia, (True, FEATURE_BLOCKED_DEVICE)),
+        ("mac", ("Apple", "Apple M1, or similar"), (True, FEATURE_BLOCKED_DEVICE)),
+        ("mac", ("Intel Inc.", "Intel(R) HD Graphics, or similar"), (False, None)),
+        ("lin", nvidia, (False, None)),
     ):
         prefs = {}
-        set_webgpu(prefs, target_os, gpu, host)
+        set_webgpu(prefs, target_os, gpu)
         assert (prefs["dom.webgpu.enabled"], prefs.get(WEBGPU_BLOCKLIST_PREF)) == want, why
 
 

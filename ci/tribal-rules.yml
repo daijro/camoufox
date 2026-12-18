@@ -471,10 +471,10 @@ rules:
       - "Stock 159.0 with privacy.resistFingerprinting reports the renderer 'Mozilla', and LibreWolf ships that pref on, so a GPU name over random readback is not what LibreWolf shows either"
     rationale: >-
       Canvas and WebGL pixels come from the host's OS, driver and GPU. On the
-      host's OS the identity claims the GPU Firefox reports there, read from the
-      browser itself because Firefox may render on another device than system
+      host's OS the identity claims no GPU, and the browser reports the one it
+      draws on itself, because Firefox may render on another device than system
       tools name and sanitizes the name its own way. A software renderer is
-      claimed like a GPU: Firefox reads the name and the pixels from one GL
+      reported like a GPU: Firefox reads the name and the pixels from one GL
       context, so a GPU name over software pixels never happens on a real
       machine, and a machine with a broken GPU driver reports llvmpipe too. It
       reads as a server, which is better than a contradiction. On another OS,
@@ -511,8 +511,9 @@ rules:
       the real GPU even though Firefox blanks the adapter strings. Exposure
       follows Firefox's own build rule for the claimed device, so a Linux or
       Intel Mac identity has no navigator.gpu and a Windows or Apple Silicon one
-      does. The adapter is the host's only when the identity claims the host's
-      hardware GPU; otherwise the launchers set the downloadable blocklist's
+      does. The adapter is the host's only for an identity native to the host,
+      which claims no GPU and leaves WebGPU to the browser; for a claimed GPU
+      the launchers set the downloadable blocklist's
       pref to a blocked device, and requestAdapter() resolves to null as it
       does for real users on a blocked or software GPU. The pref is read once at
       startup, so it goes through CAMOU_PREFS. It is written either way,
