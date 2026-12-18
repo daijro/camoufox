@@ -342,7 +342,6 @@ jobs:
       - uses: ./.github/actions/driver
         with:
           extras: ""
-      - uses: ./.github/actions/fpgen-model
       - name: Seed every package's uBlock Origin
         run: |
           set -euo pipefail

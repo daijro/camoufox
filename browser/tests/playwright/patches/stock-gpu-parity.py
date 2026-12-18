@@ -4,11 +4,11 @@ beside Camoucat with an identity claiming this machine, its OS and its GPU, and
 diff what a page reads from WebGL and WebGPU where the browser, not the
 hardware, decides it.
 
-The launchers build WebGL from fpgen's recordings, which an older Firefox made.
+The launchers build WebGL from BrowserForge's recordings, which other Firefox releases made.
 Values the browser decides drift with every upgrade: an extension a backend
 exposes on every device, a limit Firefox fixes itself
 (webgl-browser-owned-values-follow-firefox in ci/tribal-rules.yml). To tell
-them from the hardware's, stock Firefox of the release fpgen's pinned model
+them from the hardware's, stock Firefox of the release BrowserForge's model
 mostly recorded runs on the same machine too. A value the two stock releases
 report differently is the browser's, and Camoucat must report the new one.
 Every other value belongs to the GPU and its driver, and is not compared.
@@ -17,7 +17,7 @@ Compared: WebGL1 and WebGL2 supported extensions and getParameter values, where
 the two releases differ; the order of the extensions; whether navigator.gpu
 and an adapter exist, and the adapter's features and limits. Camoucat claims
 the GPU stock reports, with the recorded device of that GPU nearest to stock,
-so a machine whose GPU fpgen never recorded fails.
+so a machine whose GPU BrowserForge never recorded fails.
 
 Stock Firefox is downloaded from archive.mozilla.org, checked against the
 release's SHA256SUMS, whose signature gpg checks against Mozilla's release
@@ -55,7 +55,7 @@ from ci._util import WORK_DIR, read_upstream_sh  # noqa: E402
 
 from camoucat import webgl  # noqa: E402
 from camoucat.fingerprints import _FPGEN_OS  # noqa: E402
-from camoucore.fpgen_model import load_fpgen  # noqa: E402
+from camoucore.browserforge_model import load_browserforge  # noqa: E402
 from camoucat.utils import launch_options, resolve_verstr  # noqa: E402
 
 ARCHIVE = "https://archive.mozilla.org/pub/firefox/releases/{version}/"
@@ -147,9 +147,9 @@ def ini_version(binary: Path) -> str:
 
 
 def recorded_version(host_os: str) -> str:
-    """The Firefox release fpgen's pinned model mostly recorded on this OS."""
+    """The Firefox release BrowserForge's model mostly recorded on this OS."""
     majors: Counter = Counter()
-    for result in load_fpgen().trace(target="navigator.userAgent", browser="Firefox", os=_FPGEN_OS[host_os]):
+    for result in load_browserforge().Generator().trace(target="navigator.userAgent", browser="Firefox", os=_FPGEN_OS[host_os]):
         if match := re.search(r"Firefox/(\d+)", str(result.value)):
             majors[match.group(1)] += result.probability
     return f"{majors.most_common(1)[0][0]}.0"
@@ -255,7 +255,7 @@ def flatten(output: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def nearest_device(target_os: str, gpu: List[str], stock: Dict[str, Any]) -> Dict[str, Any]:
-    """The device fpgen recorded behind this GPU that stock agrees with most,
+    """The device BrowserForge recorded behind this GPU that stock agrees with most,
     as the launchers configure it: a fixed choice where a draw would vary."""
     devices = webgl.recorded_devices(target_os, *gpu)
 
@@ -285,7 +285,7 @@ def main() -> int:
     recorded_out = probe(recorded, dict(os.environ))
     gpu = (stock_out["webgl"] or {}).get("gpu")
     if not gpu or tuple(gpu) not in webgl.firefox_gpus(target_os):
-        print(f"FAIL: stock Firefox reports the GPU {gpu}, which fpgen never recorded on {host_os}")
+        print(f"FAIL: stock Firefox reports the GPU {gpu}, which BrowserForge never recorded on {host_os}")
         return 1
     stock_flat = flatten(stock_out)
     # Without webGl:vendor/renderer the launcher claims the host's own GPU or

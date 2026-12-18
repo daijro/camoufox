@@ -5,7 +5,7 @@ browser/upstream.sh names the Firefox release the build fetches and patches.
 The binary under test must be that release (application.ini and platform.ini),
 and an identity must claim the engine it runs on: a User-Agent naming another
 Firefox than the one a page can feature-detect is a mismatch any site can read.
-fpgen's records come from older Firefox releases, so the launchers rewrite the
+BrowserForge's records come from other Firefox releases, so the launchers rewrite the
 version they draw, and a regression there would not show in a UA's shape.
 
 Each OS's identity, from the launch and from NewContext, is read from

@@ -2,9 +2,8 @@
 # Generate the bundled uBlock Origin's selfie with the build's own browser
 # (scripts/fetch-ubo.py seed): beside the build's addons/UBO/, which
 # `fetch-ubo.py stage` put there, or into OUT, from which `fetch-ubo.py inject`
-# adds it to every package of a release. Needs the camoucat driver and its
-# fpgen model (.github/actions/driver and fpgen-model); on CI it installs the
-# browser's runtime libraries.
+# adds it to every package of a release. Needs the camoucat driver
+# (.github/actions/driver); on CI it installs the browser's runtime libraries.
 #
 #     browser/scripts/seed-ubo.sh <dir with camoucat-bin> [OUT]
 set -euo pipefail

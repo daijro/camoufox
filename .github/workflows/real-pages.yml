@@ -38,7 +38,6 @@ jobs:
       - run: pip install -r ci/requirements.txt
       - uses: ./.github/actions/browser-libs
       - uses: ./.github/actions/driver
-      - uses: ./.github/actions/fpgen-model
 
       - name: Download the browser
         env:

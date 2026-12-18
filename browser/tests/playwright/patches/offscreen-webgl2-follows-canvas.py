@@ -1,7 +1,7 @@
 """
 An OffscreenCanvas offers WebGL2 exactly when a canvas element does.
 
-A device fpgen recorded without WebGL2 (the Windows WARP software renderer,
+A device BrowserForge recorded without WebGL2 (the Windows WARP software renderer,
 the resistFingerprinting mask) is launched with webgl.enable-webgl2 off, and a
 canvas element then has no WebGL2 context. OffscreenCanvas never read that
 pref: getContext('webgl2') there returned a context with the device's spoofed

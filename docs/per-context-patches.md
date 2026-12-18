@@ -191,7 +191,7 @@ Every patch that reads `CAMOU_CONFIG` is listed in
 ## Where the launcher's values come from
 
 `NewBrowser` puts one identity in `CAMOU_CONFIG`; `NewContext` builds a
-per-context init script. fpgen draws both by default.
+per-context init script. BrowserForge draws both by default.
 `fingerprint_preset=True` (or `preset=` for `NewContext`) opts into recorded
 real-device presets instead:
 
@@ -204,9 +204,9 @@ The User-Agent's version is rewritten to the running browser's.
 
 | Value | Source |
 |---|---|
-| UA, platform, cores, oscpu | fpgen or the preset; UA version set to the browser's |
-| Screen, color depth | fpgen or the preset |
-| WebGL | One GPU fpgen recorded for Firefox on that OS, weighted by its share and checked against the machine (`coherence.gpu_fits_machine()`); `webgl_for_gpu()` adds its parameters, extensions and shader precisions |
+| UA, platform, cores, oscpu | BrowserForge or the preset; UA version set to the browser's |
+| Screen, color depth | BrowserForge or the preset |
+| WebGL | One GPU BrowserForge recorded for Firefox on that OS, weighted by its share and checked against the machine (`coherence.gpu_fits_machine()`); `webgl_for_gpu()` adds its parameters, extensions and shader precisions |
 | Fonts | `_generate_random_font_subset()`: one OS-version base plus measured additions ([FONTS.md](FONTS.md)); never from presets |
 | Voices | `draw_voice_config()`, from `voice-manifests.json`, seeded by the identity; never from presets. A Linux identity's voices come from the same Ubuntu release as its fonts, sent as a `voices:speechd` grid (languages x variants) that `MaskConfig::ExpandSpeechdGrid` expands: ~14000 voice objects do not fit in the environment. macOS uses the list measured on macOS 27 with its system voice default; Windows its OneCore packs |
 | Timezone | The preset, or `timezone` in `CAMOU_CONFIG` (from geoip); with a proxy, `NewContext` looks it up from the exit IP |

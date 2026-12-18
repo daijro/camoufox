@@ -28,7 +28,7 @@ context has Linux's. The WebAuthn capabilities differ: they follow each
 context's own presented OS, so a Linux context on a Windows-launched browser
 answers the six keys as Linux does, beside its own `navigator.platform`.
 `NewContext` does not refuse that, because a launch without `os` draws its OS
-from fpgen's mix, and a refusal would then come and go with the draw. Launch
+from BrowserForge's mix, and a refusal would then come and go with the draw. Launch
 with the `os` whose behaviour the contexts need, or one browser per OS.
 
 ## AltGr: what is left

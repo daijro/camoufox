@@ -10,7 +10,7 @@ x 1366, off the input. On the launcher's virtual display the X screen is 1x1,
 and the same screen stands in for it.
 
 That screen's available rect comes from screen.avail*, which are desktop
-coordinates: fpgen draws that identity on a second monitor, at availLeft 1920.
+coordinates: BrowserForge draws that identity on a second monitor, at availLeft 1920.
 Taken as they were, they left a 640 px available strip at x 1920 inside a
 screen at the origin, and the picker opened 630 px right of its input.
 popup-covered-click.py failed on about one identity in twenty that way.
