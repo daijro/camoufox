@@ -1,0 +1,150 @@
+diff --git a/chrome/nsChromeRegistry.cpp b/chrome/nsChromeRegistry.cpp
+index fe6aa49..9c47b8e 100644
+--- a/chrome/nsChromeRegistry.cpp
++++ b/chrome/nsChromeRegistry.cpp
+@@ -6,6 +6,8 @@
+ #include "nsChromeRegistryChrome.h"
+ #include "nsChromeRegistryContent.h"
+ 
++#include <algorithm>
++
+ #include "nsCOMPtr.h"
+ #include "nsComponentManagerUtils.h"
+ #include "nsError.h"
+@@ -16,6 +18,7 @@
+ #include "nsIURIMutator.h"
+ #include "nsIURL.h"
+ 
++#include "mozilla/dom/ContentChild.h"
+ #include "mozilla/dom/URL.h"
+ #include "nsIConsoleService.h"
+ #include "mozilla/dom/Document.h"
+@@ -235,6 +238,108 @@ nsresult nsChromeRegistry::Canonify(nsCOMPtr<nsIURI>& aChromeURL) {
+   return NS_OK;
+ }
+ 
++// Camoucat: whether this process runs only browser UI, never a web page: the
++// parent, and the process of about:home, about:newtab and
++// about:privatebrowsing.
++static bool IsBrowserUIProcess() {
++  if (XRE_IsParentProcess()) {
++    return true;
++  }
++  return XRE_IsContentProcess() && mozilla::dom::ContentChild::GetSingleton()
++                                       ->GetRemoteType()
++                                       .IsPrivilegedAbout();
++}
++
++// Camoucat: the images of Firefox's mascot and logo that the browser's own UI
++// draws outside chrome://branding/, as package/provider/path.
++static constexpr nsLiteralCString kFirefoxArt[] = {
++    "activity-stream/content/data/content/assets/br-amo-fox-paint.svg"_ns,
++    "activity-stream/content/data/content/assets/br-backup-fox-in-box.svg"_ns,
++    "activity-stream/content/data/content/assets/br-backup-fox-outside-box.svg"_ns,
++    "activity-stream/content/data/content/assets/br-fxa-fox-mirror.svg"_ns,
++    "activity-stream/content/data/content/assets/br-gratitude-fox-rock.svg"_ns,
++    "activity-stream/content/data/content/assets/br-import-fox-house.svg"_ns,
++    "activity-stream/content/data/content/assets/br-kit-with-heart.svg"_ns,
++    "activity-stream/content/data/content/assets/br-migration-fox-juggle.svg"_ns,
++    "activity-stream/content/data/content/assets/br-set-default-fox-heart.svg"_ns,
++    "activity-stream/content/data/content/assets/fox-doodle-backup-restore.svg"_ns,
++    "activity-stream/content/data/content/assets/fox-doodle-tail.png"_ns,
++    "activity-stream/content/data/content/assets/fox-doodle-waving-static.png"_ns,
++    "activity-stream/content/data/content/assets/fox-doodle-waving.gif"_ns,
++    "activity-stream/content/data/content/assets/kit-sit-look-up.svg"_ns,
++    "activity-stream/content/data/content/assets/mr-kit-smart-window.svg"_ns,
++    "activity-stream/content/data/content/assets/mr-rtamo-background-image.svg"_ns,
++    "activity-stream/content/data/content/assets/person-typing.svg"_ns,
++    "activity-stream/content/data/content/assets/splash-logo.svg"_ns,
++    "browser/content/aiwindow/assets/agent-watch-empty.svg"_ns,
++    "browser/content/aiwindow/assets/aitab-error-kit.svg"_ns,
++    "browser/content/aiwindow/assets/kit-meditating.svg"_ns,
++    "browser/content/aiwindow/assets/kit.svg"_ns,
++    "browser/content/aiwindow/assets/set-default-onboarding.svg"_ns,
++    "browser/content/aiwindow/assets/smart-window-promo-default.svg"_ns,
++    "browser/content/asrouter/assets/desktop-to-mobile-banner.svg"_ns,
++    "browser/content/asrouter/assets/fox-with-box-on-cloud.svg"_ns,
++    "browser/content/asrouter/assets/fox-with-checkmark.svg"_ns,
++    "browser/content/asrouter/assets/fox-with-devices.svg"_ns,
++    "browser/content/asrouter/assets/fox-with-locked-box.svg"_ns,
++    "browser/content/asrouter/assets/fox-with-mobile.svg"_ns,
++    "browser/content/asrouter/assets/fox-with-profiles.svg"_ns,
++    "browser/content/asrouter/assets/kit-checkmark-flipped.svg"_ns,
++    "browser/content/asrouter/assets/kit-checkmark.svg"_ns,
++    "browser/content/asrouter/assets/kit-peek-bottom.svg"_ns,
++    "browser/content/asrouter/assets/kit-peek.svg"_ns,
++    "browser/content/asrouter/assets/smiling-fox-icon.svg"_ns,
++    "browser/content/controlcenter/assets/fox-concern.svg"_ns,
++    "browser/content/firefoxview/history-empty.svg"_ns,
++    "browser/content/firefoxview/synced-tabs-empty.svg"_ns,
++    "browser/content/firefoxview/synced-tabs-error.svg"_ns,
++    "browser/content/ipprotection/assets/vpn-settings-get-started.svg"_ns,
++    "browser/content/kit-signed-out.svg"_ns,
++    "browser/content/logos/share-firefox.svg"_ns,
++    "browser/content/profiles/assets/kit-profiles-dark.svg"_ns,
++    "browser/content/profiles/assets/kit-profiles-light.svg"_ns,
++    "browser/skin/addons/extensions-panel-empty-onboarding.svg"_ns,
++    "browser/skin/addons/extensions-panel-empty.svg"_ns,
++    "browser/skin/firefox-view.svg"_ns,
++    "browser/skin/fxa/avatar-fox-circle.svg"_ns,
++    "browser/skin/fxa/avatar-fox.svg"_ns,
++    "browser/skin/illustrations/tab-groups.svg"_ns,
++    "browser/skin/preferences/fox-ai.svg"_ns,
++    "browser/skin/privatebrowsing/kit-pbw.svg"_ns,
++    "browser/skin/sidebar/firefox.svg"_ns,
++    "browser/skin/sidebar/foxy.svg"_ns,
++    "browser/skin/sidebar/kit-page-history.svg"_ns,
++    "browser/skin/sidebar/kit-qr-tabs-devices-empty.svg"_ns,
++    "browser/skin/sidebar/kit-tabs-devices-error.svg"_ns,
++    "browser/skin/sidebar/kit-tabs-devices.svg"_ns,
++    "browser/skin/trustpanel-graphic-disabled.svg"_ns,
++    "browser/skin/trustpanel-graphic-enabled.svg"_ns,
++    "browser/skin/trustpanel-graphic-warning.svg"_ns,
++    "browser/skin/window-firefox.svg"_ns,
++    "devtools/skin/images/aboutdebugging-firefox-logo.svg"_ns,
++    "devtools/skin/images/fox-smiling.svg"_ns,
++    "global/content/megalist/icons/cpm-fox-illustration.svg"_ns,
++    "global/skin/illustrations/kit-concerned.svg"_ns,
++    "global/skin/illustrations/kit-confetti.svg"_ns,
++    "global/skin/illustrations/kit-happy.svg"_ns,
++    "global/skin/illustrations/kit-holding-lock.svg"_ns,
++    "global/skin/illustrations/kit-in-circle.svg"_ns,
++    "global/skin/illustrations/kit-sympathetic.svg"_ns,
++    "mozapps/skin/extensions/kit-addons.svg"_ns,
++    "mozapps/skin/extensions/kit-themes.svg"_ns,
++};
++
++static bool IsFirefoxArt(const nsACString& aPackage,
++                         const nsACString& aProvider, const nsACString& aPath) {
++  if (!StringEndsWith(aPath, ".svg"_ns) && !StringEndsWith(aPath, ".png"_ns) &&
++      !StringEndsWith(aPath, ".gif"_ns)) {
++    return false;
++  }
++  const nsAutoCString name(aPackage + "/"_ns + aProvider + "/"_ns + aPath);
++  return std::find(std::begin(kFirefoxArt), std::end(kFirefoxArt), name) !=
++         std::end(kFirefoxArt);
++}
++
+ NS_IMETHODIMP
+ nsChromeRegistry::ConvertChromeURL(nsIURI* aChromeURI, nsIURI** aResult) {
+   nsresult rv;
+@@ -266,6 +371,19 @@ nsChromeRegistry::ConvertChromeURL(nsIURI* aChromeURI, nsIURI** aResult) {
+     return NS_ERROR_FILE_NOT_FOUND;
+   }
+ 
++  // Camoucat: a page can load these files, so they are Firefox's. The browser's
++  // own UI reads the same names from Camoucat's directory.
++  if (IsBrowserUIProcess()) {
++    if (package.EqualsLiteral("branding") &&
++        provider.EqualsLiteral("content")) {
++      path.InsertLiteral("../branding-ui/", 0);
++    } else if (IsFirefoxArt(package, provider, path)) {
++      path.AssignLiteral("../branding-ui/about-logo.svg");
++      baseURI = GetBaseURIFromPackage("branding"_ns, "content"_ns, path);
++      NS_ENSURE_TRUE(baseURI, NS_ERROR_FILE_NOT_FOUND);
++    }
++  }
++
+   return NS_NewURI(aResult, path, nullptr, baseURI);
+ }
+ 

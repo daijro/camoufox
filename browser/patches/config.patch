@@ -6,9 +6,9 @@ index ae503c243c..c9396afe0a 100644
  @RESPATH@/browser/components/shell/assets/kit.gif
  #endif
  
-+; Camoufox specific files
++; Camoucat specific files
 +@RESPATH@/defaults/pref/local-settings.js
-+@RESPATH@/camoufox.cfg
++@RESPATH@/camoucat.cfg
 +
  ; [Default Preferences]
  ; All the pref files must be part of base to prevent migration bugs
@@ -19,7 +19,7 @@ index e69de29bb2..8b4e45fb64 100644
 +++ b/lw/moz.build
 @@ -0,0 +1,8 @@
 +FINAL_TARGET_FILES += [
-+  "camoufox.cfg",
++  "camoucat.cfg",
 +  "properties.json"
 +]
 +

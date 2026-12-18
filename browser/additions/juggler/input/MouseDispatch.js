@@ -39,7 +39,7 @@
  * sized by the typical case though: the ack is delivered FROM the content main
  * thread, so it inherits any block on it, and block length is page-controlled
  * and unbounded. Pages that block for seconds are the normal case on the
- * targets Camoufox exists to handle. Sizing this near the p99 would silently
+ * targets Camoucat exists to handle. Sizing this near the p99 would silently
  * drop real input on merely-slow pages -- a correctness bug wearing the exact
  * costume of the deadlock it replaces. Waiting too long costs a few seconds
  * once and then recovers; waiting too little costs input loss that nobody can
@@ -164,7 +164,7 @@ export class MouseDispatch {
       0.0 /* pressure */,
       // MOZ_SOURCE_MOUSE: a real mouse reports PointerEvent.pointerType "mouse";
       // MOZ_SOURCE_UNKNOWN (0) surfaces as an empty pointerType, which no OS
-      // input path ever produces (daijro/camoufox#776, microsoft/playwright#38376).
+      // input path ever produces (daijro/camoucat#776, microsoft/playwright#38376).
       this._win.MouseEvent.MOZ_SOURCE_MOUSE /* inputSource */,
       true /* isDOMEventSynthesized */,
       false /* isWidgetEventSynthesized */,
@@ -216,8 +216,9 @@ export class MouseDispatch {
    * Dispatch one event and wait for the renderer to ack it, under a deadline.
    *
    * Returns the ack event object, or null if none arrived in time -- in which
-   * case the event is dropped and a warning is logged -- or {popup} at once
-   * when an open popup over the point took the event (_popupAt). Never rejects and never
+   * case the event is dropped and a warning is logged -- or {taken} at once
+   * when an open popup over the point (_popupAt) or the compositor took the
+   * event. Never rejects and never
    * waits forever: input dispatch is serialized on activateAndRun()'s
    * process-global chain, so an unbounded wait here wedges every later input
    * event in the process, in every tab, for the life of the browser.
@@ -228,8 +229,9 @@ export class MouseDispatch {
     const popup = this._popupAt(absX, absY);
     // This dispatches to the renderer synchronously.
     const jugglerEventId = this._sendAbsolute(eventType, absX, absY);
-    if (popup)
-      return {jugglerEventId, popup};
+    // Id 0: the compositor kept the event, dragging a scrollbar with it.
+    if (popup || !jugglerEventId)
+      return {jugglerEventId, taken: true};
     // A move reaches the page at the next refresh tick; the renderer acks it
     // on arrival as "mousequeued" (BrowserChild::RecvRealMouseMoveEvent).
     const arrival = eventType === 'mousemove' ? 'mousequeued' : eventType;
@@ -249,8 +251,8 @@ export class MouseDispatch {
    */
   async sendQueuedMove(watcher, deliveryWatcher, x, y) {
     const queued = await this.sendAcked(watcher, 'mousemove', x, y);
-    // A move a popup took never reaches the page either.
-    if (!queued || queued.popup) {
+    // A move something else took never reaches the page either.
+    if (!queued || queued.taken) {
       deliveryWatcher.dispose();
       return null;
     }

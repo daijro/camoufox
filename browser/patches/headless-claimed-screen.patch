@@ -1,5 +1,5 @@
 diff --git a/widget/headless/HeadlessScreenHelper.cpp b/widget/headless/HeadlessScreenHelper.cpp
-index 02bd76ba38..ee9f8fc12c 100644
+index 02bd76b..63899cd 100644
 --- a/widget/headless/HeadlessScreenHelper.cpp
 +++ b/widget/headless/HeadlessScreenHelper.cpp
 @@ -4,7 +4,9 @@
@@ -12,20 +12,25 @@ index 02bd76ba38..ee9f8fc12c 100644
  #include "mozilla/dom/DOMTypes.h"
  #include "nsTArray.h"
  #include "prenv.h"
-@@ -30,8 +32,22 @@ LayoutDeviceIntRect HeadlessScreenHelper::GetScreenRect() {
+@@ -30,8 +32,27 @@ LayoutDeviceIntRect HeadlessScreenHelper::GetScreenRect() {
  HeadlessScreenHelper::HeadlessScreenHelper() {
    AutoTArray<RefPtr<Screen>, 1> screenList;
    LayoutDeviceIntRect rect = GetScreenRect();
 +  LayoutDeviceIntRect availRect = rect;
-+  // Camoufox: the screen is the one the identity claims, not the fixed
++  // Camoucat: the screen is the one the identity claims, not the fixed
 +  // 1366x768 above. Firefox keeps popups (a date picker next to its input),
 +  // window.open and fullscreen inside this screen, and the window itself is
 +  // placed at the identity's window.screenX/screenY, so a window placed past
 +  // 1366 had its date picker pushed off its input. Device pixels, as in
 +  // virtual-display-claimed-screen.patch.
++  // This runs before the profile's prefs load, so the scale is the identity's
++  // own, which the launcher keeps equal to layout.css.devPixelsPerPx.
 +  const double prefScale = StaticPrefs::layout_css_devPixelsPerPx();
-+  if (auto claimed =
-+          MaskConfig::GetClaimedScreen(prefScale > 0.0 ? prefScale : 1.0)) {
++  const double scale =
++      prefScale > 0.0
++          ? prefScale
++          : MaskConfig::GetDouble("window.devicePixelRatio").value_or(1.0);
++  if (auto claimed = MaskConfig::GetClaimedScreen(scale > 0.0 ? scale : 1.0)) {
 +    const auto& [r, a] = *claimed;
 +    rect = LayoutDeviceIntRect(r[0], r[1], r[2], r[3]);
 +    availRect = LayoutDeviceIntRect(a[0], a[1], a[2], a[3]).Intersect(rect);
@@ -37,7 +42,7 @@ index 02bd76ba38..ee9f8fc12c 100644
        Screen::IsHDR::No, 80.0f, 1000.0f);
    screenList.AppendElement(ret.forget());
 diff --git a/widget/headless/moz.build b/widget/headless/moz.build
-index 7af6ff99d2..05efdcc3a6 100644
+index 7af6ff9..05efdcc 100644
 --- a/widget/headless/moz.build
 +++ b/widget/headless/moz.build
 @@ -8,6 +8,7 @@ with Files("**"):

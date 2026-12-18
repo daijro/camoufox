@@ -35,7 +35,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import resolve_binary  # noqa: E402
 
-CAMOUFOX = files("camoucore.camoucat")
+CAMOUCAT = files("camoucore.camoucat")
 
 HOSTS = [f"127.0.0.{n}" for n in range(1, 9)]
 
@@ -72,7 +72,7 @@ class Quiet(SimpleHTTPRequestHandler):
 async def main() -> int:
     from camoucat.async_api import AsyncCamoucat
 
-    candidates = json.loads((CAMOUFOX / "fonts.json").read_text())["win"]
+    candidates = json.loads((CAMOUCAT / "fonts.json").read_text())["win"]
     root = Path(__file__).resolve().parent / "assets"
     server = ThreadingHTTPServer(("0.0.0.0", 0), partial(Quiet, directory=str(root)))
     threading.Thread(target=server.serve_forever, daemon=True).start()

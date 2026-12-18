@@ -19,7 +19,7 @@ while [[ $# -gt 0 ]]; do
             ;;
         -h|--help)
             echo "Usage: $0 <binary_path> [--profile-count N] [--secret KEY] [--save-cert PATH] [--no-cert]"
-            echo "  e.g. $0 ../../camoufox-<version>-<release>/obj-x86_64-pc-linux-gnu/dist/bin/camoucat-bin"
+            echo "  e.g. $0 ../../camoucat-<version>-<release>/obj-x86_64-pc-linux-gnu/dist/bin/camoucat-bin"
             exit 0
             ;;
         -*)

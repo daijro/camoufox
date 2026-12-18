@@ -1,6 +1,6 @@
 """Pytest plumbing for the suite runners.
 
-Where the built binary is, which is Camoufox's own; running pytest and reading
+Where the built binary is, which is Camoucat's own; running pytest and reading
 its JUnit XML back are camoucore's browser-ci (camou_browser_ci.junit, at
 ci/browser-ci-ref), re-exported here.
 """
@@ -16,14 +16,14 @@ from camou_browser_ci.junit import junit_test_id, parse_junit, run_pytest  # noq
 
 
 def source_dir(version: Optional[str] = None, release: Optional[str] = None) -> Path:
-    """The generated Firefox tree, e.g. browser/camoufox-153.0.4-beta.32/."""
+    """The generated Firefox tree, e.g. browser/camoucat-153.0.4-beta.32/."""
     up = read_upstream_sh()
-    return BROWSER_ROOT / f"camoufox-{version or up['version']}-{release or up['release']}"
+    return BROWSER_ROOT / f"camoucat-{version or up['version']}-{release or up['release']}"
 
 
 def built_binary(version: Optional[str] = None, release: Optional[str] = None) -> Path:
     """Path to the freshly built camoucat-bin. Not guaranteed to exist."""
-    override = os.environ.get("CAMOUFOX_BINARY")
+    override = os.environ.get("CAMOUCAT_BINARY")
     if override:
         return Path(override)
     return source_dir(version, release) / "obj-x86_64-pc-linux-gnu" / "dist" / "bin" / "camoucat-bin"
@@ -33,6 +33,6 @@ def require_binary(version: Optional[str] = None, release: Optional[str] = None)
     path = built_binary(version, release)
     if not path.exists():
         raise FileNotFoundError(
-            f"no built binary at {path}. Run `make -C browser build` first, or set CAMOUFOX_BINARY."
+            f"no built binary at {path}. Run `make -C browser build` first, or set CAMOUCAT_BINARY."
         )
     return path

@@ -26,7 +26,7 @@ index 095b2f6fd4..bb0c62cd48 100644
  
  int32_t nsGlobalWindowInner::GetOuterWidth(CallerType aCallerType,
                                             ErrorResult& aError) {
-+  // Camoufox: window size is not read from MaskConfig. CamoufoxWindow.sys.mjs
++  // Camoucat: window size is not read from MaskConfig. CamoucatWindow.sys.mjs
 +  // sizes the real content area to the identity's innerWidth/innerHeight, so
 +  // the real values are the identity's in the window it sized, and every other
 +  // window (an iframe, a popup) reports its own size as in stock.
@@ -37,7 +37,7 @@ index 095b2f6fd4..bb0c62cd48 100644
  
  int32_t nsGlobalWindowInner::GetScreenX(CallerType aCallerType,
                                          ErrorResult& aError) {
-+  // Camoufox: not read from MaskConfig. CamoufoxWindow.sys.mjs moves the
++  // Camoucat: not read from MaskConfig. CamoucatWindow.sys.mjs moves the
 +  // first window to the identity's position, so every other window (a
 +  // popup, a moved window) reports where it is, as in stock.
    FORWARD_TO_OUTER_OR_THROW(GetScreenXOuter, (aCallerType, aError), aError, 0);
@@ -45,7 +45,7 @@ index 095b2f6fd4..bb0c62cd48 100644
  
  int32_t nsGlobalWindowInner::GetScreenY(CallerType aCallerType,
                                          ErrorResult& aError) {
-+  // Camoufox: not read from MaskConfig. CamoufoxWindow.sys.mjs moves the
++  // Camoucat: not read from MaskConfig. CamoucatWindow.sys.mjs moves the
 +  // first window to the identity's position, so every other window (a
 +  // popup, a moved window) reports where it is, as in stock.
    FORWARD_TO_OUTER_OR_THROW(GetScreenYOuter, (aCallerType, aError), aError, 0);
@@ -55,7 +55,7 @@ index 095b2f6fd4..bb0c62cd48 100644
    return nullptr;
  }
  
-+// Camoufox: the launch config is fixed for the life of the process, so it is
++// Camoucat: the launch config is fixed for the life of the process, so it is
 +// read once, not on every devicePixelRatio call (timing parity: stock's getter
 +// is a few member reads).
 +static const std::optional<double>& SpoofedDevicePixelRatio() {
@@ -71,7 +71,7 @@ index 095b2f6fd4..bb0c62cd48 100644
      }
    }
  
-+  // Camoufox: the identity's ratio is the screen's, at 100% zoom. Zoom scales
++  // Camoucat: the identity's ratio is the screen's, at 100% zoom. Zoom scales
 +  // it the way stock scales the real one, rounded to whole app units per device
 +  // pixel, so zooming the page changes devicePixelRatio as it does in stock.
 +  if (const auto& value = SpoofedDevicePixelRatio()) {

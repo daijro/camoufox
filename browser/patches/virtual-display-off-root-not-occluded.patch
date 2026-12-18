@@ -7,7 +7,7 @@ index 8b8fc4480a..34adff9235 100644
                     ? OcclusionState::OCCLUDED
                     : OcclusionState::UNKNOWN;
 +#ifdef MOZ_X11
-+  // Camoufox: a window that lies outside the root window is not occluded by
++  // Camoucat: a window that lies outside the root window is not occluded by
 +  // anything a page could know of. The launcher's virtual display (Xvfb) keeps
 +  // a 1x1 root (tribal rule virtual-display-default-1x1x24) while the window
 +  // sits at the identity's screenX/screenY, so X reports it fully obscured,
@@ -28,7 +28,7 @@ index 8b8fc4480a..34adff9235 100644
 +      state = OcclusionState::UNKNOWN;
 +    }
 +  }
-+  // Camoufox: with no window manager, focus a new top-level window as every
++  // Camoucat: with no window manager, focus a new top-level window as every
 +  // desktop window manager does. The launcher's virtual display (Xvfb, no
 +  // window manager) leaves the X focus at PointerRoot, so a window is only
 +  // activated while it holds the pointer, which a 1x1 root pins at 0,0: a
@@ -41,8 +41,8 @@ index 8b8fc4480a..34adff9235 100644
 +  // display without a window manager is never
 +  // activated at all; on a desktop it always is.
 +  if (GdkIsX11Display() && mWindowType == WindowType::TopLevel && !mIsAlert &&
-+      mShell && !g_object_get_data(G_OBJECT(mShell), "camoufox-wm-focus")) {
-+    g_object_set_data(G_OBJECT(mShell), "camoufox-wm-focus",
++      mShell && !g_object_get_data(G_OBJECT(mShell), "camoucat-wm-focus")) {
++    g_object_set_data(G_OBJECT(mShell), "camoucat-wm-focus",
 +                      GINT_TO_POINTER(1));
 +    const char* wm =
 +        gdk_x11_screen_get_window_manager_name(gdk_screen_get_default());

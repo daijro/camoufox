@@ -21,7 +21,7 @@ index b123f12082..533651acfe 100644
    const unsigned long WHEEL_EVENT_EXPECTED_OVERFLOW_DELTA_Y_ZERO      = 0x0100;
    const unsigned long WHEEL_EVENT_EXPECTED_OVERFLOW_DELTA_Y_POSITIVE  = 0x0200;
    const unsigned long WHEEL_EVENT_EXPECTED_OVERFLOW_DELTA_Y_NEGATIVE  = 0x0400;
-+  // Camoufox: the event comes from wheel notches, one notch per 3 lines of
++  // Camoucat: the event comes from wheel notches, one notch per 3 lines of
 +  // aLineOrPageDelta, and carries native ticks as a physical wheel does
 +  // (WheelEvent.wheelDelta is then -120 per notch).
 +  const unsigned long WHEEL_EVENT_NATIVE_NOTCHES                      = 0x10000;

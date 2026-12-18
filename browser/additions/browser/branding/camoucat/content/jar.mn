@@ -3,8 +3,9 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 # Any page can load chrome://branding/content/ (contentaccessible=yes), so it
-# ships Firefox's official files byte for byte. Camoucat's own branding stays in
-# the OS-level icons and names, which pages cannot see.
+# ships Firefox's official files byte for byte. Processes that run only browser UI
+# read the same names from branding-ui/ (branding-ui.patch), which is Camoucat's
+# and is under no registered name, so no page can load it or see that it exists.
 browser.jar:
 % content branding %content/branding/ contentaccessible=yes
   content/branding/about.png                     (../../official/content/about.png)
@@ -23,3 +24,20 @@ browser.jar:
   content/branding/icon64.png                    (../../official/default64.png)
   content/branding/icon128.png                   (../../official/default128.png)
   content/branding/aboutDialog.css               (../../official/content/aboutDialog.css)
+
+  content/branding-ui/about.png                  (../ui/about.png)
+  content/branding-ui/about-logo.png             (../ui/about-logo.png)
+  content/branding-ui/about-logo.svg             (../ui/about-logo.svg)
+  content/branding-ui/about-logo@2x.png          (../ui/about-logo@2x.png)
+  content/branding-ui/about-logo-private.png     (../ui/about-logo-private.png)
+  content/branding-ui/about-logo-private@2x.png  (../ui/about-logo-private@2x.png)
+  content/branding-ui/about-wordmark.svg         (../ui/about-wordmark.svg)
+  content/branding-ui/document.ico               (../document.ico)
+  content/branding-ui/document_pdf.svg           (../ui/document_pdf.svg)
+  content/branding-ui/firefox-wordmark.svg       (../ui/firefox-wordmark.svg)
+  content/branding-ui/icon16.png                 (../default16.png)
+  content/branding-ui/icon32.png                 (../default32.png)
+  content/branding-ui/icon48.png                 (../default48.png)
+  content/branding-ui/icon64.png                 (../default64.png)
+  content/branding-ui/icon128.png                (../default128.png)
+  content/branding-ui/aboutDialog.css            (../../official/content/aboutDialog.css)

@@ -1,19 +1,19 @@
 diff --git a/dom/base/Navigator.cpp b/dom/base/Navigator.cpp
-index 90ecce9c96..62868d0cd2 100644
+index aeba07e..3c56814 100644
 --- a/dom/base/Navigator.cpp
 +++ b/dom/base/Navigator.cpp
 @@ -754,30 +754,38 @@ bool Navigator::GlobalPrivacyControl() {
  }
  
  uint64_t Navigator::HardwareConcurrency() {
--  // Camoufox: per-context hardware concurrency
+-  // Camoucat: per-context hardware concurrency
 -  if (mWindow) {
 -    const uint32_t userContextId =
 -        RoverfoxStorageManager::UserContextId(mWindow);
 -    uint32_t stored = NavigatorManager::GetHardwareConcurrency(userContextId);
 -    if (stored > 0) {
 -      return static_cast<uint64_t>(stored);
-+  // Camoufox: stock's work first, then the spoof (timing parity; see
++  // Camoucat: stock's work first, then the spoof (timing parity; see
 +  // nsScreen::PixelDepth).
 +  const uint64_t stock = [&]() -> uint64_t {
 +    workerinternals::RuntimeService* rts =
@@ -22,7 +22,7 @@ index 90ecce9c96..62868d0cd2 100644
 +      return 1;
      }
 -  }
--  // Camoufox: global config fallback
+-  // Camoucat: global config fallback
 -  if (auto value = MaskConfig::GetUint64("navigator.hardwareConcurrency")) {
 -    return value.value();
 -  }
@@ -43,7 +43,7 @@ index 90ecce9c96..62868d0cd2 100644
 +        nsGlobalWindowInner::Cast(mWindow)->ShouldResistFingerprinting(
 +            RFPTarget::NavigatorHWConcurrencyTiered));
 +  }();
-+  // Camoufox: per-context hardware concurrency, else the global config.
++  // Camoucat: per-context hardware concurrency, else the global config.
 +  const uint64_t generation = RoverfoxStorageManager::Generation();
 +  const uint32_t userContextId =
 +      mWindow ? RoverfoxStorageManager::UserContextId(mWindow) : 0;
@@ -67,7 +67,7 @@ index 90ecce9c96..62868d0cd2 100644
    // primary pointer. See force-default-pointer.patch for the matching
    // `any-pointer: coarse` half. Stock Firefox's baseline fingerprinting
    // protection collapses the spoofed count as it would the real one.
-+  // Camoufox: stock's work first, then the spoof (timing parity; see
++  // Camoucat: stock's work first, then the spoof (timing parity; see
 +  // nsScreen::PixelDepth).
 +  bool detached = false;
 +  const uint32_t stock = [&]() -> uint32_t {
@@ -150,14 +150,14 @@ index 90ecce9c96..62868d0cd2 100644
  
  //*****************************************************************************
 diff --git a/dom/base/Navigator.h b/dom/base/Navigator.h
-index 3ff67f4b54..0444fb191e 100644
+index 3ff67f4..9a5939c 100644
 --- a/dom/base/Navigator.h
 +++ b/dom/base/Navigator.h
 @@ -178,6 +178,15 @@ class Navigator final : public nsISupports, public nsWrapperCache {
                    ErrorResult& aRv) const;
    bool JavaEnabled() { return false; }
    uint64_t HardwareConcurrency();
-+  // Camoufox: the spoofed hardwareConcurrency of this context, read once per
++  // Camoucat: the spoofed hardwareConcurrency of this context, read once per
 +  // RoverfoxStorageManager generation instead of on every call (timing
 +  // parity; see nsScreen::CamouSpoofed). 0: none, stock's value applies.
 +  struct CamouHardwareConcurrency {
@@ -170,7 +170,7 @@ index 3ff67f4b54..0444fb191e 100644
  
    already_AddRefed<LegacyMozTCPSocket> MozTCPSocket();
 diff --git a/dom/base/NavigatorManager.cpp b/dom/base/NavigatorManager.cpp
-index b9f1dab9fa..879a3baf89 100644
+index 952eb48..0b0cebe 100644
 --- a/dom/base/NavigatorManager.cpp
 +++ b/dom/base/NavigatorManager.cpp
 @@ -9,7 +9,8 @@ namespace dom {
@@ -184,7 +184,7 @@ index b9f1dab9fa..879a3baf89 100644
    return MaskConfig::GetSpoofedOS();
  }
 diff --git a/dom/base/RoverfoxStorageManager.cpp b/dom/base/RoverfoxStorageManager.cpp
-index eee0c0a0e8..1d34211115 100644
+index fe7699a..f53c902 100644
 --- a/dom/base/RoverfoxStorageManager.cpp
 +++ b/dom/base/RoverfoxStorageManager.cpp
 @@ -55,6 +55,10 @@ static std::atomic<uint64_t> sGeneration{1};
@@ -199,7 +199,7 @@ index eee0c0a0e8..1d34211115 100644
  // key with AppendPrintf, converted it to UTF-8 and took the cache lock (plus
  // a pref lookup on a main-thread miss). Measured from script against stock
 diff --git a/dom/base/RoverfoxStorageManager.h b/dom/base/RoverfoxStorageManager.h
-index 715019b0dc..468760afad 100644
+index 715019b..468760a 100644
 --- a/dom/base/RoverfoxStorageManager.h
 +++ b/dom/base/RoverfoxStorageManager.h
 @@ -56,6 +56,10 @@ class RoverfoxStorageManager {
@@ -214,7 +214,7 @@ index 715019b0dc..468760afad 100644
    static nsCString MakePrefName(const nsAString& key);
    static void SetPrefValue(const nsCString& prefName, const nsCString& value);
 diff --git a/dom/base/nsScreen.cpp b/dom/base/nsScreen.cpp
-index db1b834258..4f6f329e5c 100644
+index 4394129..46fd14e 100644
 --- a/dom/base/nsScreen.cpp
 +++ b/dom/base/nsScreen.cpp
 @@ -5,6 +5,7 @@
@@ -233,30 +233,40 @@ index db1b834258..4f6f329e5c 100644
  #include "mozilla/widget/ScreenManager.h"
  #include "nsCOMPtr.h"
  #include "nsDeviceContext.h"
-@@ -50,6 +50,22 @@ NS_IMPL_CYCLE_COLLECTION_INHERITED(nsScreen, DOMEventTargetHelper,
+@@ -50,6 +50,32 @@ NS_IMPL_CYCLE_COLLECTION_INHERITED(nsScreen, DOMEventTargetHelper,
                                     mScreenOrientation)
  
  int32_t nsScreen::PixelDepth() {
-+  // Camoufox: compute stock's answer first, then substitute the spoofed one.
++  // Camoucat: compute stock's answer first, then substitute the spoofed one.
 +  // Returning the spoof before doing stock's work made this getter several
 +  // times faster than stock Firefox's (screen.width 18-24 ns vs 107 ns,
 +  // screen.colorDepth 10-15 vs 93, maxTouchPoints 18 vs 81), a ratio a page
 +  // can time against an untouched getter.
++  bool detached = false;
 +  const int32_t stock = [&]() -> int32_t {
 +    // Return 24 to prevent fingerprinting.
 +    if (ShouldResistFingerprinting(RFPTarget::ScreenPixelDepth)) {
++      // No device context lookup here: stock does none, and it can flush layout.
++      nsPIDOMWindowOuter* outer = GetOuter();
++      detached = !outer || !outer->GetDocShell();
 +      return 24;
 +    }
 +    nsDeviceContext* context = GetDeviceContext();
 +    if (NS_WARN_IF(!context)) {
++      detached = true;
 +      return 24;
 +    }
 +    return context->GetDepth();
 +  }();
-   // Camoufox: per-context colour depth wins over the global config, so
++  // Camoucat: a window whose frame was removed has no screen to claim a depth
++  // for; stock answers 24 there on a 30-bit screen too (see GetRect).
++  if (detached) {
++    return stock;
++  }
+   // Camoucat: per-context colour depth wins over the global config, so
    // contexts in one process can differ.
    if (uint32_t depth = 0; ScreenDimensionManager::GetColorDepth(
-@@ -60,15 +76,7 @@ int32_t nsScreen::PixelDepth() {
+@@ -60,15 +86,7 @@ int32_t nsScreen::PixelDepth() {
      return value.value();
    if (auto value = MaskConfig::GetUint32("screen.pixelDepth"))
      return value.value();
@@ -273,16 +283,16 @@ index db1b834258..4f6f329e5c 100644
  }
  
  nsPIDOMWindowOuter* nsScreen::GetOuter() const {
-@@ -82,47 +90,86 @@ nsDeviceContext* nsScreen::GetDeviceContext() const {
+@@ -82,47 +100,86 @@ nsDeviceContext* nsScreen::GetDeviceContext() const {
    return nsLayoutUtils::GetDeviceContextForScreenInfo(GetOuter());
  }
  
 -CSSIntRect nsScreen::GetRect() {
--  // Camoufox: per-context size wins over the global config.
+-  // Camoucat: per-context size wins over the global config.
 -  if (uint32_t w = 0, h = 0; ScreenDimensionManager::GetDimensions(
 -          RoverfoxStorageManager::UserContextId(GetOwnerWindow()), w, h)) {
 -    return {0, 0, static_cast<int32_t>(w), static_cast<int32_t>(h)};
-+// Camoufox: the spoofed screen size, if any: the context's own, else the
++// Camoucat: the spoofed screen size, if any: the context's own, else the
 +// global config's.
 +static Maybe<CSSIntRect> CamouSpoofedScreenRect(uint32_t aUserContextId) {
 +  if (uint32_t w = 0, h = 0;
@@ -290,7 +300,7 @@ index db1b834258..4f6f329e5c 100644
 +    return Some(CSSIntRect(0, 0, static_cast<int32_t>(w),
 +                           static_cast<int32_t>(h)));
    }
--  // Camoufox: report the spoofed screen size from the injected config.
+-  // Camoucat: report the spoofed screen size from the injected config.
    if (auto width = MaskConfig::GetInt32("screen.width"),
        height = MaskConfig::GetInt32("screen.height");
        width && height) {
@@ -331,7 +341,7 @@ index db1b834258..4f6f329e5c 100644
 -        return {0, 0, size.width, size.height};
 -      }
 +CSSIntRect nsScreen::GetRect() {
-+  // Camoufox: stock's work first, then the spoof (timing parity; see
++  // Camoucat: stock's work first, then the spoof (timing parity; see
 +  // nsScreen::PixelDepth).
 +  bool detached = false;
 +  const CSSIntRect stock = [&]() -> CSSIntRect {
@@ -373,26 +383,26 @@ index db1b834258..4f6f329e5c 100644
 +    }
 +    return CSSIntRect::FromAppUnitsRounded(context->GetRect());
 +  }();
-+  // Camoufox: a screen whose window has no device context any more (its frame
++  // Camoucat: a screen whose window has no device context any more (its frame
 +  // was removed or navigated away) is all zeros in stock; it has no screen to
 +  // claim a size for.
 +  if (detached) {
 +    return stock;
-+  }
-+  // Camoufox: per-context size wins over the global config.
-+  if (const auto& spoofed = CamouSpoofed().mRect) {
-+    return *spoofed;
    }
 -  return CSSIntRect::FromAppUnitsRounded(context->GetRect());
++  // Camoucat: per-context size wins over the global config.
++  if (const auto& spoofed = CamouSpoofed().mRect) {
++    return *spoofed;
++  }
 +  return stock;
  }
  
  CSSIntRect nsScreen::GetAvailRect() {
-@@ -131,81 +178,94 @@ CSSIntRect nsScreen::GetAvailRect() {
+@@ -131,81 +188,94 @@ CSSIntRect nsScreen::GetAvailRect() {
    // must not bypass it.
    const bool availFromResolution =
        ShouldResistFingerprinting(RFPTarget::ScreenAvailToResolution);
--  // Camoufox: the per-context API sets one size, so the available rect is the
+-  // Camoucat: the per-context API sets one size, so the available rect is the
 -  // whole screen. That matches the generated fingerprints, whose availWidth /
 -  // availHeight equal width / height, and keeps availWidth <= width true.
 -  if (uint32_t w = 0, h = 0;
@@ -401,7 +411,7 @@ index db1b834258..4f6f329e5c 100644
 -          RoverfoxStorageManager::UserContextId(GetOwnerWindow()), w, h)) {
 -    return {0, 0, static_cast<int32_t>(w), static_cast<int32_t>(h)};
 -  }
--  // Camoufox: report the spoofed available screen rect from the injected
+-  // Camoucat: report the spoofed available screen rect from the injected
 -  // config.
 -  auto rect = MaskConfig::GetRect("screen.availLeft", "screen.availTop",
 -                                  "screen.availWidth", "screen.availHeight");
@@ -414,7 +424,7 @@ index db1b834258..4f6f329e5c 100644
 -    return GetTopWindowInnerRectForRFP();
 -  }
 +  bool detached = false;
-+  // Camoufox: stock's work first, then the spoof (timing parity; see
++  // Camoucat: stock's work first, then the spoof (timing parity; see
 +  // nsScreen::PixelDepth).
 +  const CSSIntRect stock = [&]() -> CSSIntRect {
 +    // Return window inner rect to prevent fingerprinting.
@@ -485,7 +495,7 @@ index db1b834258..4f6f329e5c 100644
 +        }
        }
 +
-+      // Camoufox: from the screen the page sees, for the OS it is told.
++      // Camoucat: from the screen the page sees, for the OS it is told.
 +      // Stock's own work here is context->GetRect(); a spoofed size replaces
 +      // its result. Calling GetRect() instead redid stock's whole screen.width
 +      // getter on top, and asking Navigator for the platform built and
@@ -502,7 +512,7 @@ index db1b834258..4f6f329e5c 100644
 +          screenRect, context->GetFullZoom(), IsFullscreen(), spoof.mOS);
      }
  
--    // Camoufox: from the screen the page sees, for the platform it is told.
+-    // Camoucat: from the screen the page sees, for the platform it is told.
 -    nsAutoString platform;
 -    if (nsGlobalWindowInner* owner =
 -            nsGlobalWindowInner::Cast(GetOwnerWindow())) {
@@ -525,14 +535,14 @@ index db1b834258..4f6f329e5c 100644
 -  nsDeviceContext* context = GetDeviceContext();
 -  if (NS_WARN_IF(!context)) {
 -    return {};
-+  // Camoufox: the per-context API sets one size, so the available rect is the
++  // Camoucat: the per-context API sets one size, so the available rect is the
 +  // whole screen. That matches the generated fingerprints, whose availWidth /
 +  // availHeight equal width / height, and keeps availWidth <= width true.
 +  if (uint32_t w = 0, h = 0; ScreenDimensionManager::GetDimensions(
 +          RoverfoxStorageManager::UserContextId(GetOwnerWindow()), w, h)) {
 +    return {0, 0, static_cast<int32_t>(w), static_cast<int32_t>(h)};
 +  }
-+  // Camoufox: report the spoofed available screen rect from the injected
++  // Camoucat: report the spoofed available screen rect from the injected
 +  // config.
 +  auto rect = MaskConfig::GetRect("screen.availLeft", "screen.availTop",
 +                                  "screen.availWidth", "screen.availHeight");
@@ -546,7 +556,7 @@ index db1b834258..4f6f329e5c 100644
  
  bool nsScreen::IsFullscreen() const {
 diff --git a/dom/base/nsScreen.h b/dom/base/nsScreen.h
-index 4614516ff0..173d604436 100644
+index 4614516..a0a937c 100644
 --- a/dom/base/nsScreen.h
 +++ b/dom/base/nsScreen.h
 @@ -17,6 +17,10 @@ namespace mozilla {
@@ -564,7 +574,7 @@ index 4614516ff0..173d604436 100644
  
    mozilla::dom::Document* TopContentDocumentInRDMPane() const;
  
-+  // Camoufox: the spoofed screen size and OS of this screen's context, read
++  // Camoucat: the spoofed screen size and OS of this screen's context, read
 +  // once per RoverfoxStorageManager generation instead of on every getter call
 +  // (timing parity; see nsScreen::GetAvailRect).
 +  struct CamouSpoof {
@@ -581,7 +591,7 @@ index 4614516ff0..173d604436 100644
  
  namespace mozilla::dom {
 diff --git a/dom/workers/WorkerNavigator.cpp b/dom/workers/WorkerNavigator.cpp
-index 1262c4a6b4..432152fb2f 100644
+index 28cad35..60e51f1 100644
 --- a/dom/workers/WorkerNavigator.cpp
 +++ b/dom/workers/WorkerNavigator.cpp
 @@ -114,9 +114,10 @@ JSObject* WorkerNavigator::WrapObject(JSContext* aCx,
@@ -591,7 +601,7 @@ index 1262c4a6b4..432152fb2f 100644
 -  if (auto value = MaskConfig::GetOptionalBool("navigator.globalPrivacyControl");
 -      value.has_value())
 -    return value.value();
-+  // Camoufox: stock's work first, then the spoof, read once per process
++  // Camoucat: stock's work first, then the spoof, read once per process
 +  // (timing parity; see nsScreen::PixelDepth).
 +  static const std::optional<bool> sSpoofed =
 +      MaskConfig::GetOptionalBool("navigator.globalPrivacyControl");
@@ -611,9 +621,9 @@ index 1262c4a6b4..432152fb2f 100644
  }
  
  uint64_t WorkerNavigator::HardwareConcurrency() const {
--  // Camoufox: per-context hardware concurrency for workers
+-  // Camoucat: per-context hardware concurrency for workers
 -  {
-+  // Camoufox: stock's work first, then the spoof (timing parity; see
++  // Camoucat: stock's work first, then the spoof (timing parity; see
 +  // nsScreen::PixelDepth).
 +  const uint64_t stock = [&]() -> uint64_t {
 +    RuntimeService* rts = RuntimeService::GetService();
@@ -627,7 +637,7 @@ index 1262c4a6b4..432152fb2f 100644
 +        aWorkerPrivate->ShouldResistFingerprinting(
 +            RFPTarget::NavigatorHWConcurrencyTiered));
 +  }();
-+  // Camoufox: per-context hardware concurrency, else the global config.
++  // Camoucat: per-context hardware concurrency, else the global config.
 +  // A worker's context never changes, so a current cache answers alone.
 +  const uint64_t generation = RoverfoxStorageManager::Generation();
 +  auto& cache = mCamouHardwareConcurrency;
@@ -667,14 +677,14 @@ index 1262c4a6b4..432152fb2f 100644
  
  StorageManager* WorkerNavigator::Storage() {
 diff --git a/dom/workers/WorkerNavigator.h b/dom/workers/WorkerNavigator.h
-index a96a6bb290..ebab8e00e5 100644
+index a96a6bb..3a29e9f 100644
 --- a/dom/workers/WorkerNavigator.h
 +++ b/dom/workers/WorkerNavigator.h
 @@ -108,6 +108,15 @@ class WorkerNavigator final : public nsWrapperCache {
    void SetLanguages(const nsTArray<nsString>& aLanguages);
  
    uint64_t HardwareConcurrency() const;
-+  // Camoufox: the spoofed hardwareConcurrency of this context, read once per
++  // Camoucat: the spoofed hardwareConcurrency of this context, read once per
 +  // RoverfoxStorageManager generation instead of on every call (timing
 +  // parity; see nsScreen::CamouSpoofed). 0: none, stock's value applies.
 +  struct CamouHardwareConcurrency {
@@ -687,7 +697,7 @@ index a96a6bb290..ebab8e00e5 100644
    StorageManager* Storage();
  
 diff --git a/toolkit/components/resistfingerprinting/moz.build b/toolkit/components/resistfingerprinting/moz.build
-index a4bb89bd34..e4e3e161de 100644
+index a4bb89b..e4e3e16 100644
 --- a/toolkit/components/resistfingerprinting/moz.build
 +++ b/toolkit/components/resistfingerprinting/moz.build
 @@ -23,6 +23,7 @@ SOURCES += [
@@ -699,7 +709,7 @@ index a4bb89bd34..e4e3e161de 100644
  ]
  
 diff --git a/toolkit/components/resistfingerprinting/nsRFPService.cpp b/toolkit/components/resistfingerprinting/nsRFPService.cpp
-index c48bac2b05..93c024bac4 100644
+index c48bac2..93c024b 100644
 --- a/toolkit/components/resistfingerprinting/nsRFPService.cpp
 +++ b/toolkit/components/resistfingerprinting/nsRFPService.cpp
 @@ -16,6 +16,7 @@
@@ -732,7 +742,7 @@ index c48bac2b05..93c024bac4 100644
    int spoofedHeightOffset = aIsFullscreen ? 0
                              : isWindows   ? 48
 diff --git a/toolkit/components/resistfingerprinting/nsRFPService.h b/toolkit/components/resistfingerprinting/nsRFPService.h
-index 9a50fdfc2b..b714e9810f 100644
+index 4b3f144..923d9b5 100644
 --- a/toolkit/components/resistfingerprinting/nsRFPService.h
 +++ b/toolkit/components/resistfingerprinting/nsRFPService.h
 @@ -66,6 +66,10 @@
@@ -750,9 +760,9 @@ index 9a50fdfc2b..b714e9810f 100644
    // Returns the value of privacy.resistFingerprinting.exemptedDomains pref
    static void GetExemptedDomainsLowercase(nsCString& aExemptedDomains);
  
--  // Camoufox: aPlatform is navigator.platform, which picks the OS whose
+-  // Camoucat: aPlatform is navigator.platform, which picks the OS whose
 -  // taskbar and menu bar are subtracted.
-+  // Camoufox: aOS is the OS the page is told, whose taskbar and menu bar are
++  // Camoucat: aOS is the OS the page is told, whose taskbar and menu bar are
 +  // subtracted.
    static CSSIntRect GetSpoofedScreenAvailSize(const nsRect& aRect, float aScale,
                                                bool aIsFullscreen,

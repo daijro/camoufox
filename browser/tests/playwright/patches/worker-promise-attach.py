@@ -12,8 +12,8 @@ attach failure must reject the evaluation with an error, leave nothing
 pending, and later evaluations in the same worker must still work.
 
 Run against a specific build:
-    CAMOUFOX_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/worker-promise-attach.py
-(without the env var it uses the camoufox-managed browser download.)
+    CAMOUCAT_EXECUTABLE_PATH=/path/to/camoucat-bin python browser/tests/playwright/patches/worker-promise-attach.py
+(without the env var it uses the in-tree build.)
 
 What PASS means:
     * in a worker whose Promise.prototype.then throws, evaluating a pending
@@ -42,7 +42,7 @@ window.worker = new Worker(URL.createObjectURL(new Blob([src], {type: "text/java
 BREAK_THEN = "Promise.prototype.then = function () { throw new Error('then replaced by the page'); };"
 
 
-PAGE_URL = "https://worker.camoufox.test/"
+PAGE_URL = "https://worker.camoucat.test/"
 
 
 async def _worker(page, script):

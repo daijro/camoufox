@@ -1,10 +1,10 @@
 r"""
-Camoufox must expose web content the same files a stock Firefox release does.
+Camoucat must expose web content the same files a stock Firefox release does.
 
 Twelve chrome/resource packages are flagged `contentaccessible=yes`. Any page,
 from any origin, can load their files as subresources -- ALLOW_CHROME in
 caps/nsScriptSecurityManager.cpp checks the target package's flag and never the
-source -- so a file Camoufox adds, drops or changes there is a build tell:
+source -- so a file Camoucat adds, drops or changes there is a build tell:
 
     const s = document.createElement('script');
     s.onload = () => BUILD_IS_NOT_STOCK;
@@ -13,7 +13,7 @@ source -- so a file Camoufox adds, drops or changes there is a build tell:
 Every other registered chrome package and resource host is visible too: content
 processes receive all of them, and the Worker constructor returns for a
 registered name and throws for an absent one. hCaptcha's hsw.js runs exactly
-this against chrome://juggler (daijro/camoufox#847):
+this against chrome://juggler (daijro/camoucat#847):
 
     try { new Worker('chrome://juggler/content/content/WorkerMain.js'); BUILD_IS_NOT_STOCK; }
     catch (e) { /* SecurityError, as in stock Firefox */ }
@@ -139,7 +139,7 @@ def static_check(binary: Path, manifest: dict, failures: list) -> None:
     ini = root / "application.ini"
     if ini.exists():
         match = re.search(r"^Version=(.+)$", ini.read_text(errors="replace"), re.M)
-        # Camoufox appends its own release to the Firefox version ("152.0.4-beta.30");
+        # Camoucat appends its own release to the Firefox version ("152.0.4-beta.30");
         # only the Firefox part decides whether the recorded file set still applies.
         built = match.group(1).strip().split("-")[0] if match else "unknown"
         if built != manifest["firefox_version"]:

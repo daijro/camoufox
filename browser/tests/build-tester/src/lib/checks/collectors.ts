@@ -89,7 +89,7 @@ export async function collectFingerprints(): Promise<FingerprintData> {
       // top-left of the first scanline, and two contexts whose canvas differed
       // everywhere else compared equal. The same value was used to check
       // stability between two reads, so that check was comparing PNG headers.
-      // getImageData is the readback Camoufox noises and the one a
+      // getImageData is the readback Camoucat noises and the one a
       // fingerprinter reads.
       return {
         hash: simpleHash(ctx.getImageData(0, 0, c.width, c.height).data),
@@ -187,7 +187,7 @@ export async function collectFingerprints(): Promise<FingerprintData> {
   // different font families + monospace fallback, which pollutes fontconfig's generic family
   // resolution cache. On macOS Global (CAMOU_CONFIG), this causes "monospace" to resolve to
   // a different actual font between the two collectFingerprints() calls (42.6px delta observed).
-  // Arial is a concrete font always available in all Camoufox font lists, immune to this.
+  // Arial is a concrete font always available in all Camoucat font lists, immune to this.
   await document.fonts.ready;
   const fontData = (() => {
     try {

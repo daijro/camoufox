@@ -1,0 +1,146 @@
+diff --git a/dom/webauthn/PublicKeyCredential.cpp b/dom/webauthn/PublicKeyCredential.cpp
+index a5c4ebb517..b53e5817b9 100644
+--- a/dom/webauthn/PublicKeyCredential.cpp
++++ b/dom/webauthn/PublicKeyCredential.cpp
+@@ -4,6 +4,7 @@
+ 
+ #include "mozilla/dom/PublicKeyCredential.h"
+ 
++#include "MaskConfig.hpp"
+ #include "mozilla/Base64.h"
+ #include "mozilla/Preferences.h"
+ #include "mozilla/StaticPrefs_security.h"
+@@ -11,6 +12,7 @@
+ #include "mozilla/dom/ChromeUtils.h"
+ #include "mozilla/dom/CredentialsContainer.h"
+ #include "mozilla/dom/Navigator.h"
++#include "mozilla/dom/NavigatorManager.h"
+ #include "mozilla/dom/Promise.h"
+ #include "mozilla/dom/WebAuthenticationBinding.h"
+ #include "mozilla/dom/WebAuthnHandler.h"
+@@ -142,6 +144,43 @@ already_AddRefed<Promise> PublicKeyCredential::GetClientCapabilities(
+   //    identifier. The associated value for each implemented extension SHOULD
+   //    be true.
+   //
++  // Camoufox: six keys below are compiled in from the build's OS. Answer them
++  // from the OS this page's context presents, as stock on that OS does
++  // (daijro/camoufox#1124). With no presented OS, keep the build's answer.
++  nsCOMPtr<nsPIDOMWindowInner> window =
++      do_QueryInterface(aGlobal.GetAsSupports());
++  // Stock's XP_MACOSX || XP_WIN || MOZ_WIDGET_ANDROID.
++  bool platformAuthenticator;
++  // Stock's !(XP_MACOSX || MOZ_WIDGET_ANDROID).
++  bool credentialProtection;
++  switch (NavigatorManager::GetSpoofedOS(
++      RoverfoxStorageManager::UserContextId(window.get()))) {
++    case MaskConfig::SpoofedOS::Windows:
++      platformAuthenticator = true;
++      credentialProtection = true;
++      break;
++    case MaskConfig::SpoofedOS::MacOS:
++      platformAuthenticator = true;
++      credentialProtection = false;
++      break;
++    case MaskConfig::SpoofedOS::Linux:
++      platformAuthenticator = false;
++      credentialProtection = true;
++      break;
++    default:
++#if defined(XP_MACOSX) || defined(XP_WIN) || defined(MOZ_WIDGET_ANDROID)
++      platformAuthenticator = true;
++#else
++      platformAuthenticator = false;
++#endif
++#if defined(XP_MACOSX) || defined(MOZ_WIDGET_ANDROID)
++      credentialProtection = false;
++#else
++      credentialProtection = true;
++#endif
++      break;
++  }
++
+   Record<nsString, bool> capabilities;
+ 
+   auto entry = capabilities.Entries().AppendElement();
+@@ -176,19 +215,11 @@ already_AddRefed<Promise> PublicKeyCredential::GetClientCapabilities(
+ 
+   entry = capabilities.Entries().AppendElement();
+   entry->mKey = u"extension:credentialProtectionPolicy"_ns;
+-#if defined(XP_MACOSX) || defined(MOZ_WIDGET_ANDROID)
+-  entry->mValue = false;
+-#else
+-  entry->mValue = true;
+-#endif
++  entry->mValue = credentialProtection;
+ 
+   entry = capabilities.Entries().AppendElement();
+   entry->mKey = u"extension:enforceCredentialProtectionPolicy"_ns;
+-#if defined(XP_MACOSX) || defined(MOZ_WIDGET_ANDROID)
+-  entry->mValue = false;
+-#else
+-  entry->mValue = true;
+-#endif
++  entry->mValue = credentialProtection;
+ 
+   // Bug 1844448: support the credBlob extension.
+   // entry = capabilities.Entries().AppendElement();
+@@ -201,11 +232,7 @@ already_AddRefed<Promise> PublicKeyCredential::GetClientCapabilities(
+ 
+   entry = capabilities.Entries().AppendElement();
+   entry->mKey = u"extension:largeBlob"_ns;
+-#if defined(XP_MACOSX) || defined(XP_WIN) || defined(MOZ_WIDGET_ANDROID)
+-  entry->mValue = true;
+-#else
+-  entry->mValue = false;
+-#endif
++  entry->mValue = platformAuthenticator;
+ 
+   entry = capabilities.Entries().AppendElement();
+   entry->mKey = u"extension:minPinLength"_ns;
+@@ -217,19 +244,11 @@ already_AddRefed<Promise> PublicKeyCredential::GetClientCapabilities(
+ 
+   entry = capabilities.Entries().AppendElement();
+   entry->mKey = u"hybridTransport"_ns;
+-#if defined(XP_MACOSX) || defined(XP_WIN) || defined(MOZ_WIDGET_ANDROID)
+-  entry->mValue = true;
+-#else
+-  entry->mValue = false;
+-#endif
++  entry->mValue = platformAuthenticator;
+ 
+   entry = capabilities.Entries().AppendElement();
+   entry->mKey = u"passkeyPlatformAuthenticator"_ns;
+-#if defined(XP_MACOSX) || defined(XP_WIN) || defined(MOZ_WIDGET_ANDROID)
+-  entry->mValue = true;
+-#else
+-  entry->mValue = false;
+-#endif
++  entry->mValue = platformAuthenticator;
+ 
+   entry = capabilities.Entries().AppendElement();
+   entry->mKey = u"relatedOrigins"_ns;
+@@ -249,11 +268,7 @@ already_AddRefed<Promise> PublicKeyCredential::GetClientCapabilities(
+ 
+   entry = capabilities.Entries().AppendElement();
+   entry->mKey = u"userVerifyingPlatformAuthenticator"_ns;
+-#if defined(XP_MACOSX) || defined(XP_WIN) || defined(MOZ_WIDGET_ANDROID)
+-  entry->mValue = true;
+-#else
+-  entry->mValue = false;
+-#endif
++  entry->mValue = platformAuthenticator;
+ 
+   promise->MaybeResolve(capabilities);
+   return promise.forget();
+diff --git a/dom/webauthn/moz.build b/dom/webauthn/moz.build
+index 20671238d9..555495496f 100644
+--- a/dom/webauthn/moz.build
++++ b/dom/webauthn/moz.build
+@@ -64,6 +64,7 @@ include("/ipc/chromium/chromium-config.mozbuild")
+ FINAL_LIBRARY = "xul"
+ 
+ LOCAL_INCLUDES += [
++    "/camoucfg",
+     "/dom/base",
+     "/dom/crypto",
+     "/js/xpconnect/src",

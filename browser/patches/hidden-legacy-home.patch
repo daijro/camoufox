@@ -6,8 +6,8 @@ index 2f4f5aab15..4606b2c130 100644
    // TODO: Bug 1990407 - Evaluate if refactoring might be required there in the
    // future?
    if (gAppData->profile) {
-+    // Camoufox: the legacy home is the hidden directory the profiles are
-+    // kept in, as on Thunderbird. Undotted, this was an empty ~/camoufox.
++    // Camoucat: the legacy home is the hidden directory the profiles are
++    // kept in, as on Thunderbird. Undotted, this was an empty ~/camoucat.
      nsAutoCString profile;
 -#  if defined(MOZ_THUNDERBIRD)
      if (gAppData->profile[0] != '.') {

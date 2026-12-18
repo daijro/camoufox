@@ -23,7 +23,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from helpers import launch_camoufox
+from helpers import launch_camoucat
 
 
 EXPECTED_FONT = {
@@ -63,7 +63,7 @@ async def test_os(target_os: str) -> bool:
         print(f"  SKIP: no expected system-ui font for {target_os}")
         return True
 
-    async with launch_camoufox(os=target_os) as (page, config):
+    async with launch_camoucat(os=target_os) as (page, config):
         platform = config.get("navigator.platform", "unknown")
         result = await page.evaluate(MEASURE_TEXT_JS)
 

@@ -725,7 +725,7 @@ export async function runCoreChecks(): Promise<
             "px (taskbar present)"
           : "availHeight === height (" +
             screen.height +
-            ") (Camoufox screen spoofing -- expected)",
+            ") (Camoucat screen spoofing -- expected)",
     };
   })();
 

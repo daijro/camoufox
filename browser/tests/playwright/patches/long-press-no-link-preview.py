@@ -5,10 +5,10 @@ Firefox opens its AI Link Preview card after a primary-button press held on a
 link for browser.ml.linkPreview.longPressMs (1000 ms). Automation that holds the
 mouse down on a link -- a press-and-hold check, a slow drag -- opened the card
 over the page, where it stayed after the release, and when the preview fetch
-failed it read "Camoufox can't preview this link". The card is browser UI that
-no page can read, so camoufox.cfg turns the feature off.
+failed it read "Camoucat can't preview this link". The card is browser UI that
+no page can read, so camoucat.cfg turns the feature off.
 
-The guard launches camoufox through Playwright, headed on a private Xvfb display,
+The guard launches camoucat through Playwright, headed on a private Xvfb display,
 with Marionette also enabled so the chrome document can be inspected. It holds
 the mouse on a link for twice the long-press delay and asserts no
 #link-preview-panel exists. A second launch with the feature turned back on

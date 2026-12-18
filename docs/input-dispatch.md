@@ -133,6 +133,14 @@ arrives. Juggler's moves used to skip that queue, so each one reached the page
 by itself: one `pointermove` per move, a coalesced list of length 1, and as
 many `pointermove`s as `pointerrawupdate`s.
 
+`juggler-input-hit-test.patch` sends the events through the compositor, as the
+widget sends a real one. Its hit test marks each event with the process of the
+frame under the pointer, which a cross-site iframe has of its own. Before it,
+every event went to the page's process, where the iframe element took the
+clicks meant for what is in the frame. The compositor keeps an event it uses
+itself (dragging a scrollbar); `jugglerSendMouseEvent` then returns id 0, and
+there is no ack to wait for.
+
 `input-coalescing-parity.patch` queues juggler moves the way real ones are
 queued, and `BrowserChild::RecvRealMouseMoveEvent` acks each one with
 `mousequeued <id>` when the renderer has it. A move returns at that ack

@@ -1,5 +1,5 @@
 diff --git a/dom/media/webspeech/synth/moz.build b/dom/media/webspeech/synth/moz.build
-index bcec423f08..4387a2291a 100644
+index bcec423..4387a22 100644
 --- a/dom/media/webspeech/synth/moz.build
 +++ b/dom/media/webspeech/synth/moz.build
 @@ -61,3 +61,6 @@ LOCAL_INCLUDES += [
@@ -10,22 +10,27 @@ index bcec423f08..4387a2291a 100644
 +# DOM Mask
 +LOCAL_INCLUDES += ['/camoucfg']
 diff --git a/dom/media/webspeech/synth/nsSynthVoiceRegistry.cpp b/dom/media/webspeech/synth/nsSynthVoiceRegistry.cpp
-index e046255242..230b538f8b 100644
+index e046255..646803f 100644
 --- a/dom/media/webspeech/synth/nsSynthVoiceRegistry.cpp
 +++ b/dom/media/webspeech/synth/nsSynthVoiceRegistry.cpp
-@@ -23,7 +23,11 @@
+@@ -23,7 +23,15 @@
  #include "nsServiceManagerUtils.h"
  #include "nsSpeechTask.h"
  #include "nsString.h"
+-
 +#include "nsThreadUtils.h"
++#include "nsUnicharUtils.h"
 +#include "nsEscape.h"
 +#include "nsRefPtrHashtable.h"
- 
++
 +#include "MaskConfig.hpp"
++#include "mozilla/RandomNum.h"
++#include <algorithm>
++#include <cmath>
  using mozilla::intl::LocaleService;
  
  #undef LOG
-@@ -166,12 +170,74 @@ nsSynthVoiceRegistry* nsSynthVoiceRegistry::GetInstance() {
+@@ -166,12 +174,74 @@ nsSynthVoiceRegistry* nsSynthVoiceRegistry::GetInstance() {
        // Start up all speech synth services.
        NS_CreateServicesFromCategory(NS_SPEECH_SYNTH_STARTED, nullptr,
                                      NS_SPEECH_SYNTH_STARTED);
@@ -100,16 +105,16 @@ index e046255242..230b538f8b 100644
  already_AddRefed<nsSynthVoiceRegistry>
  nsSynthVoiceRegistry::GetInstanceForService() {
    RefPtr<nsSynthVoiceRegistry> registry = GetInstance();
-@@ -302,6 +368,16 @@ nsSynthVoiceRegistry::AddVoice(nsISpeechService* aService,
+@@ -302,6 +372,16 @@ nsSynthVoiceRegistry::AddVoice(nsISpeechService* aService,
      return NS_ERROR_NOT_AVAILABLE;
    }
  
-+  // Fail closed whenever Camoufox is managing the voice list.
++  // Fail closed whenever Camoucat is managing the voice list.
 +  //
 +  // Fail closed as soon as the config carries `voices`, even an empty or
 +  // malformed list: otherwise the host's speech-dispatcher registers every
 +  // native voice under a fingerprint claiming macOS or Windows
-+  // (daijro/camoufox#731).
++  // (daijro/camoucat#731).
 +  if (MaskConfig::SpoofsVoices()) {
 +    return NS_OK;
 +  }
@@ -117,11 +122,11 @@ index e046255242..230b538f8b 100644
    return AddVoiceImpl(aService, aUri, aName, aLang, aLocalService,
                        aQueuesUtterances);
  }
-@@ -374,6 +450,16 @@ nsSynthVoiceRegistry::NotifyVoicesChanged() {
+@@ -374,6 +454,16 @@ nsSynthVoiceRegistry::NotifyVoicesChanged() {
  
  NS_IMETHODIMP
  nsSynthVoiceRegistry::NotifyVoicesError(const nsAString& aError) {
-+  // While Camoufox manages the voice list, a host speech backend failing to
++  // While Camoucat manages the voice list, a host speech backend failing to
 +  // start (no speech-dispatcher on a Linux host) says nothing about the
 +  // spoofed voices. Forwarding it would make every page error its queued
 +  // utterances, which a Windows or macOS identity never does.
@@ -134,7 +139,511 @@ index e046255242..230b538f8b 100644
    if (XRE_IsParentProcess()) {
      nsTArray<SpeechSynthesisParent*> ssplist;
      GetAllSpeechSynthActors(ssplist);
-@@ -776,6 +862,25 @@ void nsSynthVoiceRegistry::SpeakImpl(VoiceData* aVoice, nsSpeechTask* aTask,
+@@ -766,6 +856,503 @@ void nsSynthVoiceRegistry::SetIsSpeaking(bool aIsSpeaking) {
+   }
+ }
+ 
++namespace {
++
++// Camoucat: a Windows identity's spoofed voice speaks as SAPI does
++// (windows/SapiService.cpp), as stock Firefox 158 on Windows 11 reports it
++// (Microsoft David, Mark, Zira and the Desktop voices, 10 launches):
++//  - start ~0.1 s after speak(), with elapsedTime 0; every later
++//    elapsedTime counts from speak();
++//  - per sentence a "sentence" boundary at its first character, charLength
++//    through its closing . ! or ? and the quotes and brackets that follow it
++//    (else the last non-space character);
++//  - per word a "word" boundary, without the punctuation around it ("world."
++//    5, "stop-now," 8, "(paren)" 5 from the p); a decimal number is spoken
++//    word by word, one boundary each at the same index ("3.14": four);
++//  - the period of a title or an abbreviation belongs to the word, and may not
++//    end the sentence (SapiPeriodAfter; stock 159, 2026-12-14);
++//  - end at the text's length, about 0.9 s after the last word starts at
++//    rate 1; empty text: start, then end at once.
++// Timing: ~58 ms a character at rate 1, a sentence break ~0.9 s, a comma
++// ~0.3 s and a parenthesis or a lone dash ~0.5 s more, all divided by SAPI's speed 3^(n/10), n = trunc(10 log3 rate)
++// clipped to +-10.
++double SapiJitter(double aSpan) {
++  return aSpan * static_cast<double>(RandomUint64OrDie() >> 11) /
++         9007199254740992.0;
++}
++
++// A delay in whole milliseconds, never 0: DelayedDispatch refuses that, and an
++// event already due on a busy machine would end the utterance there, unheard.
++uint32_t SpeechDelay(double aSeconds) {
++  return static_cast<uint32_t>(std::max(1.0, aSeconds * 1000));
++}
++
++// The events of one silent utterance, told one after the other as their time
++// comes. One timer at a time: the text is the page's, of any length, and this
++// runs in the parent process.
++class SilentSpeech final {
++ public:
++  NS_INLINE_DECL_REFCOUNTING(SilentSpeech)
++
++  enum class Kind : uint8_t { Start, Sentence, Word, End };
++
++  explicit SilentSpeech(nsSpeechTask* aTask)
++      : mTask(aTask), mOrigin(TimeStamp::Now()) {}
++
++  // aSeconds from speak(), which is when this was made.
++  void Add(double aSeconds, Kind aKind, uint32_t aIndex = 0,
++           uint32_t aLength = 0) {
++    mEvents.AppendElement(Event{aSeconds, aIndex, aLength, aKind});
++  }
++
++  void Play() {
++    mEvents.StableSort([](const Event& a, const Event& b) {
++      return a.mSeconds < b.mSeconds ? -1 : a.mSeconds > b.mSeconds ? 1 : 0;
++    });
++    Schedule();
++  }
++
++ private:
++  struct Event {
++    double mSeconds;
++    uint32_t mIndex;
++    uint32_t mLength;
++    Kind mKind;
++  };
++
++  ~SilentSpeech() = default;
++
++  double Elapsed() const { return (TimeStamp::Now() - mOrigin).ToSeconds(); }
++
++  void Schedule() {
++    if (mNext == mEvents.Length()) {
++      return;
++    }
++    NS_DelayedDispatchToCurrentThread(
++        NewRunnableMethod("SilentSpeech::Tell", this, &SilentSpeech::Tell),
++        SpeechDelay(mEvents[mNext].mSeconds - Elapsed()));
++  }
++
++  void Tell() {
++    const Event event = mEvents[mNext++];
++    const float elapsed = static_cast<float>(Elapsed());
++    switch (event.mKind) {
++      case Kind::Start:
++        (void)mTask->DispatchStart();
++        break;
++      case Kind::Sentence:
++        (void)mTask->DispatchBoundary(u"sentence"_ns, elapsed, event.mIndex,
++                                      event.mLength, 1);
++        break;
++      case Kind::Word:
++        (void)mTask->DispatchBoundary(u"word"_ns, elapsed, event.mIndex,
++                                      event.mLength, 1);
++        break;
++      case Kind::End:
++        (void)mTask->DispatchEnd(elapsed, event.mIndex);
++        break;
++    }
++    Schedule();
++  }
++
++  const RefPtr<nsSpeechTask> mTask;
++  const TimeStamp mOrigin;
++  nsTArray<Event> mEvents;
++  size_t mNext = 0;
++};
++
++// What SAPI does with a word that ends in a period.
++enum class SapiPeriod {
++  Ends,       // the sentence is over
++  Title,      // "Dr. Smith": part of the word, and the sentence goes on
++  Kept,       // "etc.": part of the word; a capital after it starts a sentence
++  Dropped,    // "Inc.": the same, but part of the word only mid-sentence
++};
++
++SapiPeriod SapiPeriodAfter(const nsAString& aWord) {
++  nsAutoString word(aWord);
++  ToLowerCase(word);
++  // A single initial.
++  if (word.Length() == 1 && word[0] >= 'a' && word[0] <= 'z') {
++    return SapiPeriod::Title;
++  }
++  static constexpr nsLiteralString kTitles[] = {
++      u"mr"_ns,  u"mrs"_ns,  u"ms"_ns,  u"dr"_ns,  u"prof"_ns,
++      u"gen"_ns, u"capt"_ns, u"sen"_ns, u"rev"_ns, u"sr"_ns};
++  static constexpr nsLiteralString kKept[] = {
++      u"etc"_ns, u"jan"_ns, u"feb"_ns,  u"aug"_ns, u"sept"_ns, u"oct"_ns,
++      u"nov"_ns, u"dec"_ns, u"mon"_ns,  u"tue"_ns, u"wed"_ns,  u"thu"_ns,
++      u"fri"_ns};
++  static constexpr nsLiteralString kDropped[] = {
++      u"inc"_ns, u"ltd"_ns, u"co"_ns, u"jr"_ns, u"st"_ns, u"vs"_ns,
++      u"no"_ns,  u"ave"_ns, u"rd"_ns};
++  const auto has = [&](Span<const nsLiteralString> aList) {
++    return std::any_of(aList.begin(), aList.end(),
++                       [&](const nsLiteralString& w) { return word == w; });
++  };
++  if (has(kTitles)) return SapiPeriod::Title;
++  // "U.S.", "e.g.": letters with a period between.
++  bool dotted = word.Length() >= 3 && word.Length() % 2;
++  for (uint32_t i = 0; dotted && i < word.Length(); ++i) {
++    dotted = i % 2 ? word[i] == '.' : nsContentUtils::IsAlphanumeric(word[i]) &&
++                                          !(word[i] >= '0' && word[i] <= '9');
++  }
++  if (dotted || has(kKept)) return SapiPeriod::Kept;
++  return has(kDropped) ? SapiPeriod::Dropped : SapiPeriod::Ends;
++}
++
++void SpeakLikeSapi(nsSpeechTask* aTask, const nsAString& aText, float aRate) {
++  using Kind = SilentSpeech::Kind;
++  RefPtr<SilentSpeech> speech = new SilentSpeech(aTask);
++  const double steps =
++      aRate > 0 ? std::trunc(10 * std::log10(aRate) / std::log10(3.0)) : 0;
++  const double speed = std::pow(3.0, std::clamp(steps, -10.0, 10.0) / 10.0);
++  const double perChar = 0.058 / speed;
++  const double startAt = 0.10 + SapiJitter(0.04);
++  speech->Add(startAt, Kind::Start);
++
++  const uint32_t length = aText.Length();
++  const auto isSpace = [&](uint32_t i) {
++    return nsContentUtils::IsHTMLWhitespace(aText[i]);
++  };
++  const auto isOneOf = [](char16_t c, const nsLiteralString& aSet) {
++    return aSet.FindChar(c) != kNotFound;
++  };
++  const auto ends = [&](char16_t c) { return isOneOf(c, u".!?"_ns); };
++  const auto opens = [&](char16_t c) {
++    return isOneOf(c, u"\"'([{“‘"_ns);
++  };
++  const auto closes = [&](char16_t c) {
++    return isOneOf(c, u"\"')]}”’"_ns);
++  };
++
++  // A token: what stands between two spaces, and the word in it.
++  struct Token {
++    uint32_t mStart, mEnd, mWordStart, mWordEnd;
++    bool mSpoken, mEndsSentence;
++  };
++  const auto tokenFrom = [&](uint32_t aFrom) {
++    Token token{};
++    uint32_t i = aFrom;
++    while (i < length && isSpace(i)) ++i;
++    token.mStart = i;
++    while (i < length && !isSpace(i)) ++i;
++    token.mEnd = i;
++    uint32_t first = token.mStart, last = token.mEnd;
++    while (first < last && opens(aText[first])) ++first;
++    while (last > first && closes(aText[last - 1])) --last;
++    token.mEndsSentence = last > first && ends(aText[last - 1]);
++    const bool period = token.mEndsSentence && aText[last - 1] == '.';
++    const uint32_t withPeriod = last;
++    while (last > first && (ends(aText[last - 1]) || closes(aText[last - 1]) ||
++                            isOneOf(aText[last - 1], u",;:"_ns))) {
++      --last;
++    }
++    token.mWordStart = first;
++    token.mWordEnd = last;
++    for (uint32_t k = first; k < last; ++k) {
++      token.mSpoken |= nsContentUtils::IsAlphanumeric(aText[k]);
++    }
++    if (period && token.mSpoken && last + 1 == withPeriod) {
++      const SapiPeriod kind =
++          SapiPeriodAfter(Substring(aText, first, last - first));
++      uint32_t next = token.mEnd;
++      while (next < length && (isSpace(next) || opens(aText[next]))) ++next;
++      const bool goesOn =
++          kind == SapiPeriod::Title ||
++          (kind != SapiPeriod::Ends && next < length && aText[next] >= 'a' &&
++           aText[next] <= 'z');
++      if (next < length && goesOn) {
++        token.mEndsSentence = false;
++      }
++      if (goesOn ? next < length : kind == SapiPeriod::Kept) {
++        token.mWordEnd = withPeriod;
++      }
++    }
++    return token;
++  };
++
++  double word = startAt + std::max(0.12 / speed, 0.075);
++  double sentenceAt = 0;
++  Maybe<uint32_t> sentenceStart;
++  uint32_t sentenceEnd = 0;
++  const auto tellSentence = [&]() {
++    if (sentenceStart) {
++      speech->Add(sentenceAt, Kind::Sentence, *sentenceStart,
++                  sentenceEnd - *sentenceStart);
++      sentenceStart.reset();
++    }
++  };
++  double lastWord = -1;
++  uint32_t lastLength = 0;
++  for (Token token = tokenFrom(0); token.mStart < length;
++       token = tokenFrom(token.mEnd)) {
++    const uint32_t start = token.mWordStart, wordEnd = token.mWordEnd;
++    if (sentenceStart) {
++      sentenceEnd = token.mEnd;
++    }
++    if (!token.mSpoken) {
++      if (token.mEnd - token.mStart == 1 && aText[token.mStart] == '-') {
++        word += 0.5 / speed;
++      }
++      if (token.mEndsSentence) tellSentence();
++      continue;
++    }
++    if (aText[token.mStart] == '(') {
++      word += 0.5 / speed;
++    }
++    if (!sentenceStart) {
++      sentenceStart.emplace(token.mStart);
++      sentenceEnd = token.mEnd;
++      sentenceAt = std::max(startAt, word - 0.1 / speed);
++    }
++    bool decimal = false;
++    uint32_t fraction = 0;
++    for (uint32_t k = start; k < wordEnd; ++k) {
++      if (aText[k] == '.' && k > start && k + 1 < wordEnd &&
++          aText[k - 1] >= '0' && aText[k - 1] <= '9') {
++        decimal = true;
++        fraction = 0;
++      } else if (decimal && aText[k] >= '0' && aText[k] <= '9') {
++        ++fraction;
++      }
++    }
++    const uint32_t spokenWords = decimal ? 2 + fraction : 1;
++    for (uint32_t n = 0; n < spokenWords; ++n) {
++      lastWord = word + n * 0.27 / speed + SapiJitter(0.01);
++      speech->Add(lastWord, Kind::Word, start, wordEnd - start);
++    }
++    lastLength = wordEnd - start;
++    word += (spokenWords - 1) * 0.27 / speed +
++            perChar * (token.mEnd - token.mStart + 1);
++    // What follows the word, closing quotes included. A closing parenthesis's
++    // pause takes a comma's place rather than adding to it.
++    bool comma = false, parenthesis = false;
++    for (uint32_t k = token.mWordEnd; k < token.mEnd; ++k) {
++      comma |= isOneOf(aText[k], u",;:"_ns);
++      parenthesis |= aText[k] == ')';
++    }
++    if (token.mEndsSentence) {
++      word += 0.9 / speed;
++      tellSentence();
++    } else if (parenthesis) {
++      word += 0.5 / speed;
++    } else if (comma) {
++      word += 0.3 / speed;
++    }
++  }
++  tellSentence();
++  const double endAt =
++      lastWord < 0 ? startAt
++                   : lastWord + perChar * lastLength +
++                         std::max(0.9 / speed, 0.45) + SapiJitter(0.03);
++  speech->Add(endAt, Kind::End, length);
++  speech->Play();
++}
++
++// Camoucat: a Mac identity's spoofed voice speaks as AVSpeechSynthesizer does
++// (cocoa/OSXSpeechSynthesizerService.mm), as stock Firefox 159 on a Mac mini
++// reports it (macOS 26, Samantha, Fred, Junior, Kathy, Ralph; 2026-12-13):
++//  - start at once with elapsedTime 0, only "word" boundaries, and end at the
++//    last boundary's charIndex (0 with none), not at the text's length;
++//  - a com.apple.voice.* voice: one boundary per whitespace-separated token,
++//    its punctuation included ("world." 6); a token with nothing to say joins
++//    the next one from where the last ended ("a - b": 0+1, 1+4); an emoji is
++//    spoken as two words, at one index;
++//  - the older com.apple.speech.synthesis.voice.* ones: the word alone, then
++//    its closing punctuation as a boundary of its own ("world" 5, "." 1), no
++//    quotes, "stop-now" as two words and "e-mail" as one, a number with a
++//    separator digit by digit, a price's amount before its sign.
++// Timing: fitted to those launches; each voice family speeds up by its own
++// curve, steep above rate 1 and capped for the newer voices.
++struct MacWord {
++  uint32_t mIndex;
++  uint32_t mLength;
++  double mSeconds;  // to the next boundary, or to the end, at rate 1
++};
++
++double MacSpeed(double aRate, bool aClassic) {
++  struct Point {
++    double mRate, mSpeed;
++  };
++  static constexpr Point kModern[] = {
++      {0.1, 0.575}, {0.3, 0.706}, {0.5, 0.76}, {0.8, 0.95}, {1, 1},
++      {1.1, 1.31},  {1.2, 1.65},  {1.3, 1.92}, {1.5, 2.7},  {1.7, 3.58},
++      {2, 5}};
++  static constexpr Point kClassic[] = {{0.1, 0.65}, {0.5, 0.95}, {1, 1},
++                                       {1.5, 3.3},  {2, 5.75},   {4, 21},
++                                       {10, 50}};
++  const Span<const Point> curve =
++      aClassic ? Span<const Point>(kClassic) : Span<const Point>(kModern);
++  if (aRate <= curve[0].mRate) {
++    return curve[0].mSpeed;
++  }
++  for (size_t i = 1; i < curve.Length(); ++i) {
++    if (aRate <= curve[i].mRate) {
++      const double t =
++          (aRate - curve[i - 1].mRate) / (curve[i].mRate - curve[i - 1].mRate);
++      return curve[i - 1].mSpeed +
++             t * (curve[i].mSpeed - curve[i - 1].mSpeed);
++    }
++  }
++  return curve[curve.Length() - 1].mSpeed;
++}
++
++bool IsDigitChar(char16_t c) { return c >= '0' && c <= '9'; }
++
++nsTArray<MacWord> ModernMacWords(const nsAString& aText) {
++  nsTArray<MacWord> words;
++  const uint32_t length = aText.Length();
++  uint32_t i = 0;
++  Maybe<uint32_t> silentFrom;  // where a token with nothing to say began
++  uint32_t lastEnd = 0;
++  while (i < length) {
++    while (i < length && nsContentUtils::IsHTMLWhitespace(aText[i])) ++i;
++    if (i == length) break;
++    const uint32_t start = i;
++    while (i < length && !nsContentUtils::IsHTMLWhitespace(aText[i])) ++i;
++    uint32_t letters = 0, digits = 0;
++    bool symbol = false;
++    for (uint32_t k = start; k < i; ++k) {
++      if (IsDigitChar(aText[k])) {
++        ++digits;
++      } else if ((aText[k] & 0xFC00) == 0xD800) {
++        symbol = true;  // a lead surrogate: an emoji
++      } else if (nsContentUtils::IsAlphanumeric(aText[k])) {
++        ++letters;
++      }
++    }
++    if (!letters && !digits && !symbol) {
++      if (silentFrom.isNothing()) silentFrom.emplace(lastEnd);
++      continue;
++    }
++    const char16_t last = aText[i - 1];
++    const bool pause = !nsContentUtils::IsAlphanumeric(last) && !symbol;
++    const uint32_t from = silentFrom.valueOr(start);
++    silentFrom.reset();
++    const double seconds = 0.06 + 0.045 * letters + 0.36 * digits +
++                           (pause ? 0.34 : 0);
++    if (symbol) {
++      words.AppendElement(MacWord{from, i - from, 0.38});
++    }
++    words.AppendElement(MacWord{from, i - from, symbol ? 0.37 : seconds});
++    lastEnd = i;
++  }
++  if (!words.IsEmpty()) {
++    // The last word's tail is the same with or without punctuation.
++    const char16_t last = aText[lastEnd - 1];
++    if (nsContentUtils::IsAlphanumeric(last)) {
++      words.LastElement().mSeconds += 0.37;
++    }
++  }
++  return words;
++}
++
++nsTArray<MacWord> ClassicMacWords(const nsAString& aText) {
++  nsTArray<MacWord> words;
++  const uint32_t length = aText.Length();
++  const auto at = [&](uint32_t k) -> char16_t {
++    return k < length ? aText[k] : char16_t(0);
++  };
++  const auto isLetter = [&](uint32_t k) {
++    return k < length && !IsDigitChar(aText[k]) &&
++           nsContentUtils::IsAlphanumeric(aText[k]);
++  };
++  const auto digitsFrom = [&](uint32_t k) {
++    uint32_t end = k;
++    while (end < length && IsDigitChar(aText[end])) ++end;
++    return end;
++  };
++  uint32_t i = 0;
++  while (i < length) {
++    const char16_t c = aText[i];
++    if (c == '$' && IsDigitChar(at(i + 1))) {
++      const uint32_t end = digitsFrom(i + 1);
++      words.AppendElement(MacWord{i + 1, end - i - 1, 0.4});
++      words.AppendElement(MacWord{i, 1, 0.62});
++      i = end;
++      if (at(i) == '.' && IsDigitChar(at(i + 1))) {
++        const uint32_t cents = digitsFrom(i + 1);
++        words.AppendElement(MacWord{i, 1, 0.13});
++        words.AppendElement(MacWord{i + 1, cents - i - 1, 1.03});
++        i = cents;
++      }
++    } else if (IsDigitChar(c)) {
++      uint32_t end = digitsFrom(i);
++      bool separated = false;
++      while ((at(end) == '.' || at(end) == ',') && IsDigitChar(at(end + 1))) {
++        separated = true;
++        end = digitsFrom(end + 1);
++      }
++      if (separated) {
++        for (uint32_t k = i; k < end; ++k) {
++          words.AppendElement(MacWord{k, 1, 0.38});
++        }
++      } else {
++        words.AppendElement(MacWord{i, end - i, 0.35 * (end - i)});
++        if (at(end) == ':' && IsDigitChar(at(end + 1))) ++end;
++      }
++      i = end;
++    } else if (isLetter(i)) {
++      uint32_t end = i;
++      while (isLetter(end) ||
++             ((at(end) == '\'' || at(end) == 0x2019 ||
++               (at(end) == '-' && end - i == 1)) &&
++              isLetter(end + 1))) {
++        ++end;
++      }
++      const char16_t next = at(end);
++      const bool closes = next == '.' || next == ',' || next == '!' ||
++                          next == '?' || next == ';' || next == ':';
++      words.AppendElement(
++          MacWord{i, end - i, 0.07 + 0.052 * (end - i) + (closes ? 0.15 : 0)});
++      i = end;
++    } else if (c == '.' || c == '!' || c == '?') {
++      words.AppendElement(MacWord{i, 1, 0.59});
++      ++i;
++    } else if (c == ',' || c == ';' || c == ':') {
++      words.AppendElement(MacWord{i, 1, 0.3});
++      ++i;
++    } else if (c == '(' || c == ')') {
++      words.AppendElement(MacWord{i, 1, 0.08});
++      ++i;
++    } else {
++      ++i;
++    }
++  }
++  if (!words.IsEmpty()) {
++    // It ends with its closing punctuation, or a little after a bare word.
++    const MacWord& last = words.LastElement();
++    const bool closing =
++        last.mLength == 1 &&
++        !nsContentUtils::IsAlphanumeric(aText[last.mIndex]);
++    words.LastElement().mSeconds = closing ? 0.005 : last.mSeconds + 0.24;
++  }
++  return words;
++}
++
++void SpeakLikeMac(nsSpeechTask* aTask, const nsAString& aText, float aRate,
++                  bool aClassic) {
++  using Kind = SilentSpeech::Kind;
++  RefPtr<SilentSpeech> speech = new SilentSpeech(aTask);
++  aTask->DispatchStart();
++  const double speed = MacSpeed(aRate, aClassic);
++  const nsTArray<MacWord> words =
++      aClassic ? ClassicMacWords(aText) : ModernMacWords(aText);
++  // SapiJitter: a uniform draw over the span.
++  double when = aClassic ? 0.074 + SapiJitter(0.035) : 0.3 + SapiJitter(0.05);
++  uint32_t index = 0;
++  for (const MacWord& word : words) {
++    index = word.mIndex;
++    speech->Add(when, Kind::Word, index, word.mLength);
++    when += (word.mSeconds + SapiJitter(0.02)) / speed;
++  }
++  speech->Add(when, Kind::End, index);
++  speech->Play();
++}
++
++}  // namespace
++
+ void nsSynthVoiceRegistry::SpeakImpl(VoiceData* aVoice, nsSpeechTask* aTask,
+                                      const nsAString& aText,
+                                      const float& aVolume, const float& aRate,
+@@ -776,6 +1363,35 @@ void nsSynthVoiceRegistry::SpeakImpl(VoiceData* aVoice, nsSpeechTask* aTask,
         NS_ConvertUTF16toUTF8(aText).get(),
         NS_ConvertUTF16toUTF8(aVoice->mUri).get(), aRate, aPitch));
  
@@ -144,6 +653,16 @@ index e046255242..230b538f8b 100644
 +  // voice.
 +  if (!aVoice->mService) {
 +    aTask->Init();
++    if (MaskConfig::GetSpoofedOS() == MaskConfig::SpoofedOS::Windows) {
++      SpeakLikeSapi(aTask, aText, aRate);
++      return;
++    }
++    if (StringBeginsWith(aVoice->mUri, u"urn:moz-tts:osx:"_ns)) {
++      SpeakLikeMac(aTask, aText, aRate,
++                   FindInReadable(u"com.apple.speech.synthesis."_ns,
++                                  aVoice->mUri));
++      return;
++    }
 +    aTask->DispatchStart();
 +    const float elapsed = static_cast<float>(aText.Length()) / (12.5f * aRate);
 +    RefPtr<nsSpeechTask> task = aTask;
@@ -153,7 +672,7 @@ index e046255242..230b538f8b 100644
 +                               [task, elapsed, length]() {
 +                                 (void)task->DispatchEnd(elapsed, length);
 +                               }),
-+        static_cast<uint32_t>(elapsed * 1000));
++        SpeechDelay(elapsed));
 +    return;
 +  }
 +
@@ -161,7 +680,7 @@ index e046255242..230b538f8b 100644
  
    if (NS_FAILED(aVoice->mService->Speak(aText, aVoice->mUri, aVolume, aRate,
 diff --git a/dom/media/webspeech/synth/nsSynthVoiceRegistry.h b/dom/media/webspeech/synth/nsSynthVoiceRegistry.h
-index 6605d69e96..061cfe6777 100644
+index 6605d69..061cfe6 100644
 --- a/dom/media/webspeech/synth/nsSynthVoiceRegistry.h
 +++ b/dom/media/webspeech/synth/nsSynthVoiceRegistry.h
 @@ -72,6 +72,8 @@ class nsSynthVoiceRegistry final : public nsISynthVoiceRegistry {

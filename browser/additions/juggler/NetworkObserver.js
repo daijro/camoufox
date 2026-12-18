@@ -27,6 +27,9 @@ const StorageStream = CC('@mozilla.org/storagestream;1', 'nsIStorageStream', 'in
 // Cap response storage with 100Mb per tracked tab.
 const MAX_RESPONSE_STORAGE_SIZE = 100 * 1024 * 1024;
 
+// Firefox keeps far fewer pages than this in the bfcache.
+const MAX_DOCUMENT_EXCHANGES = 50;
+
 const pageNetworkSymbol = Symbol('PageNetwork');
 
 export class PageNetwork {
@@ -53,6 +56,47 @@ export class PageNetwork {
     // This is requestId => NetworkRequest map, only contains requests that are
     // awaiting interception action (abort, resume, fulfill) over the protocol.
     this._interceptedRequests = new Map();
+    // requestId => the events told of a request for the page's own document.
+    this._documentExchanges = new Map();
+    helper.on(this, PageNetwork.Events.Request, request => {
+      if (request.cause !== 'TYPE_DOCUMENT')
+        return;
+      this._documentExchanges.set(request.requestId, { request });
+      if (this._documentExchanges.size > MAX_DOCUMENT_EXCHANGES)
+        this._documentExchanges.delete(this._documentExchanges.keys().next().value);
+    });
+    helper.on(this, PageNetwork.Events.Response, response => {
+      const exchange = this._documentExchanges.get(response.requestId);
+      if (exchange)
+        exchange.response = response;
+    });
+    helper.on(this, PageNetwork.Events.RequestFinished, finished => {
+      const exchange = this._documentExchanges.get(finished.requestId);
+      if (exchange)
+        exchange.finished = finished;
+    });
+  }
+
+  // A page that returns from the bfcache asks the network for nothing, and the
+  // driver takes a navigation's response from its request: go_back() had none.
+  // Tells the document's request again, for the navigation that brought it back.
+  replayDocument(navigationId, restoredNavigationId) {
+    const exchange = [...this._documentExchanges.values()].findLast(({ request }) => request.navigationId === navigationId);
+    if (!exchange?.response || !exchange.finished)
+      return;
+    const { requestId: oldId, frameId } = exchange.request;
+    const requestId = `${oldId}-${restoredNavigationId}`;
+    this._documentExchanges.delete(oldId);
+    this._responseStorage.shareResponse(oldId, requestId);
+    this.emit(PageNetwork.Events.Request, {
+      ...exchange.request,
+      requestId,
+      navigationId: restoredNavigationId,
+      isIntercepted: false,
+      redirectedFrom: undefined,
+    }, frameId);
+    this.emit(PageNetwork.Events.Response, { ...exchange.response, requestId, fromCache: true }, frameId);
+    this.emit(PageNetwork.Events.RequestFinished, { ...exchange.finished, requestId }, frameId);
   }
 
   setExtraHTTPHeaders(headers) {
@@ -308,7 +352,7 @@ class NetworkRequest {
       return false;
     let credentials = null;
     if (authInfo.flags & Ci.nsIAuthInformation.AUTH_PROXY) {
-      // Camoufox: answered from the channel's proxy, not its page, so traffic
+      // Camoucat: answered from the channel's proxy, not its page, so traffic
       // no page owns (the push connection a context's proxy carries) can
       // authenticate too.
       const proxy = this._networkObserver._targetRegistry.getProxyInfo(aChannel);
@@ -444,8 +488,12 @@ class NetworkRequest {
     // Turns out webcompat shims might redirect to
     // SimpleChannel, so we get requests from a different channel.
     // See https://github.com/microsoft/playwright/issues/9418#issuecomment-944836244
-    if (aRequest !== this.httpChannel)
+    if (aRequest !== this.httpChannel) {
+      // The non-HTTP redirect has finished, but its original channel is still tracked.
+      this._networkObserver._channelToRequest.delete(this.httpChannel);
+      this._releaseReferences();
       return;
+    }
     try {
       this._originalListener.onStopRequest(aRequest, aStatusCode);
     } catch (e) {
@@ -580,7 +628,7 @@ class NetworkRequest {
       requestStart: this.httpChannel.requestStartTime,
       responseStart: this.httpChannel.responseStartTime,
     };
-    // Camoufox: Page.navigate pre-connects as a typed load does, so a page's
+    // Camoucat: Page.navigate pre-connects as a typed load does, so a page's
     // connection can predate its channel. Report those phases as a reused
     // connection's (0, which the client reads as -1), not as negative times.
     for (const phase of ['domainLookupStart', 'domainLookupEnd', 'connectStart', 'secureConnectionStart', 'connectEnd']) {
@@ -679,7 +727,7 @@ export class NetworkObserver {
         }
         if (this._targetRegistry.shouldBustHTTPAuthCacheForProxy(proxy))
           Services.obs.notifyObservers(null, "net:clear-active-logins");
-        // Camoufox: a SOCKS5 proxy gets its username and password (RFC 1929);
+        // Camoucat: a SOCKS5 proxy gets its username and password (RFC 1929);
         // Firefox takes credentials for SOCKS proxies only.
         if (proxy.type === 'socks' && (proxy.username || proxy.password)) {
           proxyFilter.onProxyFilterResult(protocolProxyService.newProxyInfoWithAuth(
@@ -1048,6 +1096,12 @@ class ResponseStorage {
           break;
       }
     }
+  }
+
+  shareResponse(requestId, otherRequestId) {
+    const response = this._responses.get(requestId);
+    if (response)
+      this._responses.set(otherRequestId, response);
   }
 
   getBase64EncodedResponse(requestId) {

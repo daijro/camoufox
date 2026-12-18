@@ -35,10 +35,10 @@ from typing import List, Optional, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import PushSite, RefusingProxy, resolve_binary, subscribe_to_push, wait_for_push  # noqa: E402
 
-CONTROL_HOST = "control.camoufox.test"
-PUSH_HOST = "push.camoufox.test"
+CONTROL_HOST = "control.camoucat.test"
+PUSH_HOST = "push.camoucat.test"
 SUBSCRIBE_SECONDS = 30
-CREDENTIALS = ("camoufox", "secret")
+CREDENTIALS = ("camoucat", "secret")
 
 
 def launch():

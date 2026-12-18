@@ -1,0 +1,57 @@
+diff --git a/dom/webauthn/WebAuthnHandler.cpp b/dom/webauthn/WebAuthnHandler.cpp
+index 50127a8..9059a44 100644
+--- a/dom/webauthn/WebAuthnHandler.cpp
++++ b/dom/webauthn/WebAuthnHandler.cpp
+@@ -4,6 +4,7 @@
+ 
+ #include "mozilla/dom/WebAuthnHandler.h"
+ 
++#include "MaskConfig.hpp"
+ #include "WebAuthnCoseIdentifiers.h"
+ #include "WebAuthnEnumStrings.h"
+ #include "WebAuthnTransportIdentifiers.h"
+@@ -13,8 +14,10 @@
+ #include "mozilla/BounceTrackingProtection.h"
+ #include "mozilla/dom/AuthenticatorAssertionResponse.h"
+ #include "mozilla/dom/AuthenticatorAttestationResponse.h"
++#include "mozilla/dom/NavigatorManager.h"
+ #include "mozilla/dom/PWebAuthnTransaction.h"
+ #include "mozilla/dom/PublicKeyCredential.h"
++#include "mozilla/dom/RoverfoxStorageManager.h"
+ #include "mozilla/dom/WebAuthenticationBinding.h"
+ #include "mozilla/dom/WebAuthnTransactionChild.h"
+ #include "mozilla/dom/WebAuthnUtil.h"
+@@ -675,6 +678,19 @@ void WebAuthnHandler::Store(const Credential& aCredential,
+   aPromise->MaybeReject(NS_ERROR_DOM_NOT_SUPPORTED_ERR);
+ }
+ 
++// Camoucat: stock macOS always has a platform authenticator
++// (MacOSWebAuthnService::GetIsUVPAA), but only a build signed with Apple's
++// web-browser entitlement gets that service, so this one answered false. A
++// page presented macOS, or no OS on a Mac, is told what stock tells it.
++static bool PresentsMacOS(nsPIDOMWindowInner* aWindow) {
++  const auto os = NavigatorManager::GetSpoofedOS(
++      RoverfoxStorageManager::UserContextId(aWindow));
++  if (os == MaskConfig::SpoofedOS::None) {
++    return MaskConfig::HostOS() == MaskConfig::SpoofedOS::MacOS;
++  }
++  return os == MaskConfig::SpoofedOS::MacOS;
++}
++
+ void WebAuthnHandler::IsUVPAA(const RefPtr<Promise>& aPromise) {
+   if (!MaybeCreateActor()) {
+     aPromise->MaybeReject(NS_ERROR_DOM_OPERATION_ERR);
+@@ -683,11 +699,11 @@ void WebAuthnHandler::IsUVPAA(const RefPtr<Promise>& aPromise) {
+ 
+   mActor->SendRequestIsUVPAA()->Then(
+       GetCurrentSerialEventTarget(), __func__,
+-      [promise = RefPtr{aPromise}](
++      [promise = RefPtr{aPromise}, mac = PresentsMacOS(mWindow)](
+           const PWebAuthnTransactionChild::RequestIsUVPAAPromise::
+               ResolveOrRejectValue& aValue) {
+         if (aValue.IsResolve()) {
+-          promise->MaybeResolve(aValue.ResolveValue());
++          promise->MaybeResolve(mac || aValue.ResolveValue());
+         } else {
+           promise->MaybeReject(NS_ERROR_DOM_NOT_ALLOWED_ERR);
+         }

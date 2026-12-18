@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Camoufox's own suite: leaks, context-vs-browser semantics, and settled decisions.
+"""Camoucat's own suite: leaks, context-vs-browser semantics, and settled decisions.
 
 Everything the Playwright suites cannot ask about. Split in two so the cheap
 half gives fast feedback:
@@ -13,14 +13,14 @@ half gives fast feedback:
                      proves nothing was left behind; checks that a context and a
                      browser mean what the project says they mean.
 
-  --subset gpu       needs a binary and a GPU (CAMOUFOX_GPU names it), so it is
+  --subset gpu       needs a binary and a GPU (CAMOUCAT_GPU names it), so it is
                      not part of "all": headless="virtual-gpu" renders on the
                      card and cleans up after itself.
 
 Run:
     python3 -m ci.run_native --subset rules
     python3 -m ci.run_native --subset browser --binary path/to/camoucat-bin
-    CAMOUFOX_GPU=01:00.0 python3 -m ci.run_native --subset gpu --binary path/to/camoucat-bin
+    CAMOUCAT_GPU=01:00.0 python3 -m ci.run_native --subset gpu --binary path/to/camoucat-bin
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ from typing import Dict, List, Optional
 from . import results
 from ._pytest import parse_junit, run_pytest
 from ._util import REPO_ROOT, RESULTS_DIR, WORK_DIR, run
-from .pw_camoufox_plugin import parse_shard
+from .pw_camoucat_plugin import parse_shard
 
 SUITE_DIR = REPO_ROOT / "browser" / "tests" / "native"
 
@@ -51,7 +51,7 @@ FILES = {
     # that suite rather than after it.
     "growth": ["test_memory_growth.py"],
     # Needs a GPU, which no CI runner has, so "all" leaves it out; run it on a
-    # machine with one, with CAMOUFOX_GPU naming the card.
+    # machine with one, with CAMOUCAT_GPU naming the card.
     "gpu": ["test_gpu_display.py"],
 }
 
@@ -86,9 +86,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     result = results.GateResult(gate=name)
     result.metrics["subset"] = args.subset
 
-    if args.subset == "gpu" and not os.environ.get("CAMOUFOX_GPU", "").strip():
+    if args.subset == "gpu" and not os.environ.get("CAMOUCAT_GPU", "").strip():
         # test_gpu_display.py skips itself without a card, which would pass.
-        result.note("no CAMOUFOX_GPU; the gpu subset needs the card under test named")
+        result.note("no CAMOUCAT_GPU; the gpu subset needs the card under test named")
         result.finish(results.ERROR).save(args.results_dir)
         return 1
 
@@ -98,7 +98,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         else FILES[args.subset]
     )
 
-    # The tests import the installed camoufox driver (.github/actions/driver);
+    # The tests import the installed camoucat driver (.github/actions/driver);
     # the browser half also needs a binary to point at.
     env: dict = {}
     if args.subset != "rules":
@@ -114,7 +114,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             )
             result.finish(results.ERROR).save(args.results_dir)
             return 1
-        env["CAMOUFOX_EXECUTABLE_PATH"] = str(binary.resolve())
+        env["CAMOUCAT_EXECUTABLE_PATH"] = str(binary.resolve())
         result.metrics["binary"] = str(binary)
 
     if shard:
