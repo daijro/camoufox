@@ -35,11 +35,10 @@ this architecture. On v158.0-beta.40 (noised) it fails.
     python browser/tests/playwright/patches/audio-matches-stock.py
 """
 
+import json
 import platform
 import sys
 from pathlib import Path
-
-import orjson
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import launch_kwargs  # noqa: E402
@@ -163,7 +162,7 @@ def released_library_options() -> dict:
     options = launch_options(**launch_kwargs(os="linux", i_know_what_im_doing=True))
     env = options["env"]
     chunks = sorted((int(k.rsplit("_", 1)[1]), k) for k in env if k.startswith("CAMOU_CONFIG_"))
-    config = orjson.loads("".join(env.pop(k) for _, k in chunks))
+    config = json.loads("".join(env.pop(k) for _, k in chunks))
     config["audio:seed"] = OLD_SEED
     # The binary under test's bundle, as launch_options passes it. Without a
     # path, get_env_vars finds its fontconfig in the installed release, and on
