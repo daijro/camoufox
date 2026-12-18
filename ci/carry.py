@@ -9,8 +9,7 @@ main looks for a passing run of the merged pull request's head that recorded
 main's tree, and carries its results instead of re-running them.
 
 The run must still hold the browser it tested (`camoucat-dist`, kept three
-days): the suites a pull request from a fork cannot run, the stealth check,
-run on main against it.
+days): a browser the pull request run built is cached for main from it.
 
 The summary then takes the carried run's results with `--results`. A job
 re-run on the pull request uploads its results again, so the results only the

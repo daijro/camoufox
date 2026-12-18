@@ -2,9 +2,9 @@
 
 The pipeline's job is to run the right suite against the right browser and
 report honestly. These cover Camoucat's own stages and this repository's data
-(the skiplist, ci/sundial.yml, the workflows). The stages shared with Camouwolf
-(sundial redaction, sharding, version resolution, results, the summary) are
-tested where they live, in camoucore's browser-ci/tests.
+(the skiplist, the workflows). The stages shared with Camouwolf (sharding,
+version resolution, results, the summary) are tested where they live, in
+camoucore's browser-ci/tests.
 
 Run:  python3 -m pytest ci/tests -q
 """
@@ -142,11 +142,6 @@ def test_the_gpu_subset_without_a_card_is_an_error(monkeypatch, tmp_path):
     assert run_native.main(["--subset", "gpu", "--results-dir", str(tmp_path)]) == 1
     (record,) = tmp_path.glob("*.json")
     assert json.loads(record.read_text())["status"] == "error"
-
-
-# ---------------------------------------------------------------------------
-# sundial's score-only payload, with cross-OS split out
-# ---------------------------------------------------------------------------
 
 
 # ---------------------------------------------------------------------------
@@ -345,88 +340,6 @@ def test_the_wrapper_still_pins_a_playwright_ceiling():
 
 
 # ---------------------------------------------------------------------------
-# score mode is a requirement, not a preference
-# ---------------------------------------------------------------------------
-
-
-def test_consumers_only_read_published_metric_keys():
-    """Every `metrics[...]` read in the pipeline must name a key redact() emits.
-
-    This is the check that was missing when `redact()` renamed `gated_passed` to
-    `checks_passed`: the redaction tests all passed, because they only ever
-    exercised redact() itself, while its two consumers went on reading the old
-    names -- one raising KeyError on every successful run, the other silently
-    rendering "0/0 in-scope checks passed". Asserting the contract from the
-    consumer side is what catches that, so it is done by reading the source
-    rather than by calling one code path.
-    """
-    import ast
-
-    from ci.run_sundial import _PUBLISHABLE
-
-    # In run_sundial.py every `metrics` is sundial's. summarize.py also folds
-    # shard metrics for the other gates under that name, so there the sundial
-    # reads carry a distinct one.
-    holders = {"run_sundial.py": {"metrics"}, "summarize.py": {"sundial_metrics"}}
-
-    offenders = []
-    for module, names in holders.items():
-        path = CI_ROOT / module
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
-            key = name = None
-            # metrics["x"] -- reads only; `metrics["shards"] = n` is a write.
-            if (
-                isinstance(node, ast.Subscript)
-                and isinstance(node.ctx, ast.Load)
-                and isinstance(node.value, ast.Name)
-                and node.value.id in names
-                and isinstance(node.slice, ast.Constant)
-                and isinstance(node.slice.value, str)
-            ):
-                name, key = node.value.id, node.slice.value
-            # metrics.get("x", ...)
-            elif (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Attribute)
-                and node.func.attr == "get"
-                and isinstance(node.func.value, ast.Name)
-                and node.func.value.id in names
-                and node.args
-                and isinstance(node.args[0], ast.Constant)
-                and isinstance(node.args[0].value, str)
-            ):
-                name, key = node.func.value.id, node.args[0].value
-
-            if key is not None and key not in _PUBLISHABLE:
-                offenders.append(f"{module}: {name}[{key!r}]")
-
-
-    assert not offenders, (
-        "these read a metrics key redact() does not publish, so they will raise "
-        f"KeyError or render a zero: {offenders}"
-    )
-
-
-# ---------------------------------------------------------------------------
-# the stealth-gate kill switch
-# ---------------------------------------------------------------------------
-
-
-def test_sundial_yml_declares_enabled_explicitly():
-    """Whether CI may contact sundial is too important to be implicit.
-
-    Asserting the key is present (rather than that it is false) keeps this test
-    valid either way, while still forcing the decision to be written down.
-    """
-    import yaml
-
-    cfg = yaml.safe_load((CI_ROOT / "sundial.yml").read_text(encoding="utf-8")) or {}
-    assert "enabled" in cfg, "ci/sundial.yml must state `enabled:` one way or the other"
-    assert isinstance(cfg["enabled"], bool), "`enabled:` must be a bool, not a string"
-
-
-# ---------------------------------------------------------------------------
 # the workflow's plumbing -- result files have to survive the round trip
 # ---------------------------------------------------------------------------
 
@@ -500,7 +413,7 @@ def test_required_suites_are_names_a_runner_actually_writes():
         required.update(part for part in line.split() if not part.startswith("$"))
 
     producible = {
-        "build", "build_tester", "patch_guards", "sundial",
+        "build", "build_tester", "patch_guards",
         "patch_guards_spoofing", "patch_guards_automation", "patch_guards_parity",
         "native", "native_rules", "native_browser", "native_growth",
         "playwright", "skiplist_audit",
@@ -698,43 +611,6 @@ def test_zero_attempts_still_runs_the_step_once(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# a category nobody has ruled on is a blind spot, not an "out of scope"
-# ---------------------------------------------------------------------------
-
-
-def test_sundial_yml_names_every_section_sundial_has():
-    """ci/sundial.yml must partition sundial's taxonomy, not sample it.
-
-    sundial's SECTIONS are the `category` every scored entry carries. If the two
-    lists here do not cover all of them, whatever is missing is silently
-    unscored -- the gate would report a pass rate over a slice of the suite and
-    read exactly like a clean run.
-    """
-    import yaml
-
-    cfg = yaml.safe_load((CI_ROOT / "sundial.yml").read_text(encoding="utf-8"))
-    named = {c.lower() for c in cfg["gated_categories"]} | {
-        c.lower() for c in cfg["ungated_categories"]
-    }
-    # sundial 0.5.0, src/lib/engine.js SECTIONS[].label.
-    sundial_sections = {
-        "identity", "security", "js engine", "graphics",
-        "display", "locale", "audio", "cpu", "network",
-    }
-    assert sundial_sections <= named, (
-        f"not scored by either list: {sorted(sundial_sections - named)}"
-    )
-    assert not (named - sundial_sections), (
-        f"named here but not a sundial section: {sorted(named - sundial_sections)}"
-    )
-
-
-# ---------------------------------------------------------------------------
-# CI must not scan under a role that is handed the vectors
-# ---------------------------------------------------------------------------
-
-
-# ---------------------------------------------------------------------------
 # the overlay: our tests must not silently replace upstream's
 # ---------------------------------------------------------------------------
 
@@ -755,11 +631,6 @@ def test_every_camoucat_test_module_is_named_unlike_upstreams():
     assert not (set(ours) & generic), (
         f"{sorted(set(ours) & generic)} shares a name with an upstream module"
     )
-
-
-# ---------------------------------------------------------------------------
-# --explain: a local diagnostic that must stay local
-# ---------------------------------------------------------------------------
 
 
 # ---------------------------------------------------------------------------
@@ -935,7 +806,7 @@ def test_the_workflow_checks_the_fetched_build():
 # ---------------------------------------------------------------------------
 
 
-def _required_suites(browser_changed: str, has_sundial: str) -> set:
+def _required_suites(browser_changed: str) -> set:
     """Run the workflow's own `required=` assembly and report what it produced.
 
     Extracted and executed rather than pattern-matched, because the bug this
@@ -950,7 +821,6 @@ def _required_suites(browser_changed: str, has_sundial: str) -> set:
     end = text.index("python3 -m ci.summarize", start)
     block = text[start:end]
     block = block.replace("${{ needs.resolve.outputs.browser_changed }}", browser_changed)
-    block = block.replace("${{ needs.resolve.outputs.has_sundial }}", has_sundial)
     proc = subprocess.run(
         ["bash", "-c", block + '\necho "$required"'],
         capture_output=True, text=True,
@@ -969,14 +839,14 @@ def test_build_is_required_only_when_the_browser_was_built():
     ci/ and tests/ alike. That is most of them, and it is precisely
     the cheap path this pipeline advertises.
     """
-    assert "build" in _required_suites("true", "false")
-    assert "build" not in _required_suites("false", "false")
+    assert "build" in _required_suites("true")
+    assert "build" not in _required_suites("false")
 
 
 def test_the_browser_suites_are_required_either_way():
     """Fetching instead of building narrows what was compiled, not what is tested."""
     for changed in ("true", "false"):
-        required = _required_suites(changed, "false")
+        required = _required_suites(changed)
         assert {
             "native_rules", "skiplist_audit", "build_tester",
             "playwright", "native_browser", "native_growth",
@@ -984,24 +854,45 @@ def test_the_browser_suites_are_required_either_way():
         } <= required, changed
 
 
-def test_sundial_is_required_only_when_there_is_a_credential():
-    assert "sundial" in _required_suites("true", "true")
-    assert "sundial" not in _required_suites("true", "false")
-
-
 # ---------------------------------------------------------------------------
-# sundial being down is not a verdict about the browser
+# no suite depends on a service outside this repository
 # ---------------------------------------------------------------------------
 
 
-def test_the_workflow_allows_a_skip_only_for_sundial():
-    """A skip is tolerated because sundial is someone else's uptime. Nothing else
-    in this pipeline has that excuse -- every other suite runs on the runner."""
-    text = WORKFLOW.read_text(encoding="utf-8")
-    allowed = re.findall(r"--allow-skip ([^\\\n]*)", text)
-    assert allowed, "the summary step no longer passes --allow-skip"
-    for line in allowed:
-        assert line.split() == ["sundial"], line
+def test_the_workflow_allows_no_suite_to_skip():
+    """Every suite this workflow runs runs on the runner, so none has an outage
+    elsewhere to excuse it. A skip is a failure for all of them."""
+    assert "--allow-skip" not in WORKFLOW.read_text(encoding="utf-8")
+
+
+def test_no_workflow_has_a_stealth_check():
+    """The sundial stealth check was taken out of CI; a private parity harness
+    covers that ground.
+
+    Pinned so it does not come back half-wired: a job, a credential or an
+    output left behind would fail or skip in ways the gate does not expect.
+    """
+    import yaml
+
+    for path in sorted(WORKFLOW.parent.glob("*.yml")):
+        text = path.read_text(encoding="utf-8")
+        assert "sundial" not in yaml.safe_load(text)["jobs"], path.name
+        assert "SUNDIAL_" not in text, path.name
+        assert "sundial" not in text.lower(), path.name
+
+
+def test_every_needs_names_a_job_that_exists():
+    """GitHub rejects the whole workflow file when a `needs:` names a job that
+    was removed, and then no check reports at all."""
+    import yaml
+
+    for path in sorted(WORKFLOW.parent.glob("*.yml")):
+        jobs = yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"]
+        for name, job in jobs.items():
+            needs = job.get("needs", [])
+            needs = [needs] if isinstance(needs, str) else needs
+            missing = set(needs) - set(jobs)
+            assert not missing, f"{path.name}: {name} needs jobs that do not exist: {sorted(missing)}"
 
 
 # ---------------------------------------------------------------------------
@@ -1697,7 +1588,7 @@ def _scope(repo: pathlib.Path, base: str, releases=None, carried: str = "", buil
 
     text = WORKFLOW.read_text(encoding="utf-8")
     start = text.index("        run: |\n          if [ -n \"${{ steps.carry.outputs.run }}\" ]")
-    end = text.index("      - name: May the stealth check run?", start)
+    end = text.index("      - name: Build the shard matrix", start)
     lines = text[start:end].splitlines()[1:]
     block = "\n".join(line[10:] if line.startswith(" " * 10) else line.strip() for line in lines)
     block = block.replace("${{ github.event_name }}", "push" if carried else "pull_request")
@@ -1939,8 +1830,7 @@ def test_every_job_that_imports_the_driver_installs_it_one_way():
         assert not re.search(r"pip install[^\n]*\bcamoucat\b(?!-)|npm (i|install)[^\n]*\bcamoucat\b(?!-)|-e \.*/?python\b",
                              text), f"{path.name} installs the driver itself"
     jobs = yaml.safe_load((CI_ROOT.parent / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8"))["jobs"]
-    for name in ("resolve", "static", "fetch-browser", "patch-guards", "build-tester", "native", "growth",
-                 "sundial"):
+    for name in ("resolve", "static", "fetch-browser", "patch-guards", "build-tester", "native", "growth"):
         assert any(s.get("uses") == "./.github/actions/driver" for s in jobs[name]["steps"]), name
 
 
