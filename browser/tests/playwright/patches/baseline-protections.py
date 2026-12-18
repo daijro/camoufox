@@ -137,7 +137,7 @@ async def main() -> int:
     print("\n=== Win32, canvas placeholder, another GPU ===")
     prefs: Dict[str, Any] = {}
     add_canvas_placeholder(prefs)
-    set_webgpu(prefs, "win", ("Google Inc. (NVIDIA)", "ANGLE (NVIDIA, NVIDIA GeForce GTX 980 Direct3D11 vs_5_0 ps_5_0), or similar"), None)
+    set_webgpu(prefs, "win", ("Google Inc. (NVIDIA)", "ANGLE (NVIDIA, NVIDIA GeForce GTX 980 Direct3D11 vs_5_0 ps_5_0), or similar"))
     covered = await probe(binary, "Win32", prefs)
     random_reads = covered["canvas"][0] != covered["canvas"][1] and renders["Win32"] not in covered["canvas"]
     check(failures, "readback is random", random_reads, True)
