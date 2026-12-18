@@ -163,8 +163,11 @@ def test_the_train_hands_its_promotion_to_the_prereleases_commit(monkeypatch, tm
 
     monkeypatch.setattr(release, "run", fake_run)
     monkeypatch.setattr(release, "require_no_regressions", lambda: None)
+    asked = []
+    monkeypatch.setattr(release, "require_pro", asked.append)
     assert _target(monkeypatch, tmp_path, "schedule", "refs/heads/main") == {
         "train_sha": sha, "train_tag": "v0.5.10"}
+    assert asked == [sha]
 
 
 def test_a_prerelease_is_cut_from_main_only(monkeypatch):
@@ -172,6 +175,106 @@ def test_a_prerelease_is_cut_from_main_only(monkeypatch):
     monkeypatch.setenv("GITHUB_REF", "refs/heads/topic")
     with pytest.raises(SystemExit):
         release.cmd_target(argparse.Namespace())
+
+
+PRO_BETA, PRO_STABLE = release.PRO_STATUS["prerelease"], release.PRO_STATUS["stable"]
+
+
+def _status(context, state, description=""):
+    return {"context": context, "state": state, "description": description}
+
+
+def test_pro_status_is_the_newest_of_its_own_channel(monkeypatch):
+    # GitHub lists statuses newest first.
+    statuses = [_status("other", "failure"), _status(PRO_STABLE, "pending"),
+                _status(PRO_BETA, "success", "ready"), _status(PRO_BETA, "failure")]
+    monkeypatch.setattr(release, "http_json", lambda url, **_: statuses)
+    assert release.pro_status("a" * 40, "prerelease") == ("success", "ready")
+    assert release.pro_status("a" * 40, "stable")[0] == "pending"
+    statuses.clear()
+    assert release.pro_status("a" * 40, "stable")[0] == "missing"
+
+
+def _pro_wait(monkeypatch, states, channel="prerelease", timeout=60):
+    """Run pro-wait against a sequence of states; returns the commits asked about and the sleeps taken."""
+    asked, slept, left = [], [], list(states)
+
+    def status(sha, chan):
+        assert chan == channel
+        asked.append(sha)
+        return (left.pop(0) if len(left) > 1 else left[0]), ""
+
+    monkeypatch.delenv("WITHOUT_PRO", raising=False)
+    monkeypatch.setattr(release, "_head", lambda: "a" * 40)
+    monkeypatch.setattr(release, "browser_commit", lambda root=None: "c" * 40)
+    monkeypatch.setattr(release, "pro_status", status)
+    monkeypatch.setattr(release.time, "sleep", slept.append)
+    release.cmd_pro_wait(argparse.Namespace(channel=channel, timeout_minutes=timeout, poll_seconds=1))
+    return asked, slept
+
+
+def test_a_release_waits_for_pro(monkeypatch):
+    asked, slept = _pro_wait(monkeypatch, ["missing", "pending", "success"])
+    assert asked == ["a" * 40] * 3 and len(slept) == 2
+
+
+def test_a_promotion_asks_about_the_commit_its_browser_was_built_from(monkeypatch):
+    """A library-only prerelease is cut from a later commit than its browser, which Pro never built."""
+    assert _pro_wait(monkeypatch, ["success"], channel="stable")[0] == ["c" * 40]
+
+
+@pytest.mark.parametrize("state, timeout", [
+    ("failure", 60), ("error", 60), ("pending", 0), ("missing", 0)])
+def test_nothing_is_released_when_pro_fails_or_never_reports(monkeypatch, state, timeout):
+    with pytest.raises(SystemExit):
+        _pro_wait(monkeypatch, [state], timeout=timeout)
+
+
+def test_a_release_without_pro_takes_a_reason(monkeypatch):
+    def never(*_):
+        raise AssertionError("asked for Pro's status")
+
+    monkeypatch.setattr(release, "pro_status", never)
+    args = argparse.Namespace(channel="stable", timeout_minutes=0, poll_seconds=0)
+    monkeypatch.setenv("WITHOUT_PRO", "CVE fix")
+    assert release.cmd_pro_wait(args) == 0
+    monkeypatch.setenv("WITHOUT_PRO", "  ")  # blank is no reason: it waits for Pro as usual
+    monkeypatch.setattr(release, "browser_commit", lambda root=None: "c" * 40)
+    with pytest.raises(AssertionError):
+        release.cmd_pro_wait(args)
+
+
+@pytest.mark.parametrize("tags, commit", [
+    ("v0.5.10b3\nv159.0-beta.44", "b" * 40),  # the browser was built from this commit
+    ("v0.5.10b3", "c" * 40),                   # only the library changed: an earlier one
+])
+def test_the_train_tags_nothing_until_pro_is_ready(monkeypatch, tags, commit):
+    state, asked = ["pending"], []
+
+    def status(sha, channel):
+        asked.append((sha, channel))
+        return state[0], ""
+
+    monkeypatch.setattr(release, "run", lambda cmd, **_: argparse.Namespace(stdout=tags, ok=True))
+    monkeypatch.setattr(release, "browser_commit", lambda root=None: "c" * 40)
+    monkeypatch.setattr(release, "pro_status", status)
+    with pytest.raises(SystemExit):
+        release.require_pro("b" * 40)
+    state[0] = "success"
+    release.require_pro("b" * 40)
+    assert asked == [(commit, "stable")] * 2
+
+
+def test_no_publishing_job_runs_before_pro_is_ready():
+    """Every job that makes something public needs `pro` to have passed, itself or through a job that
+    does; a library-only cut publishes no browser, so it has no Pro release to wait for."""
+    jobs = yaml.safe_load((release.REPO_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))["jobs"]
+    for name in ("publish-browser", "promote-browser"):
+        assert "pro" in jobs[name]["needs"], name
+        assert "needs.pro.result == 'success'" in jobs[name]["if"], name
+    for name in ("publish-pypi", "publish-npm"):
+        assert "needs.plan.outputs.build_browser != 'true' || needs.publish-browser.result == 'success'" in jobs[name]["if"]
+        assert "needs.promote-browser.result" in jobs[name]["if"], name
 
 
 def test_the_gate_check_is_found_when_release_yml_runs_the_tests():
@@ -372,11 +475,11 @@ def test_no_wrapper_is_published_against_an_unreleased_driver(tmp_path):
 PUBLISHING = {"build-library", "promote-browser", "publish-pypi", "publish-npm"}
 CHANNELS = {
     "prerelease": ({"promote-browser", "hand-off", "cut"},
-                   {"build-browser", "publish-browser", "build-library", "publish-pypi",
+                   {"build-browser", "pro", "publish-browser", "build-library", "publish-pypi",
                     "publish-npm", "tag-library"}),
     "stable": ({"tests", "build-browser", "publish-browser", "tag-library", "hand-off", "cut"},
-               {"plan", *PUBLISHING}),
-    "train": ({"tests", "build-browser", "publish-browser", "tag-library", *PUBLISHING},
+               {"plan", "pro", *PUBLISHING}),
+    "train": ({"tests", "build-browser", "pro", "publish-browser", "tag-library", *PUBLISHING},
               {"plan", "hand-off", "cut"}),
 }
 

@@ -48,6 +48,7 @@ build's working tree. Rebuilding from the tag with `set-build` reproduces it.
     python3 -m ci.release lib-diff --channel C --wheel W --tarball T --py-version V --npm-version V
     python3 -m ci.release promote                 # paired browser -> stable, latest
     python3 -m ci.release check-promotable --tag vX.Y.Z
+    python3 -m ci.release pro-wait --channel C    # wait until Camoucat Pro is ready to ship with this release
     python3 -m ci.release tested                  # passed=true when the gate passed on HEAD
 """
 
@@ -59,6 +60,8 @@ import json
 import os
 import re
 import sys
+import tempfile
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, List, Optional, Sequence, Tuple
@@ -91,6 +94,12 @@ GATE_CHECK = "All tests passed"
 
 # An open issue with this label holds the train's promotion.
 REGRESSION_LABEL = "regression"
+
+# Camoucat Pro ships with every browser release. Its pipeline (private) builds it
+# from the same browser sources, and reports on the commit as a commit status:
+# pending while it builds, failure, or success once its package is uploaded and
+# only has to be switched on.
+PRO_STATUS = {"prerelease": "Camoucat Pro (beta)", "stable": "Camoucat Pro (stable)"}
 
 STABLE_TAG = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 # Every published library version is tagged: vX.Y.Z, or vX.Y.ZbN for a
@@ -564,6 +573,81 @@ def require_no_regressions() -> None:
             + ", ".join(f"#{i['number']}" for i in issues))
 
 
+def require_pro(sha: str) -> None:
+    """Pro's stable build is ready for the browser the library prerelease at `sha` pairs with.
+
+    Checked before the stable tag is made: a tag that then waited for Pro would
+    name a release that does not exist.
+    """
+    tags = run(["git", "tag", "--points-at", sha], cwd=REPO_ROOT, check=True).stdout.split()
+    commit = sha
+    if not any(_BROWSER_TAG.match(t) for t in tags):
+        # Only the library changed in that cut: its browser was built from an earlier commit.
+        with tempfile.TemporaryDirectory() as tmp:
+            run(["git", "worktree", "add", "--detach", tmp, sha], cwd=REPO_ROOT, check=True)
+            try:
+                commit = browser_commit(Path(tmp))
+            finally:
+                run(["git", "worktree", "remove", "--force", tmp], cwd=REPO_ROOT)
+    state, why = pro_status(commit, "stable")
+    if state != "success":
+        die(f"not promoting: Camoucat Pro is not ready on {commit[:10]} ({state}: {why}), and both are released together")
+
+
+def pro_status(sha: str, channel: str) -> Tuple[str, str]:
+    """(success | failure | error | pending | missing, description) Pro's pipeline reported on this commit."""
+    for page in range(1, 11):
+        # Newest first, so the first of a context is its current state.
+        batch = http_json(f"https://api.github.com/repos/{repo_name()}/commits/{sha}/statuses"
+                          f"?per_page=100&page={page}", headers=gh_headers())
+        for status in batch:
+            if status["context"] == PRO_STATUS[channel]:
+                return status["state"], status.get("description") or ""
+        if len(batch) < 100:
+            break
+    return "missing", "its pipeline has not reported on this commit"
+
+
+def browser_commit(root: Path = REPO_ROOT) -> str:
+    """The commit the browser release paired with this tree was built from: the one Pro reports on."""
+    pairing = find_paired(github_releases(repo_name()), root)
+    if not pairing.release:
+        die(f"no browser release was built from these sources: {pairing.why}")
+    found = release_manifest(pairing.release)
+    if not found or not found.get("commit"):
+        die(f"{pairing.release['tag_name']}'s {MANIFEST_ASSET} names no commit")
+    return found["commit"]
+
+
+def cmd_pro_wait(args: argparse.Namespace) -> int:
+    """Nothing is published until Camoucat Pro is ready to ship from the same browser sources.
+
+    A failure stops the release at once. So does running out of time, because a
+    job may run for six hours and Pro's build can take longer: re-running the
+    failed jobs then picks the release up where it stopped.
+    """
+    reason = os.environ.get("WITHOUT_PRO", "").strip()
+    if reason:
+        log(f"releasing without Camoucat Pro: {reason}", level="WARN")
+        return 0
+    sha = _head() if args.channel == "prerelease" else browser_commit()
+    deadline = time.monotonic() + args.timeout_minutes * 60
+    said = None
+    while True:
+        state, why = pro_status(sha, args.channel)
+        if (state, why) != said:
+            log(f"{PRO_STATUS[args.channel]} on {sha[:10]}: {state}: {why}")
+            said = (state, why)
+        if state == "success":
+            return 0
+        if state in ("failure", "error"):
+            die(f"Camoucat Pro failed on {sha[:10]} ({why}). Both are released together or neither is: "
+                "once it passes, re-run this run's failed jobs.")
+        if time.monotonic() >= deadline:
+            die(f"Camoucat Pro is not ready on {sha[:10]} ({why}). Once it is, re-run this run's failed jobs.")
+        time.sleep(args.poll_seconds)
+
+
 def cmd_target(_: argparse.Namespace) -> int:
     """The commit this run releases and, for a promotion, the stable tag it gets.
 
@@ -592,6 +676,7 @@ def cmd_target(_: argparse.Namespace) -> int:
     prerelease, tag = found
     require_no_regressions()
     sha = run(["git", "rev-list", "-n", "1", prerelease], cwd=REPO_ROOT, check=True).stdout.strip()
+    require_pro(sha)
     log(f"handing {prerelease} ({sha[:10]}) to its own workflow to promote as {tag}")
     set_output("train_sha", sha)
     set_output("train_tag", tag)
@@ -923,6 +1008,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.set_defaults(fn=cmd_lib_plan)
     p = sub.add_parser("check-promotable"); p.add_argument("--tag", required=True)
     p.set_defaults(fn=cmd_check_promotable)
+    p = sub.add_parser("pro-wait"); p.add_argument("--channel", choices=sorted(PRO_STATUS), required=True)
+    p.add_argument("--timeout-minutes", type=float, default=340)
+    p.add_argument("--poll-seconds", type=float, default=60)
+    p.set_defaults(fn=cmd_pro_wait)
     sub.add_parser("tested").set_defaults(fn=cmd_tested)
     p = sub.add_parser("stamp"); p.add_argument("--browser-tag", required=True)
     p.add_argument("--py-version"); p.add_argument("--npm-version")
