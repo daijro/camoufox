@@ -1,0 +1,15 @@
+diff --git a/toolkit/modules/UpdateUtils.sys.mjs b/toolkit/modules/UpdateUtils.sys.mjs
+index cfc07ab..9da4dd5 100644
+--- a/toolkit/modules/UpdateUtils.sys.mjs
++++ b/toolkit/modules/UpdateUtils.sys.mjs
+@@ -79,7 +79,9 @@ export var UpdateUtils = {
+           replacement = Services.appinfo.name;
+           break;
+         case "VERSION":
+-          replacement = Services.appinfo.version;
++          // The Firefox version this build is: the update server knows no
++          // other, and answers 400 to an application version with a suffix.
++          replacement = Services.appinfo.platformVersion;
+           break;
+         case "BUILD_ID":
+           replacement = Services.appinfo.appBuildID;
