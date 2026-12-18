@@ -20,10 +20,10 @@ index 728fa98..8ebf975 100644
      attribs.push_back(LOCAL_EGL_RENDERABLE_TYPE);
      attribs.push_back(LOCAL_EGL_OPENGL_ES2_BIT);
 diff --git a/gfx/thebes/gfxPlatform.cpp b/gfx/thebes/gfxPlatform.cpp
-index 9385c82..617c69f 100644
+index 9385c82..177fd03 100644
 --- a/gfx/thebes/gfxPlatform.cpp
 +++ b/gfx/thebes/gfxPlatform.cpp
-@@ -2385,7 +2385,26 @@ void gfxPlatform::InitCompositorAccelerationPrefs() {
+@@ -2385,7 +2385,25 @@ void gfxPlatform::InitCompositorAccelerationPrefs() {
                           "Acceleration blocked by safe-mode",
                           "FEATURE_FAILURE_COMP_SAFEMODE"_ns);
    }
@@ -32,9 +32,9 @@ index 9385c82..617c69f 100644
 +  // does: hardware WebRender into an offscreen framebuffer
 +  // (RenderCompositorHeadlessGL), which accelerated canvas, WebGPU and video
 +  // decoding need. macOS and Windows name the GPU themselves and the blocklist
-+  // judges it as it does headed; on Linux it is the one the launcher gave a
-+  // display-less browser (CAMOU_HEADLESS_RENDER_NODE, see
-+  // widget/gtk/GfxInfo.cpp).
++  // judges it as it does headed; on Linux it is the one the launcher named
++  // (CAMOU_HEADLESS_RENDER_NODE, see widget/gtk/GfxInfo.cpp), with or without a
++  // display, which a headless browser never opens.
 +  bool headlessGpu = false;
 +#if defined(XP_MACOSX) || defined(XP_WIN)
 +  headlessGpu = true;
@@ -44,8 +44,7 @@ index 9385c82..617c69f 100644
 +  nsCString probedNode;
 +  (void)gfxInfo->GetDrmRenderDevice(probedNode);
 +  const char* renderNode = PR_GetEnv("CAMOU_HEADLESS_RENDER_NODE");
-+  headlessGpu = renderNode && *renderNode && !PR_GetEnv("DISPLAY") &&
-+                !PR_GetEnv("WAYLAND_DISPLAY");
++  headlessGpu = renderNode && *renderNode;
 +#endif
 +  if (IsHeadless() && !headlessGpu) {
      feature.ForceDisable(FeatureStatus::Blocked,
