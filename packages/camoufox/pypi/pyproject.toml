@@ -20,6 +20,7 @@ dependencies = ["camoucat>=0.5.10"]
 
 [project.optional-dependencies]
 geoip = ["camoucat[geoip]>=0.5.10"]
+pro = ["camoucat[pro]>=0.5.10"]
 
 [project.scripts]
 camoufox = "camoucore.camoufox.__main__:cli"
