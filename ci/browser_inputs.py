@@ -109,20 +109,21 @@ _FILES = re.compile(r"^FINAL_TARGET_FILES\.([\w.]+)\s*\+=\s*\[(.*?)\]", re.M | r
 _STRING = re.compile(r'"([^"]+)"')
 
 
-def resource_entries(root: Optional[Path] = None) -> Dict[str, str]:
-    """{repo-relative source: path inside the built dist}, straight from moz.build.
+def resource_entries(root: Optional[Path] = None) -> Dict[str, List[str]]:
+    """{repo-relative source: [paths inside the built dist]}, straight from moz.build.
 
     FINAL_TARGET_FILES installs each file under its own name in the directory
     the attribute path names: `FINAL_TARGET_FILES.modules.juggler.content`
-    puts `content/main.js` at `dist/bin/modules/juggler/content/main.js`.
+    puts `content/main.js` at `dist/bin/modules/juggler/content/main.js`. One
+    source may be installed into more than one directory.
     """
     root = root or REPO_ROOT
     text = (root / MOZ_BUILD).read_text(encoding="utf-8")
-    entries: Dict[str, str] = {}
+    entries: Dict[str, List[str]] = {}
     for target, body in _FILES.findall(text):
         directory = target.replace(".", "/")
         for source in _STRING.findall(body):
-            entries[str(JUGGLER / source)] = f"{directory}/{Path(source).name}"
+            entries.setdefault(str(JUGGLER / source), []).append(f"{directory}/{Path(source).name}")
     return entries
 
 
@@ -208,11 +209,12 @@ def overlay(dist_bin: Path, root: Optional[Path] = None) -> List[str]:
     """
     root = root or REPO_ROOT
     written = []
-    for source, destination in sorted(resource_entries(root).items()):
-        target = dist_bin / destination
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(root / source, target)
-        written.append(destination)
+    for source, destinations in sorted(resource_entries(root).items()):
+        for destination in destinations:
+            target = dist_bin / destination
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(root / source, target)
+            written.append(destination)
     return written
 
 
@@ -233,8 +235,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         for rel in native_inputs():
             print(rel)
     if args.resources:
-        for source, destination in sorted(resource_entries().items()):
-            print(f"{source} -> {destination}")
+        for source, destinations in sorted(resource_entries().items()):
+            for destination in destinations:
+                print(f"{source} -> {destination}")
     if args.overlay:
         written = overlay(args.overlay)
         print(f"overlaid {len(written)} resource(s) onto {args.overlay}")
