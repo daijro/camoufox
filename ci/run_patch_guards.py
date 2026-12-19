@@ -156,6 +156,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "stock-parity-probes",
         "system-font-size-windows",
         "tracking-protection-lists",
+        "update-url-firefox-version",
         "viewport-no-rdm",
         "virtual-display-window-visible",
         "webauthn-uvpaa-macos",
