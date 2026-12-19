@@ -100,6 +100,7 @@ GROUPS: Dict[str, Tuple[str, ...]] = {
         "noop-mousemove-deadlock",
         "occluded-window-active",
         "pointer-lock-offscreen",
+        "route-web-socket-isolated",
         "screencast-follows-scroll",
         "screenshot-canvas-release",
         "socks5-proxy-auth",

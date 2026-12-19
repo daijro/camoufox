@@ -8,7 +8,7 @@ const {AddonManager} = ChromeUtils.importESModule("resource://gre/modules/AddonM
 const {XPIProvider} = ChromeUtils.importESModule("resource://gre/modules/addons/XPIProvider.sys.mjs");
 const {TargetRegistry} = ChromeUtils.importESModule("resource://gre/modules/juggler/TargetRegistry.js");
 const {Helper} = ChromeUtils.importESModule('resource://gre/modules/juggler/Helper.js');
-const {PageHandler} = ChromeUtils.importESModule("resource://gre/modules/juggler/protocol/PageHandler.js");
+const {PageHandler, rejectWebSocketRouteBinding, rejectWebSocketRouteInitScripts} = ChromeUtils.importESModule("resource://gre/modules/juggler/protocol/PageHandler.js");
 const {AppConstants} = ChromeUtils.importESModule("resource://gre/modules/AppConstants.sys.mjs");
 
 const helper = new Helper();
@@ -267,10 +267,12 @@ export class BrowserHandler {
   }
 
   async ['Browser.setInitScripts']({browserContextId, scripts}) {
+    rejectWebSocketRouteInitScripts(scripts);
     await this._targetRegistry.browserContextForId(browserContextId).setInitScripts(scripts);
   }
 
   async ['Browser.addBinding']({browserContextId, worldName, name, script}) {
+    rejectWebSocketRouteBinding(name);
     await this._targetRegistry.browserContextForId(browserContextId).addBinding(worldName, name, script);
   }
 
