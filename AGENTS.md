@@ -40,8 +40,7 @@ is in it, and they will not ask what a file was for.
   logs, debug logging, commented-out code, dead code, placeholder text, stub
   docs, or `TODO`s left as notes to self.
 - **Nothing private reaches this repo.** That includes proprietary results,
-  private repo names, and per-vector stealth detail. `ci/run_sundial.py` reports
-  a grade and a count; the vectors never leave that module.
+  private repo names, and per-vector stealth detail.
 - Write commits and PR titles for a stranger reading them in a year.
 - **Documentation is never stale.** Update the README, `docs/` and the package
   READMEs in the same pull request as the code that changed them, never
@@ -221,8 +220,6 @@ change while you work:
   in `ci/skiplist.yml`, with its reason.
 - **Tests against an unpackaged build** need `make -C browser stage-fonts` first.
   Without it the browser has no content fonts.
-- **The stealth grade** (`ci/run_sundial.py`) reports a letter and a count, never
-  the individual vectors.
 
 ---
 
@@ -269,7 +266,7 @@ this section in step with the launcher options.
 - **`InvalidIP`** is raised when the public-IP or proxy exit-IP lookup fails, or when `webrtc_ip` is not a valid IPv4/IPv6 address. Pass `webrtc_ip`, `timezone_id`, `locale` and `geolocation` to `NewContext` to skip the lookup.
 - **`InvalidProxy`** means the proxy `server` string could not be parsed.
 - **`UnknownIPLocation`**: the IP is not in the GeoIP database; pass `locale` and set coordinates another way.
-- **Version ceilings:** Playwright below 1.63; Node.js 22.15 or newer.
+- **Version ceilings:** Playwright below 1.63; Node.js 20 or newer.
 - **Each package release is paired with one browser build.** `camoucat set` overrides it (with a warning at launch), the `browser` option overrides it for one launch, and `camoucat set --release` restores it.
 - **`browser` and `executable_path` are exclusive**: passing `browser` with `executable_path`, or while `CAMOUCAT_EXECUTABLE_PATH` is set, raises `ValueError`.
 - **Canvas is not noised on the host's OS**: the identity claims the host's GPU or software renderer (`llvmpipe` on Linux), and the canvas hash is stable per machine. An identity on another OS, or claiming a GPU that is not the host's (`webgl_config`, a preset's GPU, or a host GPU BrowserForge never recorded), gets `privacy.resistFingerprinting`'s random canvas readback (as in LibreWolf), with a `LeakWarning`; `canvas_noise=True`/`False` forces it. It is per browser: contexts of a browser without it claim the host's OS and GPU, and `NewContext` raises for another OS or GPU.

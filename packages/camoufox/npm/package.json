@@ -35,7 +35,7 @@
     "url": "https://github.com/daijro/camoucat/issues"
   },
   "engines": {
-    "node": ">= 22.15"
+    "node": ">= 20"
   },
   "license": "MIT"
 }
