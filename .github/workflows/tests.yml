@@ -550,7 +550,7 @@ jobs:
           from ci.browser_inputs import resource_entries
           r = results.GateResult(gate='build')
           r.metrics['from_cache'] = True
-          r.metrics['resources_overlaid'] = len(resource_entries())
+          r.metrics['resources_overlaid'] = sum(map(len, resource_entries().values()))
           r.metrics['cache_key'] = '''${{ steps.prebuilt.outputs.cache-primary-key }}'''
           r.note('restored a browser whose compiled half was built from identical '
                  'sources, and laid this branch\\'s resources over it; nothing was compiled')

@@ -1163,9 +1163,9 @@ def test_juggler_moz_build_is_read_not_guessed():
     from ci.browser_inputs import resource_entries
 
     entries = resource_entries()
-    assert entries["browser/additions/juggler/TargetRegistry.js"] == "modules/juggler/TargetRegistry.js"
-    assert entries["browser/additions/juggler/content/FrameTree.js"] == "modules/juggler/content/FrameTree.js"
-    assert entries["browser/additions/juggler/content/JugglerFrameChild.sys.mjs"] == "modules/juggler/JugglerFrameChild.sys.mjs"
+    assert entries["browser/additions/juggler/TargetRegistry.js"] == ["modules/juggler/TargetRegistry.js"]
+    assert entries["browser/additions/juggler/content/FrameTree.js"] == ["modules/juggler/content/FrameTree.js"]
+    assert entries["browser/additions/juggler/content/JugglerFrameChild.sys.mjs"] == ["modules/juggler/JugglerFrameChild.sys.mjs"]
 
 
 def _fake_repo(tmp_path):
@@ -1247,6 +1247,24 @@ def test_the_overlay_writes_where_moz_build_says(tmp_path):
         "modules/juggler/content/FrameTree.js",
     ]
     assert (dist / "modules/juggler/content/FrameTree.js").read_text() == "new js\n"
+
+
+def test_the_overlay_writes_every_destination_of_one_source(tmp_path):
+    """moz.build may install one file into two directories. Writing only one
+    would leave the other stale, and the native hash does not cover it."""
+    from ci.browser_inputs import overlay
+
+    root = _fake_repo(tmp_path)
+    jug = root / "browser" / "additions" / "juggler"
+    (jug / "moz.build").write_text(
+        'FINAL_TARGET_FILES.modules.juggler += ["Helper.js"]\n'
+        'FINAL_TARGET_FILES.modules.juggler.content += ["Helper.js"]\n'
+    )
+    (jug / "Helper.js").write_text("new js\n")
+    dist = tmp_path / "bin"
+    assert sorted(overlay(dist, root)) == ["modules/juggler/Helper.js", "modules/juggler/content/Helper.js"]
+    assert (dist / "modules/juggler/Helper.js").read_text() == "new js\n"
+    assert (dist / "modules/juggler/content/Helper.js").read_text() == "new js\n"
 
 
 def test_the_overlay_runs_only_on_a_hit_and_before_the_upload():
