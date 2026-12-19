@@ -25,7 +25,7 @@
     "LICENSE"
   ],
   "dependencies": {
-    "camoucore": "0.8.3"
+    "camoucore": "0.9.0"
   },
   "peerDependencies": {
     "playwright-core": "<1.63"
@@ -48,7 +48,7 @@
     "url": "https://github.com/daijro/camoucat/issues"
   },
   "engines": {
-    "node": ">= 22.15"
+    "node": ">= 20"
   },
   "license": "MIT",
   "publishConfig": {

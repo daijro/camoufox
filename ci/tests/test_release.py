@@ -320,7 +320,7 @@ def test_the_checked_in_wrapper_is_unpinned_and_pins_one_exact_camoucore():
     assert re.fullmatch(r"\d+\.\d+\.\d+(-beta\.\d+)?", release.driver_version())
     # Both extras' lines name camoucore itself, not a renamed or second package.
     pyproject = release.PYPROJECT.read_text()
-    assert re.findall(r'"(camoucore[^"=]*)==', pyproject) == ["camoucore", "camoucore[geoip]"]
+    assert re.findall(r'"(camoucore[^"=]*)==', pyproject) == ["camoucore", "camoucore[geoip]", "camoucore[pro]"]
 
 
 @pytest.mark.parametrize("py, npm, why", [

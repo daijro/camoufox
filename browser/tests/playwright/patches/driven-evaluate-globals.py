@@ -96,7 +96,20 @@ def same_input(page):
     page.locator("#in").fill("x")
 
 
-def globals_of(binary, server, url, driven):
+def one_identity():
+    """One drawn identity for both runs.
+
+    Two launches draw two identities, and what a window defines follows the
+    identity: one with a touchscreen has Touch, TouchEvent and TouchList, one
+    without does not. Compared across two draws, that difference would be
+    blamed on the driver's work.
+    """
+    from camoucat.fingerprints import generate_fingerprint
+
+    return generate_fingerprint(os="linux")
+
+
+def globals_of(binary, server, url, driven, fingerprint):
     from camoucat.sync_api import Camoucat
 
     from camoucat import DefaultAddons
@@ -109,6 +122,7 @@ def globals_of(binary, server, url, driven):
     # Location and DOMRectList on the page's window at whatever point the
     # input has reached by then. Off in both runs, so neither races the input.
     with Camoucat(executable_path=str(binary), headless=True, os="linux",
+                  fingerprint=fingerprint, i_know_what_im_doing=True,
                   exclude_addons=[DefaultAddons.UBO],
                   firefox_user_prefs={"reader.parse-on-load.enabled": False}) as browser:
         page = browser.new_page()
@@ -129,8 +143,9 @@ def main() -> int:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_address[1]}/"
     try:
-        alone = globals_of(binary, server, url, False)
-        driven = globals_of(binary, server, url, True)
+        fingerprint = one_identity()
+        alone = globals_of(binary, server, url, False, fingerprint)
+        driven = globals_of(binary, server, url, True, fingerprint)
     finally:
         server.shutdown()
     if alone is None or driven is None:

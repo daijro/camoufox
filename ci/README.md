@@ -55,7 +55,7 @@ the static job's `python3 -m ci.check_no_driver` fails a pull request that adds
 `python/`, `typescript/`, any `camoucat/` module but its `__init__.py` (camoucore's
 `wrapper-init.py`, byte for byte) and `__main__.py`, or Python or TypeScript
 outside `browser/`, `ci/`, `.github/` and `packages/camoufox/`. It also fails a test that imports
-`camoucat.<module>` for a module camoucore.camoucat does not have: core modules such as `virtdisplay`, `fpgen_model` and `_warnings` are
+`camoucat.<module>` for a module camoucore.camoucat does not have: core modules such as `virtdisplay`, `browserforge_model` and `_warnings` are
 `camoucore.<module>`.
 
 What this repository still releases is the `camoucat` package on PyPI and npm,

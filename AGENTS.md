@@ -57,7 +57,7 @@ is in it, and they will not ask what a file was for.
   Fail loudly instead.
 - **Check real data before inventing a value.** Every spoofed value must be
   something a real device reports. Take it from the recorded distributions
-  (fpgen, the driver's data files in camoucore), not from memory.
+  (BrowserForge, the driver's data files in camoucore), not from memory.
 - **Read the provider's docs** before writing against a third-party API or a
   Firefox internal. Never infer an endpoint, pref or field from memory.
 - **Comments say why, in a sentence or two.** Simple code needs none. A longer
@@ -266,8 +266,8 @@ this section in step with the launcher options.
 - **`InvalidIP`** is raised when the public-IP or proxy exit-IP lookup fails, or when `webrtc_ip` is not a valid IPv4/IPv6 address. Pass `webrtc_ip`, `timezone_id`, `locale` and `geolocation` to `NewContext` to skip the lookup.
 - **`InvalidProxy`** means the proxy `server` string could not be parsed.
 - **`UnknownIPLocation`**: the IP is not in the GeoIP database; pass `locale` and set coordinates another way.
-- **Version ceilings:** Playwright below 1.63; Node.js 22.15 or newer.
+- **Version ceilings:** Playwright below 1.63; Node.js 20 or newer.
 - **Each package release is paired with one browser build.** `camoucat set` overrides it (with a warning at launch), the `browser` option overrides it for one launch, and `camoucat set --release` restores it.
 - **`browser` and `executable_path` are exclusive**: passing `browser` with `executable_path`, or while `CAMOUCAT_EXECUTABLE_PATH` is set, raises `ValueError`.
-- **Canvas is not noised on the host's OS**: the identity claims the host's GPU or software renderer (`llvmpipe` on Linux), and the canvas hash is stable per machine. An identity on another OS, or claiming a GPU that is not the host's (`webgl_config`, a preset's GPU, or a host GPU fpgen never recorded), gets `privacy.resistFingerprinting`'s random canvas readback (as in LibreWolf), with a `LeakWarning`; `canvas_noise=True`/`False` forces it. It is per browser: contexts of a browser without it claim the host's OS and GPU, and `NewContext` raises for another OS or GPU.
+- **Canvas is not noised on the host's OS**: the identity claims the host's GPU or software renderer (`llvmpipe` on Linux), and the canvas hash is stable per machine. An identity on another OS, or claiming a GPU that is not the host's (`webgl_config`, a preset's GPU, or a host GPU BrowserForge never recorded), gets `privacy.resistFingerprinting`'s random canvas readback (as in LibreWolf), with a `LeakWarning`; `canvas_noise=True`/`False` forces it. It is per browser: contexts of a browser without it claim the host's OS and GPU, and `NewContext` raises for another OS or GPU.
 - **A Windows launch on another host is Windows for every context.** The Windows CRT math, the Windows keyboard (GTK only: on a macOS host just the editor caret style), the behaviour prefs and the scrollbars (docs/HOST-PARITY.md) are prefs and launch config, so they belong to the browser, not the context. A `macos` or `linux` context on that browser has them too; a Windows context on a browser launched as macOS or Linux has the host's. `NewContext` does not refuse either, because a launch without `os` draws its OS, and the refusal would depend on that draw. To mix OSes, pass `os` at launch for the one whose behaviour matters, or use one browser per OS.

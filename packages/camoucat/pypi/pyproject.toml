@@ -14,7 +14,7 @@
 #     same sources as this package. The checked-in copy is `{}` (unpinned);
 #     .github/workflows/release.yml stamps it (ci/release.py stamp).
 #
-# Keep the two camoucore pins below and the one in ../npm/package.json the same
+# Keep the three camoucore pins below and the one in ../npm/package.json the same
 # version (ci/release.py checks). Launcher changes go to camoucore, not here.
 #
 # `camoufox`, the name before Camoucat, is a package of its own
@@ -44,12 +44,16 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    "camoucore==0.8.3",
+    "camoucore==0.9.0",
 ]
 
 [project.optional-dependencies]
 geoip = [
-    "camoucore[geoip]==0.8.3",
+    "camoucore[geoip]==0.9.0",
+]
+# Camoucat Pro: synced profiles and `camoucat fetch pro`.
+pro = [
+    "camoucore[pro]==0.9.0",
 ]
 
 [project.scripts]

@@ -1,7 +1,7 @@
 """
 An OffscreenCanvas offers WebGL2 exactly when a canvas element does.
 
-A device fpgen recorded without WebGL2 (the Windows WARP software renderer,
+A device BrowserForge recorded without WebGL2 (the Windows WARP software renderer,
 the resistFingerprinting mask) is launched with webgl.enable-webgl2 off, and a
 canvas element then has no WebGL2 context. OffscreenCanvas never read that
 pref: getContext('webgl2') there returned a context with the device's spoofed
@@ -31,8 +31,19 @@ const offscreen = !!new OffscreenCanvas(16, 16).getContext('webgl2');
 document.body.dataset.r = JSON.stringify({element, offscreen});
 </script></body>"""
 
-WARP = ("Google Inc. (Microsoft)",
-        "ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11 vs_5_0 ps_5_0), or similar")
+
+
+def warp():
+    """The WARP device the model records for Firefox on Windows. Its renderer string changes with
+    the release (newer Firefox adds the device id), so it is looked up, not written down."""
+    from camoucat.webgl import firefox_gpus
+
+    found = sorted(gpu for gpu in firefox_gpus("win") if "Microsoft Basic Render Driver" in gpu[1])
+    if not found:
+        raise SystemExit("FAIL: the model records no WARP device for Firefox on Windows")
+    return found[0]
+
+
 WITH_WEBGL2 = ("Google Inc. (NVIDIA)",
                "ANGLE (NVIDIA, NVIDIA GeForce GTX 980 Direct3D11 vs_5_0 ps_5_0), or similar")
 
@@ -49,7 +60,7 @@ def probe(webgl_config):
 
 def main() -> int:
     failures = []
-    for name, gpu, want in (("WARP, no WebGL2", WARP, False), ("GTX 980, WebGL2", WITH_WEBGL2, True)):
+    for name, gpu, want in (("WARP, no WebGL2", warp(), False), ("GTX 980, WebGL2", WITH_WEBGL2, True)):
         got = probe(gpu)
         if got != {"element": want, "offscreen": want}:
             failures.append(f"{name}: canvas element webgl2={got['element']}, "

@@ -418,7 +418,7 @@ evidence that a patch which still applies was not neutered by the upgrade.
 
 ### Browser-Owned GPU Values
 
-The launchers build WebGL from fpgen's recordings, which an older Firefox made.
+The launchers build WebGL from BrowserForge's recordings, which other Firefox releases made.
 Some values are the browser's rather than the GPU's, and an upgrade can change
 them on every device: Firefox 156 added `EXT_depth_clamp` on Windows and fixed
 WebGL1's `ALIASED_LINE_WIDTH_RANGE` at `[1, 1]` on Linux
@@ -432,7 +432,7 @@ per device. It also adds `EXT_clip_control` and `EXT_texture_mirror_clamp_to_edg
 to both contexts on Linux desktop GL and on Windows (clip control from feature
 level 10_0), but not on macOS.
 The `stock-gpu-parity` guard finds them. It runs stock Firefox of the new version,
-stock Firefox of the release fpgen's model recorded, and Camoucat claiming the
+stock Firefox of the release BrowserForge's model mostly recorded, and Camoucat claiming the
 machine's GPU, and fails where the two stock releases differ and Camoucat does
 not follow the new one. From the repository root:
 
@@ -446,7 +446,7 @@ backend. From the repository root:
 
 ```bash
 python3 browser/tests/playwright/patches/stock-gpu-parity.py --binary <camoucat-bin> \
-    --stock <Firefox of upstream.sh's version> --recorded-stock <Firefox of fpgen's release>
+    --stock <Firefox of upstream.sh's version> --recorded-stock <Firefox of BrowserForge's main recorded release>
 ```
 
 For each failure, find in the Firefox source why the value changed and whether

@@ -313,7 +313,6 @@ jobs:
       # The settled-decisions tests and ci/tests read the driver's data files
       # and import camoucat.* to assert against it. No browser involved.
       - uses: ./.github/actions/driver
-      - uses: ./.github/actions/fpgen-model
 
       - name: Synthesized input goes through one chokepoint
         run: python3 browser/scripts/check-input-dispatch.py
@@ -566,7 +565,6 @@ jobs:
       - uses: ./.github/actions/driver
         with:
           extras: ""
-      - uses: ./.github/actions/fpgen-model
       - name: Seed the bundled uBlock Origin
         run: |
           set -euo pipefail
@@ -701,7 +699,6 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
       - run: pip install -r ci/requirements.txt
       - uses: ./.github/actions/driver
-      - uses: ./.github/actions/fpgen-model
 
       - name: Download
         # The driver resolves the release through the GitHub API (pkgman.py
@@ -848,7 +845,6 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - uses: ./.github/actions/driver
-      - uses: ./.github/actions/fpgen-model
       # Fonts and properties.json are staged into the artifact by the build job;
       # `make stage-fonts` here would find no source tree and do nothing.
       # ipv4-only-network.py builds its test network in an unprivileged user
@@ -905,9 +901,6 @@ jobs:
       - uses: ./.github/actions/driver
       - run: |
           cd browser/tests/build-tester && npm install && pip install -r requirements.txt
-      # The driver needs the model pin before fpgen loads (observed downloading
-      # the April-2025 model in run 36050915401).
-      - uses: ./.github/actions/fpgen-model
       - name: Verify the bundled fonts match fonts.json
         # The release runs the full check before it builds. This quick one, on
         # the fonts the artifact carries, fails the pull request that breaks it.
@@ -951,7 +944,6 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - uses: ./.github/actions/driver
-      - uses: ./.github/actions/fpgen-model
       - name: Run
         # Launches browsers, kills them, and proves nothing survived -- the
         # failure a long-running scraper hits after six hours and no Playwright
@@ -1011,7 +1003,6 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - uses: ./.github/actions/driver
-      - uses: ./.github/actions/fpgen-model
       - run: xvfb-run -a python3 -m ci.run_native --subset growth --shard "${{ matrix.shard }}" --binary "$CAMOUCAT_BINARY"
       - uses: actions/upload-artifact@v4
         if: always()
