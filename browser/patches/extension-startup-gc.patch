@@ -1,0 +1,46 @@
+diff --git a/toolkit/components/extensions/ExtensionProcessScript.sys.mjs b/toolkit/components/extensions/ExtensionProcessScript.sys.mjs
+index bc64f8f..8092f42 100644
+--- a/toolkit/components/extensions/ExtensionProcessScript.sys.mjs
++++ b/toolkit/components/extensions/ExtensionProcessScript.sys.mjs
+@@ -21,6 +21,8 @@ const lazy = XPCOMUtils.declareLazy({
+     "resource://gre/modules/ExtensionUserScriptsContent.sys.mjs",
+   ExtensionWorkerChild: "resource://gre/modules/ExtensionWorkerChild.sys.mjs",
+   Schemas: "resource://gre/modules/Schemas.sys.mjs",
++  clearInterval: "resource://gre/modules/Timer.sys.mjs",
++  setInterval: "resource://gre/modules/Timer.sys.mjs",
+   // We need to avoid touching Services.appinfo here in order to prevent
+   // the wrong version from being cached during xpcshell test startup.
+   isContentProcess: () =>
+@@ -548,3 +550,32 @@ export var ExtensionAPIRequestHandler = {
+ };
+ 
+ ExtensionManager.init();
++
++// Camoucat: an extension that reads a large cache at startup (uBlock Origin's
++// filters) leaves hundreds of MB of garbage, which Firefox would collect only
++// about a minute later. Collect once each jump in the heap levels off. Only in
++// the extension process: a page can time a collection in its own.
++function collectStartupGarbage() {
++  const JUMP = 64 * 1024 * 1024;
++  const memory = Cc["@mozilla.org/memory-reporter-manager;1"].getService(
++    Ci.nsIMemoryReporterManager
++  );
++  let settled = memory.heapAllocated;
++  let previous = settled;
++  let secondsLeft = 90;
++  const timer = lazy.setInterval(() => {
++    const heap = memory.heapAllocated;
++    if (heap - settled > JUMP && heap - previous < JUMP / 16) {
++      Cu.forceGC();
++      settled = memory.heapAllocated;
++    }
++    previous = heap;
++    if (--secondsLeft === 0) {
++      lazy.clearInterval(timer);
++    }
++  }, 1000);
++}
++
++if (lazy.isContentProcess && Services.appinfo.remoteType === "extension") {
++  collectStartupGarbage();
++}
