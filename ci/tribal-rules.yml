@@ -1034,6 +1034,18 @@ rules:
       to manage. A fix that cannot wait is cut by dispatching release.yml on
       main, and an open issue labelled `regression` holds the promotion.
 
+  - id: pro-is-released-with-every-browser
+    title: A browser release, beta or stable, is published only when Camoucat Pro built from the same commit is ready
+    check: manual   # ci/tests/test_release.py
+    evidence:
+      - "by 2026-12-18 Camoucat Pro was no longer built from main, and no release had noticed"
+    rationale: >-
+      Pro is built from this browser's sources, so a change here can break it.
+      Found at the release that contains the change, the break is small and its
+      cause is recent; found later, it is a port. Both are therefore prepared
+      first and published together, and a Pro failure holds the release. The
+      without_pro input of release.yml is for a fix that cannot wait.
+
   - id: a-tested-tree-is-tested-once
     title: A push to main that lands a tree its pull request run passed, and a cut of a commit main's run passed, do not run the suites again
     check: manual   # ci/tests/test_carry.py, ci/tests/test_release.py

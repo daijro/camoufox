@@ -27,6 +27,10 @@ name: Release
 #                  the stable, latest release (no rebuild), and X.Y.Z goes to
 #                  PyPI and to npm `latest`.
 #
+# Camoucat Pro is released together with every browser release, beta or stable:
+# the `pro` job holds publishing until Pro's own pipeline reports, as a commit
+# status, that Pro built from the same browser sources is ready (ci/README.md).
+#
 # The packages are the `camoucat` release wrapper (packages/camoucat/pypi and
 # packages/camoucat/npm): the
 # camoucore.camoucat launcher from the one `camoucore` package
@@ -58,6 +62,11 @@ on:
   schedule:
     - cron: "0 6 1,15 * *"
   workflow_dispatch:
+    inputs:
+      without_pro:
+        description: "Only for an urgent fix: why this release does not wait for Camoucat Pro"
+        required: false
+        type: string
   push:
     # vX.Y.Z only. Browser tags (v156.0.1-beta.33) and library tags are created
     # by this workflow's token, which starts no run, and check-promotable
@@ -153,6 +162,7 @@ jobs:
       contents: read
       checks: read # check-promotable: the test gate on the tagged commit
       issues: read # the train: no open regression holds its promotion
+      statuses: read # the train: Camoucat Pro is ready to be promoted with it
     outputs:
       channel: ${{ steps.channel.outputs.channel }}
       sha: ${{ steps.target.outputs.sha }}
@@ -311,9 +321,9 @@ jobs:
           path: browser/dist/*
 
   publish-browser:
-    needs: [plan, ubo, build-browser]
+    needs: [plan, ubo, build-browser, pro]
     if: >-
-      !cancelled() && needs.build-browser.result == 'success'
+      !cancelled() && needs.build-browser.result == 'success' && needs.pro.result == 'success'
     runs-on: ubuntu-24.04
     permissions:
       contents: write # the release and its tag
@@ -384,6 +394,31 @@ jobs:
             $(find artifacts -type f) manifest.json
 
   # ---------------------------------------------------------------------------
+  pro:
+    # Beside the builds, not after them: Pro takes as long as they do. Out of
+    # time or failed, the release stops here with nothing published; "Re-run
+    # failed jobs" continues it, builds kept, once Pro passes.
+    needs: plan
+    if: >-
+      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.sha != '' &&
+      (needs.plan.outputs.channel == 'stable' || needs.plan.outputs.build_browser == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    permissions:
+      contents: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - name: Camoucat Pro is ready to ship with this release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          WITHOUT_PRO: ${{ inputs.without_pro }}
+        run: python3 -m ci.release pro-wait --channel "${{ needs.plan.outputs.channel }}"
+
+  # ---------------------------------------------------------------------------
   build-library:
     # Built and checked once, before anything is published or promoted; the
     # publish jobs upload exactly these files.
@@ -424,9 +459,9 @@ jobs:
   promote-browser:
     # After both packages are built and checked, so a broken package never
     # leaves a promoted browser behind.
-    needs: [plan, build-library]
+    needs: [plan, build-library, pro]
     if: >-
-      !cancelled() && needs.build-library.result == 'success' &&
+      !cancelled() && needs.build-library.result == 'success' && needs.pro.result == 'success' &&
       needs.plan.outputs.channel == 'stable'
     runs-on: ubuntu-24.04
     permissions:
