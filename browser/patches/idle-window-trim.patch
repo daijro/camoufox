@@ -1,0 +1,181 @@
+diff --git a/gfx/layers/wr/WebRenderBridgeParent.cpp b/gfx/layers/wr/WebRenderBridgeParent.cpp
+index 1d0661d..ccf3d86 100644
+--- a/gfx/layers/wr/WebRenderBridgeParent.cpp
++++ b/gfx/layers/wr/WebRenderBridgeParent.cpp
+@@ -2694,6 +2694,11 @@ TimeDuration WebRenderBridgeParent::GetVsyncInterval() const {
+   return TimeDuration();
+ }
+ 
++// How long a window draws nothing before its render targets are freed. Its next
++// frame allocates them again, so this is far longer than any pause between
++// frames of a page in use.
++static constexpr uint32_t kIdleTrimDelayMs = 10 * 1000;
++
+ void WebRenderBridgeParent::MaybeGenerateFrame(VsyncId aId,
+                                                bool aForceGenerateFrame,
+                                                wr::RenderReasons aReasons) {
+@@ -2792,6 +2797,43 @@ void WebRenderBridgeParent::MaybeGenerateFrame(VsyncId aId,
+   mLateInit->mApi->SendTransaction(fastTxn);
+ 
+   mMostRecentComposite = TimeStamp::Now();
++  ScheduleIdleTrim(kIdleTrimDelayMs);
++}
++
++void WebRenderBridgeParent::ScheduleIdleTrim(uint32_t aDelayMs) {
++  // With hardware WebRender these textures are the GPU's, not the process's.
++  if (mIdleTrimScheduled || !gfx::gfxVars::UseSoftwareWebRender()) {
++    return;
++  }
++  // The weak ref, so a pending trim never keeps a closed window alive.
++  RefPtr<WebRenderBridgeParentRef> ref = GetWebRenderBridgeParentRef();
++  if (!ref) {
++    return;
++  }
++  mIdleTrimScheduled = true;
++  NS_DelayedDispatchToCurrentThread(
++      NS_NewRunnableFunction("WebRenderBridgeParent::TrimIfIdle",
++                             [ref]() {
++                               if (RefPtr<WebRenderBridgeParent> bridge =
++                                       ref->WrBridge()) {
++                                 bridge->TrimIfIdle();
++                               }
++                             }),
++      aDelayMs);
++}
++
++void WebRenderBridgeParent::TrimIfIdle() {
++  mIdleTrimScheduled = false;
++  if (mDestroyed || !mLateInit || !mLateInit->mApi) {
++    return;
++  }
++  const double idleMs =
++      (TimeStamp::Now() - mMostRecentComposite).ToMilliseconds();
++  if (idleMs < kIdleTrimDelayMs) {
++    ScheduleIdleTrim(kIdleTrimDelayMs - static_cast<uint32_t>(idleMs));
++    return;
++  }
++  mLateInit->mApi->TrimTransientResources();
+ }
+ 
+ void WebRenderBridgeParent::HoldPendingTransactionId(
+diff --git a/gfx/layers/wr/WebRenderBridgeParent.h b/gfx/layers/wr/WebRenderBridgeParent.h
+index 3113259..8b316a9 100644
+--- a/gfx/layers/wr/WebRenderBridgeParent.h
++++ b/gfx/layers/wr/WebRenderBridgeParent.h
+@@ -537,6 +537,11 @@ class WebRenderBridgeParent final : public PWebRenderBridgeParent,
+ 
+   TimeStamp mMostRecentComposite;
+ 
++  // Camoucat: free the render targets of a window that stopped drawing.
++  void ScheduleIdleTrim(uint32_t aDelayMs);
++  void TrimIfIdle();
++  bool mIdleTrimScheduled = false;
++
+   RefPtr<WebRenderBridgeParentRef> mWebRenderBridgeRef;
+ 
+ #if defined(MOZ_WIDGET_ANDROID)
+diff --git a/gfx/webrender_bindings/RenderThread.cpp b/gfx/webrender_bindings/RenderThread.cpp
+index c807eec..4856110 100644
+--- a/gfx/webrender_bindings/RenderThread.cpp
++++ b/gfx/webrender_bindings/RenderThread.cpp
+@@ -996,6 +996,15 @@ bool RenderThread::Resume(wr::WindowId aWindowId) {
+   return resumed;
+ }
+ 
++void RenderThread::TrimTransientResources(wr::WindowId aWindowId) {
++  MOZ_ASSERT(IsInRenderThread());
++  // The window may have closed since the trim was posted.
++  auto it = mRenderers.find(aWindowId);
++  if (it != mRenderers.end()) {
++    it->second->TrimTransientResources();
++  }
++}
++
+ void RenderThread::NotifyIdle() {
+   if (!IsInRenderThread()) {
+     PostRunnable(NS_NewRunnableFunction("RenderThread::NotifyIdle", []() {
+diff --git a/gfx/webrender_bindings/RenderThread.h b/gfx/webrender_bindings/RenderThread.h
+index 10c5528..8a5ea42 100644
+--- a/gfx/webrender_bindings/RenderThread.h
++++ b/gfx/webrender_bindings/RenderThread.h
+@@ -222,6 +222,9 @@ class RenderThread final {
+ 
+   void Pause(wr::WindowId aWindowId);
+   bool Resume(wr::WindowId aWindowId);
++
++  /// Can only be called from the render thread.
++  void TrimTransientResources(wr::WindowId aWindowId);
+   void NotifyIdle();
+ 
+   /// Can be called from any thread.
+diff --git a/gfx/webrender_bindings/RendererOGL.cpp b/gfx/webrender_bindings/RendererOGL.cpp
+index 8d570e1..2fcd83b 100644
+--- a/gfx/webrender_bindings/RendererOGL.cpp
++++ b/gfx/webrender_bindings/RendererOGL.cpp
+@@ -393,6 +393,11 @@ bool RendererOGL::Resume() {
+ 
+ bool RendererOGL::IsPaused() { return mCompositor->IsPaused(); }
+ 
++void RendererOGL::TrimTransientResources() {
++  wr_renderer_trim_transient_resources(mRenderer,
++                                       /* trim_upload_buffers */ true);
++}
++
+ layers::SyncObjectHost* RendererOGL::GetSyncObject() const {
+   return mCompositor->GetSyncObject();
+ }
+diff --git a/gfx/webrender_bindings/RendererOGL.h b/gfx/webrender_bindings/RendererOGL.h
+index 80f4542..7d84b7d 100644
+--- a/gfx/webrender_bindings/RendererOGL.h
++++ b/gfx/webrender_bindings/RendererOGL.h
+@@ -118,6 +118,9 @@ class RendererOGL {
+   /// This can be called on the render thread only.
+   bool IsPaused();
+ 
++  /// This can be called on the render thread only.
++  void TrimTransientResources();
++
+   /// This can be called on the render thread only.
+   void CheckGraphicsResetStatus(gfx::DeviceResetDetectPlace aPlace,
+                                 bool aForce);
+diff --git a/gfx/webrender_bindings/WebRenderAPI.cpp b/gfx/webrender_bindings/WebRenderAPI.cpp
+index d007b7b..c8d161f 100644
+--- a/gfx/webrender_bindings/WebRenderAPI.cpp
++++ b/gfx/webrender_bindings/WebRenderAPI.cpp
+@@ -820,6 +820,23 @@ void WebRenderAPI::NotifyMemoryPressure() {
+   wr_api_notify_memory_pressure(mDocHandle);
+ }
+ 
++void WebRenderAPI::TrimTransientResources() {
++  class TrimEvent final : public RendererEvent {
++   public:
++    TrimEvent() { MOZ_COUNT_CTOR(TrimEvent); }
++
++    MOZ_COUNTED_DTOR_OVERRIDE(TrimEvent)
++
++    void Run(RenderThread& aRenderThread, WindowId aWindowId) override {
++      aRenderThread.TrimTransientResources(aWindowId);
++    }
++
++    const char* Name() override { return "TrimEvent"; }
++  };
++
++  RenderThread::Get()->PostEvent(mId, MakeUnique<TrimEvent>());
++}
++
+ void WebRenderAPI::AccumulateMemoryReport(MemoryReport* aReport) {
+   wr_api_accumulate_memory_report(mDocHandle, aReport, &WebRenderMallocSizeOf,
+                                   &WebRenderMallocEnclosingSizeOf);
+diff --git a/gfx/webrender_bindings/WebRenderAPI.h b/gfx/webrender_bindings/WebRenderAPI.h
+index 2c7831f..8c8ac07 100644
+--- a/gfx/webrender_bindings/WebRenderAPI.h
++++ b/gfx/webrender_bindings/WebRenderAPI.h
+@@ -315,6 +315,8 @@ class WebRenderAPI final {
+   void FlushSceneBuilder();
+ 
+   void NotifyMemoryPressure();
++  // Free this window's transient render targets and upload buffers.
++  void TrimTransientResources();
+   void AccumulateMemoryReport(wr::MemoryReport*);
+ 
+   wr::WrIdNamespace GetNamespace();
