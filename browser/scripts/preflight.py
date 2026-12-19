@@ -12,12 +12,16 @@ Run:
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from collections import defaultdict
 from pathlib import Path
 
 from _mixin import run, temp_cd
+
+# Apple's make 3.81 has neither --output-sync nor --eval; Homebrew installs GNU make as gmake
+MAKE = shutil.which('gmake') or 'make'
 
 SOURCE_SUFFIXES = {'.c', '.cc', '.cpp', '.m', '.mm', '.S', '.s', '.asm'}
 
@@ -68,7 +72,7 @@ def compile_objects(objects, objdir):
     wrapper = objdir / 'preflight.mk'
     targets = ' '.join(str(n) for n in range(len(rules)))
     wrapper.write_text(f'.PHONY: all {targets}\nall: {targets}\n' + ''.join(rules))
-    run(f'make -f {wrapper} -k -j{os.cpu_count()} --output-sync=target')
+    run(f'{MAKE} -f {wrapper} -k -j{os.cpu_count()} --output-sync=target')
 
 
 def shared_import_libraries(objdir):
@@ -88,7 +92,7 @@ def shared_import_libraries(objdir):
             continue
         directory = backend.parent
         out = subprocess.check_output(
-            ['make', '-s', '--no-print-directory', '-C', str(directory),
+            [MAKE, '-s', '--no-print-directory', '-C', str(directory),
              '--eval=preflight-import-lib: ; @echo $(IMPORT_LIB_DEST) $(notdir $(IMPORT_LIB_FILES))',
              'preflight-import-lib'], text=True).split()
         dest, names = out[0], out[1:]
