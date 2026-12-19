@@ -525,6 +525,7 @@ claims the host's OS. Details are in
 | A SOCKS5 proxy with a username and password works, for the launch and per context: the launcher hands the credentials to Juggler, which Playwright alone refuses | Launcher, Juggler |
 | Headless reports a fine pointer, like a desktop | `force-default-pointer` patch |
 | Headless composites on the host's GPU, so canvas pixels and paint timing are a window's; with no GPU it draws in software | `headless-gpu-webrender` patch |
+| With software rendering, a window that drew nothing for 10 seconds frees its render targets, which its next frame allocates again: about 20 MB for each idle window | `idle-window-trim` patch |
 | Headless windows have the desktop's frame: `outerWidth` and `outerHeight` are larger than the page | `window-frame-headless` patch |
 | `mouse.wheel()` turns notches, as a physical wheel does: 100 px is one notch, each its own event with a native tick | Juggler, `wheel-native-ticks` patch |
 | A press's click count is the identity's OS's, counted from the presses before it; Playwright's `click_count` is ignored. A held key repeats with that OS's delay and interval | Juggler |
@@ -553,6 +554,7 @@ claims the host's OS. Details are in
 |---|---|
 | Load extracted addons without a debug server: `addons=["/path/to/addon"]` | launcher, `camoucat-window-module` patch |
 | uBlock Origin installed by default: each browser release bundles the uBO release pinned in `browser/scripts/data/ubo.json` (`browser/scripts/fetch-ubo.py`), blocking with the default filter lists packaged in it, never downloaded at launch (`exclude_addons=[DefaultAddons.UBO]` to drop it) | packaging (`fetch-ubo.py` freeze_lists), launcher |
+| uBlock Origin's startup garbage collected within seconds instead of about a minute later, in the extension process only: about 220 MB held instead of 480 | `extension-startup-gc` patch |
 | Addons cannot open tabs unless `allow_addon_new_tab=True` | `disable-extension-newtab` patch |
 | Addons run in private browsing | `all-addons-private-mode` patch |
 

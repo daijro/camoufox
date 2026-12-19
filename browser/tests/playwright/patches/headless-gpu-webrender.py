@@ -6,7 +6,7 @@ window with software WebRender, so its 2D canvases are never accelerated: a
 page's canvas readback differs from the same GPU's headed Firefox (a gradient
 pixel [48,69,67] where stock headed on a GNOME desktop gives [47,68,67]).
 headless-gpu-webrender.patch, when the launcher names a render node
-(CAMOU_HEADLESS_RENDER_NODE) and there is no display, keeps hardware WebRender:
+(CAMOU_HEADLESS_RENDER_NODE), keeps hardware WebRender:
 the widget follows gfxVars instead of forcing software, WebRender's EGL config
 asks for pbuffers (an EGL device display has no window configs), and a
 headless widget gets RenderCompositorHeadlessGL, which renders into an FBO and
@@ -15,7 +15,9 @@ and screencast).
 
 The check, for each GPU render node on the host: a bare -headless launch with
 it named reports windowLayerManagerType "WebRender" and HW_COMPOSITING,
-WEBRENDER and ACCELERATED_CANVAS2D available. A -headless launch with no node
+WEBRENDER and ACCELERATED_CANVAS2D available, with DISPLAY and WAYLAND_DISPLAY
+set or not: a desktop's headless browser drew in software while its windows drew
+on the GPU. A -headless launch with no node
 stays on "WebRender (Software)", as stock headless does, and so does one naming
 a GPU that does not open. A host with no GPU (CI's) checks only those two.
 
@@ -56,7 +58,11 @@ Troubleshoot.snapshot().then(s => {
 """
 
 
-def graphics(binary: Path, render_node: str | None) -> dict:
+# Headless never opens a display, so these need not exist.
+DISPLAY = {"DISPLAY": ":0", "WAYLAND_DISPLAY": "wayland-0"}
+
+
+def graphics(binary: Path, render_node: str | None, display: dict[str, str] | None = None) -> dict:
     port = free_port()
     profile = tempfile.mkdtemp(prefix="headless-gpu-wr-")
     Path(profile, "user.js").write_text(f'user_pref("marionette.port", {port});\n'
@@ -64,6 +70,7 @@ def graphics(binary: Path, render_node: str | None) -> dict:
     env = {k: v for k, v in marionette_env().items()
            if k not in ("DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET", "MOZ_HEADLESS", "LIBGL_ALWAYS_SOFTWARE",
                         "CAMOU_HEADLESS_RENDER_NODE")}
+    env.update(display or {})
     if render_node:
         env["CAMOU_HEADLESS_RENDER_NODE"] = render_node
     proc = subprocess.Popen([str(binary), "-headless", "-no-remote", "-profile", profile, *marionette_args(),
@@ -102,23 +109,22 @@ def main() -> int:
         return 0
     failures = []
     seen = {}
-    software = graphics(binary, None)
-    seen["no node"] = software
-    if software.get("wr") != "WebRender (Software)":
-        failures.append(f"headless with no node named composites with {software.get('wr')!r}, "
-                        "not software WebRender as stock headless does")
-    unopened = seen[NO_SUCH_NODE] = graphics(binary, NO_SUCH_NODE)
-    if unopened.get("wr") != "WebRender (Software)":
-        failures.append(f"headless with a GPU that does not open composites with {unopened.get('wr')!r}, "
-                        "not software WebRender")
+    # What a server or VM with no GPU launches: nothing named, or a node that does not open.
+    for name, node in (("no node", None), (NO_SUCH_NODE, NO_SUCH_NODE)):
+        for where, display in ((name, None), (f"{name} with a display", DISPLAY)):
+            got = seen[where] = graphics(binary, node, display)
+            if got.get("wr") != "WebRender (Software)":
+                failures.append(f"headless on {where} composites with {got.get('wr')!r}, "
+                                "not software WebRender as stock headless does")
     nodes = render_nodes()
     for node in nodes:
-        got = seen[node] = graphics(binary, node)
-        if got.get("wr") != "WebRender":
-            failures.append(f"headless with {node} named composites with {got.get('wr')!r}, not WebRender")
-        for f in FEATURES:
-            if got.get("features", {}).get(f) != "available":
-                failures.append(f"headless with {node} named: {f} is {got.get('features', {}).get(f)!r}")
+        for where, display in ((node, None), (f"{node} with a display", DISPLAY)):
+            got = seen[where] = graphics(binary, node, display)
+            if got.get("wr") != "WebRender":
+                failures.append(f"headless on {where} composites with {got.get('wr')!r}, not WebRender")
+            for f in FEATURES:
+                if got.get("features", {}).get(f) != "available":
+                    failures.append(f"headless on {where}: {f} is {got.get('features', {}).get(f)!r}")
     print(json.dumps({k: {"wr": v.get("wr"), **{f: v.get("features", {}).get(f) for f in FEATURES}}
                       for k, v in seen.items()}, indent=2))
     for f in failures:
